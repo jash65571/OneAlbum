@@ -1,0 +1,364 @@
+"use client";
+import { useRef, useState, useEffect, type CSSProperties } from "react";
+import {
+  Check,
+  ArrowUpRight,
+  Link2,
+  X,
+  Printer,
+  Download,
+  ChevronDown,
+  Maximize2,
+  Minimize2,
+  FileImage,
+  FileCode2,
+} from "lucide-react";
+import Link from "next/link";
+import { invite, site, base } from "./data";
+import { type Album, type Media } from "./model";
+import { Book, tint, Roll, coverItem } from "./print";
+import { download } from "./store";
+import { Export } from "./media";
+import { QRArt, ShapeIcon, preferredShape, shapes, type Shape } from "./qr-art";
+
+async function renderPng(svg: Blob) {
+  const source = URL.createObjectURL(svg);
+  try {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1440;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw Error("No canvas");
+    ctx.drawImage(image, 0, 0, 1440, 1440);
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(Error("No image"))),
+        "image/png",
+      ),
+    );
+  } finally {
+    URL.revokeObjectURL(source);
+  }
+}
+
+export function Share({
+  a,
+  items,
+  close,
+}: {
+  a: Album;
+  items: Media[];
+  close: () => void;
+}) {
+  const [view, mode] = useState(false),
+    [shape, choose] = useState<Shape>(() => preferredShape(a.id, a.type));
+  const [menu, options] = useState(false),
+    [zoom, expand] = useState(false),
+    [msg, announce] = useState(""),
+    [saving, save] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null),
+    image = useRef<SVGSVGElement>(null),
+    fileMenu = useRef<HTMLDivElement>(null),
+    menuButton = useRef<HTMLButtonElement>(null);
+  const href =
+    invite(a.id, view ? "view" : "upload") +
+    (a.sample ? "" : "#" + encodeURIComponent(a.name));
+  const url =
+    (typeof location === "undefined" ? site : location.origin + base) + href;
+  const canScan = !view || !!a.sample;
+  const action = view
+    ? "Scan to view the gallery"
+    : "Scan to share your photos";
+  useEffect(() => {
+    const d = dialog.current!;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  useEffect(() => {
+    if (!menu) return;
+    const outside = (e: PointerEvent) => {
+      if (!fileMenu.current?.contains(e.target as Node)) options(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [menu]);
+  useEffect(() => {
+    if (!msg || msg === "manual") return;
+    const timer = setTimeout(() => announce(""), 2800);
+    return () => clearTimeout(timer);
+  }, [msg]);
+  function dismiss() {
+    if (menu) {
+      options(false);
+      menuButton.current?.focus();
+      return;
+    }
+    if (zoom) {
+      expand(false);
+      return;
+    }
+    const d = dialog.current!;
+    if (d.classList.contains("leaving")) return;
+    d.classList.add("leaving");
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) close();
+    else setTimeout(close, 180);
+  }
+  function select(value: Shape) {
+    choose(value);
+    try {
+      localStorage.setItem("oa-qr-" + a.id, value);
+    } catch {}
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      announce("Link copied");
+    } catch {
+      announce("manual");
+    }
+  }
+  async function exportCode(format: "svg" | "png") {
+    if (!image.current || saving) return;
+    const source = new XMLSerializer().serializeToString(image.current);
+    const svg = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+    const name =
+      "OneAlbum-" + shape + (view ? "-gallery" : "-collect") + "." + format;
+    options(false);
+    save(true);
+    menuButton.current?.focus();
+    try {
+      download(format === "svg" ? svg : await renderPng(svg), name);
+      announce(format.toUpperCase() + " downloaded");
+    } catch {
+      announce("Could not save this code. Try the other format.");
+    } finally {
+      save(false);
+    }
+  }
+  function selectMode(next: boolean) {
+    mode(next);
+    options(false);
+    announce("");
+  }
+  const activeIndex = shapes.findIndex((s) => s.name === shape);
+  return (
+    <dialog
+      ref={dialog}
+      aria-label="Share album"
+      className={
+        "sharing" + (zoom ? " showCode" : "") + (canScan ? "" : " originals")
+      }
+      style={tint(a.cloth)}
+      onCancel={(e) => {
+        e.preventDefault();
+        dismiss();
+      }}
+      onClick={(e) => {
+        if (e.target === dialog.current) dismiss();
+      }}
+    >
+      <div className="shareLayout">
+        <section className="qrStage">
+          {canScan ? (
+            <button
+              className="paperButton"
+              aria-label={zoom ? "Shrink QR code" : "Enlarge QR code"}
+              aria-expanded={zoom}
+              onClick={() => expand(!zoom)}
+            >
+              <div className="sign">
+                <h3
+                  style={{
+                    fontSize:
+                      a.name.length > 48
+                        ? "5.1cqw"
+                        : a.name.length > 23
+                          ? "6.3cqw"
+                          : "8.2cqw",
+                  }}
+                >
+                  {a.name}
+                </h3>
+                <QRArt
+                  key={shape + view}
+                  value={url}
+                  shape={shape}
+                  cloth={a.cloth}
+                  artRef={image}
+                />
+                <b>{action}</b>
+                <small>OneAlbum</small>
+              </div>
+              <span className="zoomHint">
+                {zoom ? <Minimize2 /> : <Maximize2 />}
+              </span>
+            </button>
+          ) : (
+            <div className="mailBook">
+              <Book a={a} item={coverItem(a, items)} />
+            </div>
+          )}
+        </section>
+        <section className="shareTools">
+          <header>
+            <h2>Share album</h2>
+            <button
+              className="icon quitShare"
+              aria-label="Close"
+              onClick={dismiss}
+            >
+              <X />
+            </button>
+          </header>
+          <div className="intent" data-view={view}>
+            <button aria-pressed={!view} onClick={() => selectMode(false)}>
+              Collect photos
+            </button>
+            <button aria-pressed={view} onClick={() => selectMode(true)}>
+              {a.sample ? "View only" : "Send originals"}
+            </button>
+          </div>
+          {canScan ? (
+            <div className="qrChoices">
+              <div className="qrLabel">
+                <h3>QR shape</h3>
+                <button
+                  onClick={() => window.print()}
+                  className="printQR"
+                  aria-label="Print sign"
+                >
+                  <Printer />
+                  <Roll text="Print sign" />
+                </button>
+              </div>
+              <div
+                className="silhouettes"
+                role="group"
+                aria-label="QR shape"
+                style={
+                  {
+                    "--column": activeIndex % 4,
+                    "--row": Math.floor(activeIndex / 4),
+                  } as CSSProperties
+                }
+              >
+                {shapes.map(({ name }) => (
+                  <button
+                    type="button"
+                    key={name}
+                    aria-pressed={name === shape}
+                    onClick={() => select(name)}
+                  >
+                    <ShapeIcon shape={name} />
+                    <span>{name}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="shareInfo" key={String(view)}>
+                {view
+                  ? "Guests can see the public sample photos. Files you added stay in this browser."
+                  : "Guests on other devices send files to you manually. The link includes the album name."}
+              </p>
+              <div className="sendRow">
+                <button className="pill solid" onClick={copy}>
+                  {msg === "Link copied" ? (
+                    <>
+                      <Check />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Link2 />
+                      <Roll text="Copy link" />
+                    </>
+                  )}
+                </button>
+                <div
+                  ref={fileMenu}
+                  className="fileMenu"
+                  onBlur={(e) => {
+                    if (
+                      e.relatedTarget &&
+                      !e.currentTarget.contains(e.relatedTarget as Node)
+                    )
+                      options(false);
+                  }}
+                >
+                  <button
+                    ref={menuButton}
+                    className="pill outline"
+                    disabled={saving}
+                    aria-expanded={menu}
+                    aria-controls={menu ? "qr-downloads" : undefined}
+                    onClick={() => options(!menu)}
+                  >
+                    <Download />
+                    {saving ? "Saving…" : "Save QR"}
+                    <ChevronDown />
+                  </button>
+                  {menu && (
+                    <div
+                      id="qr-downloads"
+                      role="group"
+                      aria-label="Download QR code"
+                    >
+                      <button onClick={() => exportCode("png")}>
+                        <FileImage />
+                        PNG <small>1440 px</small>
+                      </button>
+                      <button onClick={() => exportCode("svg")}>
+                        <FileCode2 />
+                        SVG <small>Vector</small>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+              {msg === "manual" ? (
+                <input
+                  aria-label="Guest link"
+                  readOnly
+                  value={url}
+                  onFocus={(e) => e.target.select()}
+                  onClick={(e) => e.currentTarget.select()}
+                />
+              ) : null}
+              <footer>
+                <Link href={href} onClick={close}>
+                  <Roll text="Open guest page" />
+                  <ArrowUpRight />
+                </Link>
+                <span role="status">
+                  {msg === "manual" ? "Select and copy the link" : msg}
+                </span>
+              </footer>
+            </div>
+          ) : (
+            <div className="sendArchive">
+              <h3>{a.name}</h3>
+              <p>
+                Download the original files as a ZIP to share from this device.
+                Anyone with the ZIP can keep a copy, including any location
+                data.
+              </p>
+              {items.length ? (
+                <Export items={items} name={a.name} />
+              ) : (
+                <small>Add photos or videos to send this album.</small>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+      <button
+        className="icon exitZoom"
+        aria-label="Back to sharing"
+        onClick={() => expand(false)}
+      >
+        <X />
+      </button>
+    </dialog>
+  );
+}

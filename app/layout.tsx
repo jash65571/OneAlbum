@@ -9,6 +9,7 @@ import "./editor.css";
 import "./library.css";
 import "./colors.css";
 import "./finder.css";
+import "./sharing.css";
 import { Controller } from "@/components/ui";
 import { site, base } from "@/components/data";
 export const metadata: Metadata = {

@@ -39,7 +39,7 @@ test("create, import, reject renamed duplicate, reopen, export, share and remove
   expect(Object.keys(zip)).toHaveLength(1);
   expect(Buffer.from(Object.values(zip)[0]).equals(buffer)).toBe(true);
   await button("Share").click();
-  await expect(p.locator(".sign svg")).toBeVisible();
+  await expect(p.locator(".sign .qrArt")).toBeVisible();
   const guest = await p
     .getByRole("link", { name: "Open guest page" })
     .getAttribute("href");

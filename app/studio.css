@@ -362,40 +362,6 @@ kbd {
   font-size: 22px;
   margin-bottom: 14px;
 }
-.prefs form,
-.prefs .switch {
-  max-width: 420px;
-}
-.circleList a {
-  padding-inline: 10px;
-}
-.circleList strong {
-  margin-right: auto;
-  overflow-wrap: anywhere;
-  font-weight: 500;
-  font-size: 20px;
-}
-.circleList small {
-  white-space: nowrap;
-}
-.switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--line);
-  border-radius: 35px;
-  padding: 4px;
-  background: var(--paper);
-}
-.switch button {
-  border-radius: 28px;
-  font-weight: 500;
-  font-size: 14px;
-  min-height: 38px;
-}
-.switch [aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--surface);
-}
 .drop {
   border: 1px dashed var(--muted);
   border-radius: 18px;
@@ -519,37 +485,6 @@ kbd {
   top: 25px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 14px;
-}
-.sign {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  text-align: center;
-  margin: 0 auto;
-  max-width: 100%;
-  padding: 18px;
-  background: #fff;
-  color: #141414;
-  border-radius: 18px;
-  border: 1px solid #19191925;
-  width: 100%;
-  overflow-wrap: anywhere;
-}
-.sign h3 {
-  font-size: 25px;
-  max-width: 100%;
-}
-.sign small {
-  color: #666;
-}
-.shareBtns {
-  justify-content: center;
-}
-.shareMessage {
-  text-align: center;
-  overflow-wrap: anywhere;
-  user-select: all;
   font-size: 14px;
 }
 .guest {
@@ -796,53 +731,13 @@ kbd {
   .viewer .next {
     right: 10px;
   }
-  .shareBtns {
-    gap: 8px;
-  }
-  .shareBtns .pill {
-    padding-inline: 13px;
-  }
 }
 @media (max-width: 365px) {
   .studioTop .pill span {
     display: none;
   }
-  .shareBtns .pill {
-    font-size: 13px;
-    padding-inline: 10px;
-  }
   .viewerBar .row {
     gap: 6px;
-  }
-}
-@media print {
-  body:has(.sharing[open]) * {
-    visibility: hidden;
-  }
-  .sharing[open] .sign,
-  .sharing[open] .sign * {
-    visibility: visible !important;
-  }
-  .sharing[open] .sign {
-    position: fixed;
-    inset: 10vh 5vw auto;
-    width: 90vw;
-    padding: 60px;
-    border: none;
-    gap: 25px;
-  }
-  .sign svg {
-    width: 70vw;
-    height: 70vw;
-  }
-  .sign h3 {
-    font-size: 45px;
-  }
-  .sign b {
-    font-size: 25px;
-  }
-  .sharing::backdrop {
-    background: white;
   }
 }
 @media (prefers-reduced-motion: reduce) {

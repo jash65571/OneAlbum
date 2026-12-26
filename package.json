@@ -28,6 +28,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "jsqr": "^1.4.0",
     "prettier": "^3.10.3",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",

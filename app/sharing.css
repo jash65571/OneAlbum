@@ -1,0 +1,708 @@
+.sharing {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(925px, 95vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 26px;
+  color: var(--ink);
+  background: var(--paper);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  box-shadow: 0 25px 120px -14px #100c1645;
+  animation: shareIn 0.49s var(--e);
+}
+.sharing::backdrop {
+  background: #1316174a;
+  backdrop-filter: blur(14px) saturate(0.8);
+  animation: fade 0.35s;
+}
+.sharing.leaving,
+.sharing.leaving::backdrop {
+  animation: none;
+  opacity: 0;
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+.sharing.leaving {
+  transform: scale(0.965);
+}
+@keyframes shareIn {
+  from {
+    opacity: 0.2;
+    transform: translateY(12px) scale(0.966);
+    clip-path: inset(6% 3% round 42px);
+  }
+  to {
+    clip-path: inset(0 round 26px);
+  }
+}
+.shareLayout {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  min-height: 552px;
+  position: relative;
+}
+.qrStage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  background: var(--cloth-fill);
+  overflow: hidden;
+}
+.qrStage:before,
+.qrStage:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.qrStage:before {
+  background:
+    linear-gradient(135deg, #ffffff42, transparent 53%, #0002),
+    radial-gradient(closest-side, #0002, transparent);
+}
+.qrStage:after {
+  background-image:
+    url("/OneAlbum/fibre.svg"),
+    repeating-linear-gradient(0deg, #0002 0, transparent 1px, #fff1 2px);
+  opacity: 0.2;
+  mix-blend-mode: overlay;
+}
+.paperButton {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: zoom-in;
+  perspective: 1600px;
+}
+.paperButton:focus-visible {
+  outline-offset: -7px;
+}
+.sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  container-type: inline-size;
+  width: 75%;
+  padding: 7% 0 5.5%;
+  border-radius: 5px;
+  color: #181815;
+  background: #fff;
+  text-align: center;
+  position: relative;
+  transform: rotate(-4deg);
+  box-shadow:
+    0 1px 1px #1112,
+    0 4px 7px #0002,
+    3px 15px 23px -10px #0903196b,
+    10px 40px 45px -20px #0d081638;
+  transition:
+    transform 0.75s var(--e),
+    box-shadow 0.7s var(--e);
+  animation: paperLand 0.8s 0.04s var(--e) backwards;
+}
+@keyframes paperLand {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) rotateX(7deg) translateY(12%) scale(0.86);
+  }
+}
+.sign h3 {
+  max-width: 92%;
+  font-weight: 540;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+}
+.sign .qrArt {
+  width: 88%;
+  height: auto;
+  display: block;
+  aspect-ratio: 1;
+  margin: 4.5% 0;
+  animation: inkIn 0.48s var(--e);
+}
+@keyframes inkIn {
+  from {
+    opacity: 0.1;
+    clip-path: circle(20% at 50% 50%);
+    transform: scale(0.93);
+  }
+  to {
+    clip-path: circle(73% at 50% 50%);
+  }
+}
+.sign b {
+  font-size: 4.7cqw;
+  letter-spacing: -0.028em;
+  font-weight: 540;
+}
+.sign small {
+  font-size: 3.85cqw;
+  letter-spacing: -0.04em;
+  color: #6c6c67;
+  margin-top: 2%;
+}
+.zoomHint,
+.exitZoom {
+  position: absolute;
+  bottom: 18px;
+  right: 18px;
+  width: 38px;
+  height: 38px;
+  background: #10101060;
+  color: white;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition:
+    transform 0.45s var(--e),
+    background-color 0.3s;
+}
+.zoomHint svg {
+  width: 17px;
+}
+@media (hover: hover) {
+  .paperButton:hover .sign {
+    transform: rotate(-1.1deg) scale(1.035);
+    box-shadow:
+      0 3px 8px #04080115,
+      5px 19px 24px -12px #0f101945,
+      10px 40px 44px -15px #0a08164d;
+  }
+  .paperButton:hover .zoomHint {
+    transform: scale(1.1);
+    background: #161616a3;
+  }
+}
+.mailBook {
+  width: 66%;
+  transform: rotate(-6deg);
+  animation: paperLand 0.58s var(--e);
+}
+.shareTools {
+  padding: 31px clamp(25px, 3.05vw, 40px) 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.shareTools header,
+.qrLabel,
+.printQR,
+.sendRow,
+.shareTools footer,
+.shareTools footer a,
+.fileMenu > div button {
+  display: flex;
+  align-items: center;
+}
+.shareTools header,
+.qrLabel,
+.shareTools footer {
+  justify-content: space-between;
+}
+.shareTools header h2 {
+  font-size: clamp(29px, 2.7vw, 37px);
+  letter-spacing: -0.062em;
+}
+.shareTools .quitShare {
+  margin-right: -8px;
+}
+.quitShare svg,
+.exitZoom svg,
+.printQR svg,
+.shareTools footer svg,
+.fileMenu svg {
+  transition: transform 0.45s var(--e);
+}
+.quitShare:hover svg,
+.exitZoom:hover svg {
+  transform: rotate(90deg);
+}
+.intent {
+  display: flex;
+  position: relative;
+  margin: 21px 0 19px;
+  border-bottom: 1px solid var(--line);
+}
+.intent:after {
+  content: "";
+  height: 2px;
+  position: absolute;
+  bottom: -1px;
+  background: var(--ink);
+  width: 50%;
+  transition: transform 0.48s var(--e);
+  border-radius: 2px;
+}
+.intent[data-view="true"]:after {
+  transform: translateX(100%);
+}
+.intent button {
+  flex: 1;
+  padding-block: 13px;
+  letter-spacing: -0.03em;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.intent button[aria-pressed="true"],
+.intent button:hover {
+  color: var(--ink);
+}
+.qrChoices,
+.sendArchive {
+  animation: deskIn 0.47s var(--e);
+}
+.qrLabel {
+  margin-bottom: 11px;
+}
+.qrLabel h3 {
+  font-size: 18px;
+  letter-spacing: -0.04em;
+}
+.printQR,
+.shareTools footer a {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  gap: 7px;
+  min-height: 34px;
+  color: var(--muted);
+}
+.printQR:hover,
+.shareTools footer a:hover {
+  color: var(--ink);
+}
+.printQR:hover svg {
+  transform: rotate(-10deg);
+}
+.printQR svg,
+.shareTools footer svg {
+  width: 16px;
+}
+.silhouettes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 83px;
+  position: relative;
+  isolation: isolate;
+}
+.silhouettes:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 25%;
+  height: 50%;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--dye) 11%, var(--surface));
+  outline: 1px solid color-mix(in srgb, var(--dye) 55%, var(--ink));
+  outline-offset: -2px;
+  z-index: -1;
+  transform: translate(calc(100% * var(--column)), calc(100% * var(--row)));
+  transition: transform 0.46s var(--e);
+}
+.silhouettes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: -0.02em;
+  border-radius: 13px;
+}
+.silhouettes button[aria-pressed="true"],
+.silhouettes button:hover {
+  color: var(--ink);
+}
+.silhouettes button svg {
+  width: 37px;
+  height: 37px;
+  color: color-mix(in srgb, var(--dye) 57%, var(--ink));
+  transition: transform 0.52s var(--e);
+}
+.silhouettes button[aria-pressed="true"] svg {
+  animation: imprint 0.55s var(--e);
+}
+@keyframes imprint {
+  0% {
+    transform: scale(0.78) rotate(7deg);
+  }
+  50% {
+    transform: scale(1.1) rotate(-5deg);
+  }
+}
+@media (hover: hover) {
+  .silhouettes button:hover svg {
+    transform: rotate(-9deg) translateY(-3px) scale(1.12);
+  }
+}
+.shareInfo,
+.sendArchive p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  animation: deskIn 0.42s var(--e);
+}
+.shareInfo {
+  min-height: 4.5em;
+  margin: 20px 0 22px;
+}
+.sendRow {
+  gap: 10px;
+}
+.sendRow > * {
+  flex: 1;
+}
+.shareTools .sendRow .pill,
+.sendArchive .pill {
+  width: 100%;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  min-height: 47px;
+  letter-spacing: -0.03em;
+  padding: 0 10px;
+}
+.sendRow .pill svg {
+  width: 17px;
+}
+.sendRow .pill[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.fileMenu {
+  position: relative;
+  min-width: 0;
+}
+.fileMenu > div {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 9px);
+  padding: 6px;
+  width: max(100%, 172px);
+  background: var(--surface);
+  box-shadow:
+    0 6px 32px #13121429,
+    0 0 0 1px #0001;
+  border-radius: 15px;
+  animation: open 0.32s var(--e);
+  z-index: 2;
+}
+.fileMenu > div button {
+  gap: 9px;
+  letter-spacing: -0.02em;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 10px;
+}
+.fileMenu > div button:hover {
+  background: var(--tint);
+}
+.fileMenu small {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+}
+.shareTools footer {
+  margin-top: 13px;
+  gap: 8px;
+}
+.shareTools footer span[role="status"] {
+  font-size: 12px;
+  text-align: right;
+  color: var(--muted);
+}
+.shareTools footer a {
+  min-width: max-content;
+  color: var(--ink);
+  gap: 5px;
+}
+.shareTools footer a:hover svg {
+  transform: translate(3px, -3px);
+}
+.shareTools input[readonly] {
+  margin-top: 12px;
+  user-select: all;
+}
+.sendArchive {
+  display: grid;
+  gap: 22px;
+  padding: 28px 0;
+}
+.sendArchive h3 {
+  overflow-wrap: anywhere;
+  font-size: 30px;
+}
+.exitZoom {
+  display: none;
+}
+.sharing.showCode {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+}
+.sharing.showCode .shareLayout {
+  height: 100%;
+  min-height: 0;
+  display: block;
+}
+.sharing.showCode .shareTools,
+.showCode .zoomHint {
+  display: none;
+}
+.showCode .qrStage {
+  width: 100%;
+  height: 100%;
+}
+.showCode .paperButton {
+  cursor: zoom-out;
+}
+.showCode .sign,
+.showCode .paperButton:hover .sign {
+  transform: none;
+  width: min(94vw, 65dvh);
+  padding: 3dvh 0;
+  animation: zoomSign 0.42s var(--e);
+}
+.showCode .sign h3 {
+  font-size: min(5vw, 3.2dvh) !important;
+}
+.showCode .qrArt {
+  margin: 2dvh 0;
+}
+.showCode .exitZoom {
+  display: grid;
+  top: 12px;
+  right: 12px;
+}
+@keyframes zoomSign {
+  from {
+    opacity: 0.4;
+    transform: rotate(-3deg) scale(0.88);
+  }
+}
+@media (max-width: 785px) {
+  .sharing {
+    width: min(95vw, 460px);
+    border-radius: 21px;
+    max-height: 96dvh;
+  }
+  .shareLayout {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .qrStage {
+    min-height: clamp(226px, 37dvh, 340px);
+    padding-block: 14px;
+  }
+  .shareTools {
+    padding: 16px 22px max(14px, env(safe-area-inset-bottom));
+  }
+  .shareTools header {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    right: 16px;
+    color: var(--foil);
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .shareTools header h2 {
+    font-size: 15px;
+    letter-spacing: -0.035em;
+    padding-top: 5px;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+  .shareTools .quitShare {
+    background: #16161660;
+    color: white;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    margin-right: -6px;
+    pointer-events: auto;
+  }
+  .sign {
+    width: clamp(145px, 23dvh, 218px);
+    padding: 14px 0 12px;
+    transform: rotate(-3deg);
+  }
+  .zoomHint {
+    height: 32px;
+    width: 32px;
+    right: 10px;
+    bottom: 11px;
+  }
+  .mailBook {
+    width: min(48vw, 25dvh);
+  }
+  .intent {
+    margin: 0 0 11px;
+  }
+  .intent button {
+    font-size: 14px;
+    padding: 6px 0 11px;
+  }
+  .qrLabel {
+    margin-bottom: 4px;
+  }
+  .qrLabel h3 {
+    font-size: 17px;
+  }
+  .silhouettes {
+    grid-auto-rows: 66px;
+  }
+  .silhouettes button {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .silhouettes button svg {
+    width: 32px;
+    height: 32px;
+  }
+  .shareInfo {
+    font-size: 13px;
+    min-height: 0;
+    margin: 14px 0 16px;
+  }
+  .shareTools .sendRow .pill {
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .shareTools footer {
+    margin-top: 6px;
+  }
+  .showCode .qrStage {
+    height: 100%;
+    padding-block: 0;
+  }
+}
+@media (max-width: 365px) {
+  .shareTools {
+    padding-inline: 15px;
+  }
+  .shareTools .sendRow .pill {
+    font-size: 13px;
+    gap: 5px;
+  }
+}
+@media (max-width: 785px) and (max-height: 720px) {
+  .shareTools {
+    padding-block: 10px max(8px, env(safe-area-inset-bottom));
+  }
+  .silhouettes {
+    grid-auto-rows: 56px;
+  }
+  .silhouettes button svg {
+    width: 27px;
+    height: 27px;
+  }
+  .intent {
+    margin-bottom: 7px;
+  }
+  .intent button {
+    padding: 4px 0 8px;
+  }
+  .shareInfo {
+    margin: 9px 0 11px;
+    font-size: 12.5px;
+  }
+  .shareTools footer {
+    margin-top: 2px;
+  }
+  .qrLabel {
+    margin: 0;
+  }
+  .shareTools .sendRow .pill {
+    min-height: 41px;
+  }
+  .qrStage {
+    min-height: clamp(215px, 36dvh, 255px);
+  }
+}
+.sharing.showCode .sign h3 {
+  font-size: min(4.8cqw, 3.2dvh) !important;
+}
+@media print {
+  @page {
+    margin: 10mm;
+  }
+  /* Remove the library from print layout so long albums don't add pages. */
+  body:has(.sharing[open]) {
+    background: white;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+  }
+  body :has(.sharing[open]) {
+    display: contents !important;
+  }
+  body:has(.sharing[open]) > :not(.sharing[open], :has(.sharing[open])),
+  body :has(.sharing[open]) > :not(.sharing[open], :has(.sharing[open])),
+  .sharing[open] .qrStage::before,
+  .sharing[open] .qrStage::after {
+    display: none !important;
+  }
+  body:has(.sharing[open]) .sharing,
+  body:has(.sharing[open]) .sharing * {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+  .sharing[open],
+  .sharing[open] .shareLayout,
+  .sharing[open] .qrStage,
+  .sharing[open] .paperButton {
+    position: fixed;
+    display: block;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    background: white;
+    overflow: visible;
+  }
+  .sharing[open] .sign,
+  .sharing[open] .sign * {
+    visibility: visible;
+    print-color-adjust: exact;
+  }
+  .sharing[open] .sign {
+    width: min(90vw, 68vh);
+    margin: 4vh auto;
+    padding: 0;
+  }
+  .sharing[open] .sign h3 {
+    font-size: min(5.5cqw, 3.4vh) !important;
+  }
+  .sharing[open] .shareTools,
+  .sharing .exitZoom,
+  .sharing .zoomHint {
+    display: none;
+  }
+  .sharing::backdrop {
+    background: white;
+  }
+}
