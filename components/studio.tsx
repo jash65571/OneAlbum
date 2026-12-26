@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef, FormEvent } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, MotionConfig } from "motion/react";
@@ -20,15 +20,11 @@ import {
   Pencil,
   HelpCircle,
   Ellipsis,
-  Monitor,
-  Check,
   BookOpen,
   X,
   Compass,
-  MapPin,
   Menu,
   ArrowUpRight,
-  FolderOpen,
 } from "lucide-react";
 import { detail, fmt } from "./data";
 import {
@@ -36,12 +32,12 @@ import {
   type Album,
   type Media,
   demos,
+  examples,
   types,
-  bytes,
 } from "./model";
-import { useStore, change, save, remove, notify, theme, modal } from "./store";
-import { Logo, ThemeButton, Dialog, AlbumForm, Create } from "./ui";
-import { Empty, Thumb, Confirm, UploadForm, Gallery } from "./media";
+import { useStore, remove, notify, modal } from "./store";
+import { Logo, ThemeButton, Dialog, AlbumForm } from "./ui";
+import { Empty, Confirm, UploadForm, Gallery } from "./media";
 import { Share } from "./share";
 const tabs = [
   ["albums", "My albums", Images],
@@ -52,123 +48,20 @@ const tabs = [
 ] as const;
 const url = (key: string) =>
   key === "albums" ? "/library/" : "/library/?view=" + key;
-function CircleForm({ c, close }: { c?: Circle; close: () => void }) {
-  const [error, set] = useState(""),
-    circles = useStore((s) => s.circles);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const name = String(new FormData(e.currentTarget).get("name")).trim();
-    if (!name) return set("Enter a circle name.");
-    if (
-      circles.some(
-        (x) => x.id !== c?.id && x.name.toLowerCase() === name.toLowerCase(),
-      )
-    )
-      return set("You already have a circle with that name.");
-    try {
-      await save("circles", { id: c?.id || crypto.randomUUID(), name });
-      close();
-      notify(c ? "Circle renamed" : "Circle created");
-    } catch {
-      set("Unable to save this circle.");
-    }
-  }
+import { CircleList, CircleForm, Orbit } from "./circle";
+import { Portrait, Preferences } from "./preferences";
+import { Book, Roll, coverItem, tint } from "./print";
+function SampleFan() {
   return (
-    <Dialog title={c ? "Rename circle" : "New circle"} close={close}>
-      <form className="form" onSubmit={submit}>
-        <label>
-          Circle name
-          <input
-            name="name"
-            data-focus
-            required
-            maxLength={60}
-            placeholder="e.g. College friends"
-            defaultValue={c?.name}
+    <div className="fan" aria-hidden="true">
+      {demos.map((a, i) => (
+        <span key={a.id}>
+          <Book
+            a={{ ...a, cloth: [3, 1, 0][i] }}
+            item={coverItem(a, examples)}
           />
-        </label>
-        <p>
-          Group related albums together in this browser. Creating a circle
-          doesn’t invite anyone.
-        </p>
-        {error && <p role="alert">{error}</p>}
-        <button className="pill solid">
-          {c ? "Save changes" : "Create circle"}
-        </button>
-      </form>
-    </Dialog>
-  );
-}
-function Preferences({ tour }: { tour: () => void }) {
-  const { name, dark, media } = useStore(),
-    [value, set] = useState(name);
-  return (
-    <div className="prefs">
-      <section>
-        <h3>Display name</h3>
-        <p>Used by default when you add photos and videos.</p>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            try {
-              localStorage.setItem("oa-name", value.trim());
-              change({ name: value.trim() });
-              notify("Name saved");
-            } catch {
-              notify("Could not save preferences");
-            }
-          }}
-        >
-          <input
-            aria-label="Display name"
-            value={value}
-            placeholder="Me"
-            maxLength={60}
-            onChange={(e) => set(e.target.value)}
-          />
-          <button className="pill solid">Save</button>
-        </form>
-      </section>
-      <section>
-        <h3>Appearance</h3>
-        <div className="switch">
-          {["Light", "Dark"].map((l, i) => (
-            <button
-              key={l}
-              aria-pressed={Number(dark) === i}
-              onClick={() => {
-                if (Number(dark) !== i) theme();
-              }}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section>
-        <h3>Browser storage</h3>
-        <p>
-          {bytes(media.reduce((n, m) => n + m.size, 0))} in original files.
-          Albums and circles are local to this browser. Export your originals
-          before clearing site data.
-        </p>
-        <Link className="row" href="/privacy/">
-          Privacy <ArrowUpRight />
-        </Link>
-      </section>
-      <section>
-        <h3>Learn OneAlbum</h3>
-        <div className="row flex-wrap">
-          <button className="pill outline" onClick={tour}>
-            <Compass />
-            Start tour
-          </button>
-          <Link className="pill outline" href="/help/">
-            Help center
-          </Link>
-        </div>
-      </section>
+        </span>
+      ))}
     </div>
   );
 }
@@ -239,16 +132,26 @@ function AlbumGrid({ albums, media }: { albums: Album[]; media: Media[] }) {
     <div className="albumGrid">
       {albums.map((a) => {
         const set = media.filter((m) => m.album === a.id),
-          cover = set.find((m) => m.id === a.cover) || set[0];
+          cover = coverItem(a, set);
         return (
-          <Link key={a.id} href={detail(a.id)} className="albumCard">
-            <motion.div layoutId={"cover-" + a.id} className="cover">
-              {cover ? <Thumb m={cover} /> : <Images />}
+          <Link
+            key={a.id}
+            href={detail(a.id)}
+            className="albumCard"
+            aria-label={a.name}
+          >
+            <motion.div layoutId={"cover-" + a.id} className="displayBook">
+              <Book
+                a={a.sample ? { ...a, cloth: [3, 1, 0][demos.indexOf(a)] } : a}
+                item={cover}
+              />
             </motion.div>
-            <h3>{a.name}</h3>
-            <small>
-              {fmt(a.date)} · {set.length} {set.length === 1 ? "file" : "files"}
-            </small>
+            <div className="bookLabel">
+              <span>
+                {set.length} {set.length === 1 ? "file" : "files"}
+              </span>
+              <ArrowUpRight />
+            </div>
           </Link>
         );
       })}
@@ -284,7 +187,21 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
       </Link>
       <div className="studioHeading row between">
         <div>
-          <h1>{a.name}</h1>
+          <div className="row albumHeading">
+            <motion.div className="editBook" layoutId={"cover-" + a.id}>
+              {a.sample ? (
+                <Book
+                  a={{ ...a, cloth: [3, 1, 0][demos.indexOf(a)] }}
+                  item={coverItem(a, items)}
+                />
+              ) : (
+                <button aria-label="Edit cover" onClick={() => show("edit")}>
+                  <Book a={a} item={coverItem(a, items)} />
+                </button>
+              )}
+            </motion.div>
+            <h1>{a.name}</h1>
+          </div>
           <div className="meta">
             {a.sample ? "Sample · " : ""}
             {a.type} · {fmt(a.date)}
@@ -391,6 +308,7 @@ function Browse({
   if (!group.length)
     return (
       <Empty
+        icon={<SampleFan />}
         title={circle ? "A new circle" : "Your first album starts here"}
         desc={
           circle
@@ -458,7 +376,7 @@ function Browse({
 export default function Studio() {
   const params = useSearchParams(),
     router = useRouter();
-  const { albums, media, circles, ready, error } = useStore();
+  const { albums, media, circles, ready, error, name } = useStore();
   const [pop, show] = useState(""),
     [small, collapse] = useState(false),
     [menu, toggle] = useState(false);
@@ -497,21 +415,27 @@ export default function Studio() {
     if (circle) show("album");
     else modal("create");
   }
+  const [hover, onHover] = useState("");
   return (
     <MotionConfig
       reducedMotion="user"
       transition={{ duration: 0.5, ease: [0.22, 0.7, 0.24, 1] }}
     >
       <div
+        data-view={key}
         className={
           "studio " + (small ? "compact " : "") + (menu ? "menuOpen" : "")
         }
       >
+        <div className="studioSky" aria-hidden="true">
+          <span />
+        </div>
         <header className="studioTop row between">
           <div className="row">
             <button
               className="icon sideToggle"
               aria-label="Toggle sidebar"
+              aria-expanded={!small}
               onClick={() => collapse(!small)}
             >
               <PanelLeft />
@@ -519,6 +443,7 @@ export default function Studio() {
             <button
               className="icon mobileToggle"
               aria-label="Menu"
+              aria-expanded={menu}
               onClick={() => toggle(!menu)}
             >
               {menu ? <X /> : <Menu />}
@@ -544,7 +469,7 @@ export default function Studio() {
               onClick={newAlbum}
             >
               <Plus />
-              <span>New album</span>
+              <Roll text="New album" />
             </button>
           </div>
         </header>
@@ -556,43 +481,78 @@ export default function Studio() {
           />
         )}
         <aside className="side">
-          <nav>
+          <nav
+            aria-label="Library"
+            onMouseLeave={() => onHover("")}
+            onClick={() => toggle(false)}
+          >
             {tabs.map(([k, label, Icon]) => (
               <Link
+                key={k}
+                href={url(k)}
                 id={k === "circles" ? "circleTab" : undefined}
                 title={label}
                 aria-label={label}
+                aria-current={key === k ? "page" : undefined}
                 className={key === k ? "active" : ""}
-                key={k}
-                href={url(k)}
+                onMouseEnter={() => onHover(k)}
+                onFocus={() => onHover(k)}
+                onBlur={() => onHover("")}
               >
+                {hover === k && (
+                  <motion.span
+                    layoutId="navWash"
+                    className="navWash"
+                    transition={{ type: "spring", damping: 32, stiffness: 420 }}
+                  />
+                )}
                 <Icon />
-                <span>{label}</span>
+                <Roll text={label} />
+                {key === k && (
+                  <motion.span
+                    className="navDot"
+                    layoutId="navDot"
+                    transition={{ type: "spring", stiffness: 370, damping: 32 }}
+                  />
+                )}
               </Link>
             ))}
           </nav>
+          {circles.length > 0 && (
+            <div className="savedCircles">
+              <small>Circles</small>
+              {circles.map((c) => (
+                <Link
+                  key={c.id}
+                  href={"/library/?circle=" + c.id}
+                  title={c.name}
+                >
+                  <span className="circleMark" style={tint(c.color)} />
+                  <span>{c.name}</span>
+                </Link>
+              ))}
+            </div>
+          )}
           <div className="sideEnd">
             <button onClick={tour} title="Take a tour" aria-label="Take a tour">
               <BookOpen />
-              <span>Take a tour</span>
+              <Roll text="Take a tour" />
             </button>
             <Link title="Help" aria-label="Help" href="/help/">
               <HelpCircle />
-              <span>Help</span>
+              <Roll text="Help" />
             </Link>
             <Link
               href={url("settings")}
-              title="Settings"
               aria-label="Settings"
-              className={key === "settings" ? "active" : ""}
+              title="Settings"
+              className={"identityLink " + (key === "settings" ? "active" : "")}
+              aria-current={key === "settings" ? "page" : undefined}
             >
+              <Portrait name={name} />
+              <Roll text="Settings" />
               <Settings />
-              <span>Settings</span>
             </Link>
-            <div className="note">
-              <Monitor />
-              <span>On this browser</span>
-            </div>
           </div>
         </aside>
         <main className="desk" key={params.toString()}>
@@ -620,7 +580,9 @@ export default function Studio() {
                 </Link>
               )}
               <div className="studioHeading row between">
-                <h1>{title}</h1>
+                <h1 key={title}>
+                  <span>{title}</span>
+                </h1>
                 {key === "circles" &&
                   (circle ? (
                     <div className="row">
@@ -629,7 +591,7 @@ export default function Studio() {
                         onClick={() => show("circle")}
                       >
                         <Pencil />
-                        Rename
+                        Edit circle
                       </button>
                       <button
                         className="icon ghost"
@@ -659,28 +621,12 @@ export default function Studio() {
                 <Preferences tour={tour} />
               ) : key === "circles" ? (
                 circles.length ? (
-                  <div className="circleList">
-                    {circles.map((c) => (
-                      <Link
-                        key={c.id}
-                        href={"/library/?circle=" + c.id}
-                        className="row"
-                      >
-                        <Users />
-                        <strong>{c.name}</strong>
-                        <small>
-                          {albums.filter((a) => a.circle === c.id).length}{" "}
-                          albums
-                        </small>
-                        <ArrowRight />
-                      </Link>
-                    ))}
-                  </div>
+                  <CircleList />
                 ) : (
                   <Empty
                     title="Who’s in your circle?"
                     desc="Keep family reunions, road trips or weekends with friends together in the same collection."
-                    icon={<Users />}
+                    icon={<Orbit color={0} />}
                   >
                     <button
                       className="pill solid"

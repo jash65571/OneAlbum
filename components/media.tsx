@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect, ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { type CSSProperties } from "react";
 import {
   Play,
   Pause,
@@ -143,6 +143,7 @@ function Viewer({
   id,
   close,
   slideshow,
+  origin,
   album,
   canEdit = true,
 }: {
@@ -150,10 +151,12 @@ function Viewer({
   id: string;
   close: () => void;
   slideshow: boolean;
+  origin?: CSSProperties;
   album?: Album;
   canEdit?: boolean;
 }) {
   const [current, set] = useState(id),
+    [direction, turn] = useState(0),
     [play, playing] = useState(slideshow),
     [confirm, ask] = useState(false),
     [message, msg] = useState(""),
@@ -164,6 +167,7 @@ function Viewer({
     ),
     m = items[i];
   function move(n: number) {
+    turn(n);
     if (items.length) set(items[(i + n + items.length) % items.length].id);
     msg("");
   }
@@ -186,9 +190,11 @@ function Viewer({
       title={String(i + 1) + " / " + items.length}
       close={close}
       type="viewer"
+      style={origin}
     >
       <div
         className="full"
+        data-direction={direction}
         onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           const d = touch.current - e.changedTouches[0].clientX;
@@ -216,7 +222,7 @@ function Viewer({
         </>
       )}
       <div className="viewerBar row between">
-        <div>
+        <div key={m.id}>
           <b>{m.alt || m.name}</b>
           <span>
             {m.by}
@@ -370,8 +376,8 @@ export function Gallery({
     [filter, setFilter] = useState("All"),
     [id, open] = useState(""),
     [slide, setSlide] = useState(false);
-  const reduce = useReducedMotion(),
-    list = select(items, filter, q);
+  const origin = useRef<CSSProperties | undefined>(undefined);
+  const list = select(items, filter, q);
   const days: Record<string, Media[]> = {};
   for (const m of list) {
     const key = group
@@ -383,7 +389,28 @@ export function Gallery({
       : "all";
     (days[key] ??= []).push(m);
   }
-  function show(m: Media, play = false) {
+  function show(m: Media, play = false, target?: HTMLElement) {
+    const rect = target?.getBoundingClientRect();
+    origin.current = rect
+      ? ({
+          "--frame":
+            "inset(" +
+            rect.top +
+            "px " +
+            (innerWidth - rect.right) +
+            "px " +
+            (innerHeight - rect.bottom) +
+            "px " +
+            rect.left +
+            "px round 9px)",
+          "--from-x": rect.left + rect.width / 2 - innerWidth / 2 + "px",
+          "--from-y": rect.top + rect.height / 2 - innerHeight / 2 + "px",
+          "--zoom": Math.min(
+            1,
+            Math.max(rect.width / innerWidth, rect.height / innerHeight) * 1.3,
+          ),
+        } as CSSProperties)
+      : undefined;
     open(m.id);
     setSlide(play);
   }
@@ -450,20 +477,15 @@ export function Gallery({
               "tiles " + (album && !q && filter === "All" ? "featured" : "")
             }
           >
-            {entries.map((m, i) => (
+            {entries.map((m) => (
               <div className="tile" key={m.id}>
-                <motion.button
-                  layoutId={
-                    !reduce && album && i === 0
-                      ? "cover-" + album.id
-                      : undefined
-                  }
+                <button
                   className="mediaBtn"
-                  onClick={() => show(m)}
+                  onClick={(e) => show(m, false, e.currentTarget)}
                   aria-label={"Open " + (m.alt || m.name)}
                 >
                   <Thumb m={m} />
-                </motion.button>
+                </button>
                 {!readOnly && (
                   <button
                     aria-pressed={!!m.favorite}
@@ -502,6 +524,7 @@ export function Gallery({
           items={list}
           id={id}
           slideshow={slide}
+          origin={origin.current}
           close={() => open("")}
           album={!readOnly ? album : undefined}
           canEdit={!readOnly}

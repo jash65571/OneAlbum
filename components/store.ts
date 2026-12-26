@@ -90,7 +90,33 @@ export function start() {
   refresh();
   return () => channel?.close();
 }
-export function theme() {
+let transition: ViewTransition | undefined;
+export function theme(origin?: HTMLElement) {
+  const root = document.documentElement;
+  if (
+    !origin ||
+    !document.startViewTransition ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    applyTheme();
+    return;
+  }
+  const rect = origin.getBoundingClientRect();
+  root.style.setProperty("--iris-x", rect.left + rect.width / 2 + "px");
+  root.style.setProperty("--iris-y", rect.top + rect.height / 2 + "px");
+  root.classList.add("switching");
+  transition?.skipTransition();
+  const next = document.startViewTransition(applyTheme);
+  transition = next;
+  next.finished.finally(() => {
+    if (transition !== next) return;
+    transition = undefined;
+    root.classList.remove("switching");
+    root.style.removeProperty("--iris-x");
+    root.style.removeProperty("--iris-y");
+  });
+}
+function applyTheme() {
   const dark = !useStore.getState().dark;
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   change({ dark });
@@ -190,23 +216,34 @@ async function preview(file: File) {
     }
   }
 }
-export async function addFile(file: File, album: string, by: string) {
+export async function addFile(
+  file: File,
+  album: string,
+  by: string,
+  draft?: Album,
+) {
   const task = async () => {
     const d = await db();
     try {
       const items: Media[] = (await d.getAll("media")).filter(
         (m) => m.album === album,
       );
-      validate(
-        file,
-        items.reduce((n, m) => n + m.size, 0),
-      );
+      validate(file, 0);
       for (const m of items)
         if (
           m.size === file.size &&
           (await same(file, await d.get("files", m.id)))
-        )
+        ) {
+          if (draft) {
+            await d.put("albums", { ...draft, cover: m.id }, album);
+            return;
+          }
           throw Error("Duplicate skipped");
+        }
+      validate(
+        file,
+        items.reduce((n, m) => n + m.size, 0),
+      );
       const thumb = await preview(file),
         id = crypto.randomUUID();
       const m: Media = {
@@ -221,10 +258,13 @@ export async function addFile(file: File, album: string, by: string) {
       };
       const tx = d.transaction(["albums", "files", "media"], "readwrite");
       if (
+        !draft &&
         !demos.some((a) => a.id === album) &&
         !(await tx.objectStore("albums").get(album))
       )
         throw Error("Album unavailable");
+      if (draft)
+        await tx.objectStore("albums").put({ ...draft, cover: id }, album);
       await tx.objectStore("files").put(file, id);
       await tx.objectStore("media").put(m, id);
       await tx.done;
@@ -234,6 +274,30 @@ export async function addFile(file: File, album: string, by: string) {
   };
   if (navigator.locks) await navigator.locks.request("oa-" + album, task);
   else await task();
+}
+export async function saveCircle(
+  circle: Circle,
+  previous: Set<string>,
+  chosen: Set<string>,
+) {
+  const d = await db();
+  try {
+    const tx = d.transaction(["circles", "albums"], "readwrite");
+    const albums = tx.objectStore("albums");
+    await tx.objectStore("circles").put(circle, circle.id);
+    for (const a of await albums.getAll()) {
+      if (chosen.has(a.id) !== previous.has(a.id)) {
+        await albums.put(
+          { ...a, circle: chosen.has(a.id) ? circle.id : "" },
+          a.id,
+        );
+      }
+    }
+    await tx.done;
+  } finally {
+    d.close();
+  }
+  await refresh(true);
 }
 export async function original(m: Media): Promise<Blob> {
   if (m.url) {

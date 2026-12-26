@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect, useState, useRef, ReactNode, FormEvent } from "react";
+import { useEffect, useState, useRef, ReactNode, CSSProperties } from "react";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -15,15 +15,12 @@ import {
   CalendarDays,
   Settings,
   Check,
-  Monitor,
   HelpCircle,
   Users,
-  Command,
-  MapPin,
 } from "lucide-react";
-import { useStore, modal, start, change, notify, theme, save } from "./store";
-import { today, detail } from "./data";
-import { Album, types, demos } from "./model";
+import { useStore, modal, start, theme } from "./store";
+import { detail } from "./data";
+import { demos } from "./model";
 export function Logo() {
   return (
     <Link className="logo" href="/" aria-label="OneAlbum home">
@@ -59,7 +56,7 @@ export function ThemeButton() {
       className="icon themeBtn"
       aria-label={dark ? "Light mode" : "Dark mode"}
       title={dark ? "Light mode" : "Dark mode"}
-      onClick={theme}
+      onClick={(e) => theme(e.currentTarget)}
     >
       <Moon className="moon" />
       <Sun className="sun" />
@@ -135,12 +132,14 @@ export function Dialog({
   children,
   close = () => modal(),
   type = "",
+  style,
   busy = false,
 }: {
   title: string;
   children: ReactNode;
   close?: () => void;
   type?: string;
+  style?: CSSProperties;
   busy?: boolean;
 }) {
   const el = useRef<HTMLDialogElement>(null);
@@ -153,12 +152,17 @@ export function Dialog({
   function exit() {
     if (busy) return;
     const d = el.current!;
+    if (d.classList.contains("exiting")) return;
     d.classList.add("exiting");
-    setTimeout(close, 155);
+    setTimeout(
+      close,
+      matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 155,
+    );
   }
   return (
     <dialog
       className={"dialog " + type}
+      style={style}
       ref={el}
       onCancel={(e) => {
         e.preventDefault();
@@ -186,118 +190,8 @@ export function Dialog({
     </dialog>
   );
 }
-export function AlbumForm({
-  album,
-  circle,
-  close = () => modal(),
-}: {
-  album?: Album;
-  circle?: string;
-  close?: () => void;
-}) {
-  const { circles, ready, error } = useStore(),
-    router = useRouter();
-  const [err, setErr] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget),
-      get = (n: string) => String(f.get(n) || "").trim();
-    if (!get("name")) return setErr("Give your album a name.");
-    const a = {
-      ...album,
-      id: album?.id || crypto.randomUUID(),
-      name: get("name"),
-      type: get("type"),
-      date: get("date"),
-      circle: get("circle"),
-      place: get("place"),
-    };
-    setBusy(true);
-    try {
-      await save("albums", a);
-      close();
-      if (!album) router.push(detail(a.id));
-      notify(album ? "Changes saved" : "Album created");
-    } catch {
-      setBusy(false);
-      setErr("Could not save this album. Check browser storage.");
-    }
-  }
-  return (
-    <Dialog
-      title={album ? "Edit album" : "Create an album"}
-      close={close}
-      busy={busy}
-    >
-      <form onSubmit={submit} className="form">
-        <label>
-          Album name
-          <input
-            data-focus
-            name="name"
-            placeholder="e.g. Our summer trip"
-            maxLength={80}
-            defaultValue={album?.name}
-            required
-          />
-        </label>
-        <div className="pair">
-          <label>
-            Occasion
-            <select name="type" defaultValue={album?.type || "Everyday"}>
-              {types.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Date
-            <input
-              type="date"
-              name="date"
-              defaultValue={album?.date || today()}
-              min="0001-01-01"
-              max="9999-12-31"
-              required
-            />
-          </label>
-        </div>
-        <label>
-          Location <small>Optional</small>
-          <input
-            name="place"
-            placeholder="City or place"
-            maxLength={80}
-            defaultValue={album?.place}
-          />
-        </label>
-        {circles.length > 0 && (
-          <label>
-            Circle
-            <select name="circle" defaultValue={album?.circle || circle}>
-              <option value="">No circle</option>
-              {circles.map((c) => (
-                <option value={c.id} key={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <div className="note">
-          <Monitor />
-          Saved in this browser only. Keep a backup of your originals.
-        </div>
-        {(err || error) && <p role="alert">{err || error}</p>}
-        <button className="pill solid" disabled={!ready || !!error || busy}>
-          {busy ? "Saving…" : album ? "Save changes" : "Create album"}
-          <ArrowRight />
-        </button>
-      </form>
-    </Dialog>
-  );
-}
+import { AlbumForm } from "./editor";
+export { AlbumForm };
 function Palette() {
   const [term, setTerm] = useState(""),
     [pos, setPos] = useState(0),

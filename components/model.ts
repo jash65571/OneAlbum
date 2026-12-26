@@ -6,6 +6,8 @@ export type Album = {
   type: string;
   circle?: string;
   cover?: string;
+  cloth?: number;
+  print?: number;
   place?: string;
   sample?: boolean;
 };
@@ -22,7 +24,7 @@ export type Media = {
   thumb?: Blob;
   favorite?: boolean;
 };
-export type Circle = { id: string; name: string };
+export type Circle = { id: string; name: string; color?: number };
 export const types = [
   "Trip",
   "Wedding",

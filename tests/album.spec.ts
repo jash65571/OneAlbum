@@ -18,15 +18,13 @@ test("create, import, reject renamed duplicate, reopen, export, share and remove
   await expect(p.getByRole("heading", { name: "Road trip" })).toBeVisible();
   await button("Add files").click();
   const buffer = fs.readFileSync("public/photos/story2.webp");
-  await p
-    .locator("input[type=file]")
-    .setInputFiles(
-      ["ski.webp", "again.webp"].map((name) => ({
-        name,
-        buffer,
-        mimeType: "image/webp",
-      })),
-    );
+  await p.locator("input[type=file]").setInputFiles(
+    ["ski.webp", "again.webp"].map((name) => ({
+      name,
+      buffer,
+      mimeType: "image/webp",
+    })),
+  );
   await button("Add to album").click();
   await expect(p.getByText("Duplicate skipped")).toBeVisible();
   await button("Done").click();
@@ -73,22 +71,25 @@ test("circles, keyboard navigation, theme and tour", async ({ page: p }) => {
   await p.goto("library/?view=circles");
   await p.getByText("New circle").click();
   await p.locator("[name=name]").fill("Our family");
-  await p.getByRole("dialog").getByText("Create circle").click();
-  await p.getByText("Our family").click();
+  await p.getByRole("button", { name: "Create circle" }).click();
+  await p.locator("main").getByText("Our family", { exact: true }).click();
   await p.getByRole("button", { name: "Create an album" }).click();
+  await p.getByRole("button", { name: "Details" }).click();
   await expect(p.locator("select[name=circle] option:checked")).toHaveText(
     "Our family",
   );
+  await p.keyboard.press("Escape");
+  await expect(p.locator("dialog")).toHaveCount(1);
   await p.keyboard.press("Escape");
   await expect(p.locator("dialog")).toHaveCount(0);
   await p.keyboard.press("Control+k");
   await p.getByPlaceholder("Find albums, circles and actions").fill("Mia");
   await p.keyboard.press("Enter");
-  await expect(p.getByText("Mia & Luca")).toBeVisible();
+  await expect(p.getByRole("heading", { name: "Mia & Luca" })).toBeVisible();
   await p.getByLabel("Dark mode").click();
   await p.reload();
   await expect(p.locator("html")).toHaveAttribute("data-theme", "dark");
-  await p.getByText("Take a tour").click();
+  await p.getByRole("button", { name: "Take a tour" }).click();
   await p.getByText("Next", { exact: true }).click();
   await p.getByText("Next", { exact: true }).click();
   await p.getByText("Finish", { exact: true }).click();
@@ -115,6 +116,6 @@ test("public routes, anchors and mobile navigation", async ({ page: p }) => {
   await p.locator(".sampleOpen").click();
   await expect(p.locator(".tile")).toHaveCount(5);
   await p.getByLabel("Menu", { exact: true }).click();
-  await p.getByLabel("Timeline", { exact: true }).click();
+  await p.getByRole("link", { name: "Timeline", exact: true }).click();
   await expect(p.locator("h1")).toHaveText("Timeline");
 });

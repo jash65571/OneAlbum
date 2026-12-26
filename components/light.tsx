@@ -72,8 +72,8 @@ export default function Light({ index }: { index: number }) {
           .match(/../g)!
           .map((v) => parseInt(v, 16) / 255),
       ),
-      rgb = [...colors[0]];
-    let night = 0;
+      rgb = [...colors[target.current]];
+    let night = document.documentElement.dataset.theme === "dark" ? 1 : 0;
     let x = 0.7,
       y = 0.47,
       u = x,
@@ -85,11 +85,13 @@ export default function Light({ index }: { index: number }) {
       u = e.clientX / innerWidth;
       v = 1 - e.clientY / innerHeight;
     }
+    const ambient = !!c.closest(".ambience");
     function frame(now: number) {
       id = requestAnimationFrame(frame);
-      if (now - last < 32) return;
+      if (now - last < (ambient ? 32 : 16)) return;
       last = now;
-      const w = Math.min(innerWidth, 1180),
+      if (!ambient && document.querySelector("dialog[open]")) return;
+      const w = Math.min(innerWidth, ambient ? 680 : 1050),
         h = Math.round((w * c.clientHeight) / c.clientWidth) || 400;
       if (c.width !== w || c.height !== h) {
         c.width = w;
