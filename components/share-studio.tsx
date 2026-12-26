@@ -17,7 +17,7 @@ import Link from "next/link";
 import { site, base } from "./data";
 import { guestHref } from "./invitation";
 import { type Album, type Media } from "./model";
-import { Book, tint, Roll, coverItem } from "./print";
+import { Book, tint, Roll, coverItem, Lockup } from "./print";
 import { download } from "./store";
 import { Export } from "./media";
 import { QRArt, ShapeIcon, preferredShape, shapes, type Shape } from "./qr-art";
@@ -124,7 +124,7 @@ export function Share({
     const source = new XMLSerializer().serializeToString(image.current);
     const svg = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
     const name =
-      "OneAlbum-" + shape + (view ? "-gallery" : "-collect") + "." + format;
+      "AlbumDays-" + shape + (view ? "-gallery" : "-collect") + "." + format;
     options(false);
     save(true);
     menuButton.current?.focus();
@@ -189,7 +189,7 @@ export function Share({
                   artRef={image}
                 />
                 <b>{action}</b>
-                <small>OneAlbum</small>
+                <Lockup paper />
               </div>
               <span className="zoomHint">
                 {zoom ? <Minimize2 /> : <Maximize2 />}

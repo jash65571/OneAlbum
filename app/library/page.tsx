@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import Studio from "@/components/studio";
-export const metadata = {
-  title: "My albums",
-  robots: { index: false, follow: false },
-  alternates: { canonical: null },
-};
+import { meta } from "@/components/seo";
+export const metadata = meta(
+  "My albums",
+  "Browse your photo and video albums in AlbumDays.",
+  "library",
+);
 export default function Page() {
   return (
     <Suspense fallback={<p>Opening library…</p>}>

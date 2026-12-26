@@ -1,8 +1,19 @@
-# OneAlbum
+# AlbumDays
 
-[Open OneAlbum](https://jash65571.github.io/OneAlbum/)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/AlbumDays-Ultra-HD/svg/albumdays-logo-dark-theme.svg">
+  <img width="300" src="public/brand/AlbumDays-Ultra-HD/svg/albumdays-logo-light-theme.svg" alt="AlbumDays">
+</picture>
 
-OneAlbum is a browser-based photo and video library for shared occasions. This release runs entirely in the browser. The public repository contains the application and original generated example photography. User files stay on the device.
+[Open AlbumDays](https://jash65571.github.io/OneAlbum/)
+
+AlbumDays is a browser-based photo and video library for shared occasions. This release runs entirely in the browser. The public repository contains the application and original generated example photography. User files stay on the device.
+
+## Brand assets
+
+The [original logo kit](public/brand/AlbumDays-Ultra-HD/) is the single source for all 82 images. The [brand kit page](https://jash65571.github.io/OneAlbum/brand-kit/) offers individual files and a ZIP built from that same directory. Keep the original files intact. Use SVG for the interface and printed signs, the supplied PNG and ICO sizes for app and browser icons, and the 4K theme previews for social cards. The 8K and 16K artwork is available on demand.
+
+Keep the existing `/OneAlbum/` GitHub Pages path, `onealbum-v1` IndexedDB name and storage keys when updating the branding. Existing invitations, bookmarks and browser libraries depend on them.
 
 ## Local development
 

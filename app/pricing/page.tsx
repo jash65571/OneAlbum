@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 
 export const metadata = meta(
   "Pricing",
-  "OneAlbum is free in your browser. Learn about the 1 GB per album limit, guest sharing and backups.",
+  "AlbumDays is free in your browser. Learn about the 1 GB per album limit, guest sharing and backups.",
   "pricing",
 );
 const details = [

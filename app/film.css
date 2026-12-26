@@ -54,12 +54,6 @@
 }
 .head .logo {
   font-size: 23px;
-  gap: 0.24em;
-  letter-spacing: -0.055em;
-}
-.head .logo svg {
-  width: 30px;
-  height: 30px;
 }
 .head .themeBtn {
   justify-self: start;

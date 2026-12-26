@@ -1,5 +1,7 @@
 export const base = "/OneAlbum";
 export const site = "https://jash65571.github.io" + base;
+export const kitPath = "/brand/AlbumDays-Ultra-HD";
+export const kit = base + kitPath;
 export const photos = base + "/photos/";
 export const samples = [
   {
@@ -122,11 +124,11 @@ export const questions = [
   ],
   [
     "Where are my photos saved?",
-    "OneAlbum stores originals in your browser on this device. Clearing site data, leaving private browsing, or running out of browser storage can remove them. Keep your own backup and use Download all to export a ZIP.",
+    "AlbumDays stores originals in your browser on this device. Clearing site data, leaving private browsing, or running out of browser storage can remove them. Keep your own backup and use Download all to export a ZIP.",
   ],
   [
     "Are photos compressed?",
-    "OneAlbum creates smaller previews for browsing. When you download your files, you get the original bytes, including any embedded location and camera details.",
+    "AlbumDays creates smaller previews for browsing. When you download your files, you get the original bytes, including any embedded location and camera details.",
   ],
   [
     "Can I group albums together?",
@@ -134,7 +136,7 @@ export const questions = [
   ],
   [
     "Which files can I add?",
-    "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV files. Playback depends on your browser and the video codec. OneAlbum allows up to 1 GB per album, subject to available device space.",
+    "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV files. Playback depends on your browser and the video codec. AlbumDays allows up to 1 GB per album, subject to available device space.",
   ],
   [
     "How can I select several photos at once?",

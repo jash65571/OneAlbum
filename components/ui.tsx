@@ -5,31 +5,11 @@ import { useEffect, useState, useRef, ReactNode, CSSProperties } from "react";
 import { ArrowUpRight, Moon, Sun, Menu, X, Plus, Check } from "lucide-react";
 import { useStore, modal, start, theme, notify } from "./store";
 import { Palette } from "./finder";
-export function Logo() {
+import { Lockup } from "./print";
+export function Logo({ primary = false }: { primary?: boolean }) {
   return (
-    <Link className="logo" href="/" aria-label="OneAlbum home">
-      <svg width="38" height="38" viewBox="0 0 44 44" fill="none" aria-hidden>
-        <g
-          stroke="currentColor"
-          strokeWidth="2.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m13 34-3 .7q-3 .7-3.7-2.3L2.9 13.6q-.6-3 2.6-3.6L22 6.6q3.1-.6 3.8 2.6" />
-          <g transform="rotate(9 26 24)">
-            <rect x="14" y="12" width="25" height="25" rx="4" />
-            <circle
-              cx="31.5"
-              cy="19.5"
-              r="2.4"
-              fill="currentColor"
-              stroke="none"
-            />
-            <path d="m14 30 6.8-6a2 2 0 0 1 2.6 0l7.4 7.4 3-2.6a2 2 0 0 1 2.6 0L39 31" />
-          </g>
-        </g>
-      </svg>
-      OneAlbum
+    <Link className="logo" href="/" aria-label="AlbumDays home">
+      <Lockup primary={primary} />
     </Link>
   );
 }
@@ -154,15 +134,16 @@ export function Header() {
 export function Footer() {
   return (
     <footer className="footer">
-      <Logo />
+      <Logo primary />
       <div className="row flex-wrap">
         <ProductLinks />
         <Link href="/library/">My albums</Link>
         <Link href="/help/">Help</Link>
+        <Link href="/brand-kit/">Brand kit</Link>
         <Link href="/privacy/">Privacy</Link>
         <Link href="/terms/">Terms</Link>
       </div>
-      <small>© 2026 OneAlbum</small>
+      <small>© 2026 AlbumDays</small>
     </footer>
   );
 }

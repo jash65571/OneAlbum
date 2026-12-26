@@ -1,0 +1,2 @@
+# Keep the supplied brand originals byte-for-byte on every platform.
+public/brand/** -text

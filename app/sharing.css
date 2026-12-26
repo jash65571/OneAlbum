@@ -147,11 +147,11 @@
   letter-spacing: -0.028em;
   font-weight: 540;
 }
-.sign small {
-  font-size: 3.85cqw;
-  letter-spacing: -0.04em;
-  color: #6c6c67;
-  margin-top: 2%;
+.sign .lockup {
+  width: 23%;
+  color: #191918;
+  opacity: 0.74;
+  margin-top: 3%;
 }
 .zoomHint,
 .exitZoom {

@@ -12,3 +12,7 @@ for (const path of readdirSync("out", { recursive: true })) {
   }
 }
 writeFileSync("out/.nojekyll", "");
+// Preserve the original icon URL for bookmarks and supply an ICO fallback.
+const icons = "public/brand/AlbumDays-Ultra-HD/favicon/";
+copyFileSync(icons + "favicon-adaptive.svg", "out/mark.svg");
+copyFileSync(icons + "light-theme/favicon.ico", "out/favicon.ico");

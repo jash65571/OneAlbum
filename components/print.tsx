@@ -1,6 +1,6 @@
 "use client";
 import { type ReactNode, type CSSProperties, useState, useEffect } from "react";
-import { base } from "./data";
+import { base, kit } from "./data";
 import { Album, Media } from "./model";
 
 import { cloths, lettering, stops, type Finish } from "./colors";
@@ -107,10 +107,49 @@ export function Book({
           ) : a.date ? (
             <span className="bookDate">{label}</span>
           ) : (
-            <span className="bookDate">OneAlbum</span>
+            <span
+              className="bookDate bookImprint"
+              role="img"
+              aria-label="AlbumDays"
+              style={{
+                maskImage:
+                  "url(" + kit + "/svg/albumdays-wordmark-currentColor.svg)",
+              }}
+            />
           )}
         </div>
       </div>
+    </div>
+  );
+}
+export function Lockup({
+  primary = false,
+  paper = false,
+}: {
+  primary?: boolean;
+  paper?: boolean;
+}) {
+  return (
+    <div className={primary ? "lockup primary" : "lockup"}>
+      <span
+        className="brandSymbol"
+        aria-hidden
+        style={{
+          maskImage: "url(" + kit + "/svg/albumdays-mark-currentColor.svg)",
+        }}
+      />
+      {(paper ? ["light"] : ["light", "dark"]).map((tone) => (
+        <img
+          key={tone}
+          data-tone={tone}
+          loading={primary ? "lazy" : "eager"}
+          src={kit + "/svg/albumdays-wordmark-" + tone + "-theme.svg"}
+          width={460}
+          height={104}
+          alt="AlbumDays"
+          draggable={false}
+        />
+      ))}
     </div>
   );
 }

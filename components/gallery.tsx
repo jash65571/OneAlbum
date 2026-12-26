@@ -145,7 +145,7 @@ export function Gallery({
         : "smooth",
     });
   }
-  const name = album?.name || "OneAlbum";
+  const name = album?.name || "AlbumDays";
   const filtered = !!q || filter !== "All" || !!people.length;
   const dense =
     density === "auto" ? items.length >= windowThreshold : density === "tight";

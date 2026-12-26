@@ -1,14 +1,14 @@
 import { Reading, meta } from "@/components/reading";
 export const metadata = meta(
   "Terms of use",
-  "Guidelines for using OneAlbum and sharing original media.",
+  "Guidelines for using AlbumDays and sharing original media.",
   "terms",
 );
 export default function Page() {
   return (
     <Reading
       name="Terms of use"
-      lead="Use OneAlbum to collect, organize and share photos and videos you have permission to use."
+      lead="Use AlbumDays to collect, organize and share photos and videos you have permission to use."
       sections={[
         [
           "Your content",
@@ -20,7 +20,7 @@ export default function Page() {
         ],
         [
           "Storage and exports",
-          "OneAlbum stores up to 1 GB of added originals per album, subject to browser limits. It provides no cloud backup or recovery service. Keep a separate copy of anything you want to preserve. Export your files before changing browsers or clearing data.",
+          "AlbumDays stores up to 1 GB of added originals per album, subject to browser limits. It provides no cloud backup or recovery service. Keep a separate copy of anything you want to preserve. Export your files before changing browsers or clearing data.",
         ],
         [
           "Availability",

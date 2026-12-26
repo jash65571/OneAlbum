@@ -1,19 +1,5 @@
 import { Header, Footer } from "./ui";
-import { site } from "./data";
-export function meta(title: string, description: string, path: string) {
-  const url = site + "/" + path + "/";
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    openGraph: {
-      title,
-      description,
-      url,
-      images: [site + "/photos/lake.webp"],
-    },
-  };
-}
+export { meta } from "./seo";
 export function Reading({
   name,
   lead,

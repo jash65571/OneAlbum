@@ -131,7 +131,7 @@ export function safe(name: string) {
     name
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
       .replace(/^\.+/, "_")
-      .slice(0, 180) || "OneAlbum"
+      .slice(0, 180) || "AlbumDays"
   );
 }
 export async function same(a: Blob, b: Blob) {

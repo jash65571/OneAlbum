@@ -106,7 +106,7 @@ export function Preferences({ tour }: { tour: () => void }) {
         <section>
           <div>
             <h3>Appearance</h3>
-            <p>Choose how OneAlbum looks.</p>
+            <p>Choose how AlbumDays looks.</p>
           </div>
           <div className="themes">
             {["Light", "Dark"].map((l, i) => (

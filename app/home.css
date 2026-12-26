@@ -133,7 +133,7 @@ summary svg {
   transition: transform 0.3s;
   flex-shrink: 0;
 }
-details[open] svg {
+details[open] > summary svg {
   transform: rotate(45deg);
 }
 details[open] p {

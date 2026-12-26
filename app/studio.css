@@ -597,9 +597,6 @@ kbd {
   .studioTop .logo {
     font-size: 19px;
   }
-  .studioTop .logo svg {
-    display: none;
-  }
   .studioTop .pill {
     min-height: 36px;
     padding: 0 11px;

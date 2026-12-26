@@ -16,22 +16,16 @@ import "./owner.css";
 import "./product.css";
 import "./invitation.css";
 import { Controller } from "@/components/ui";
-import { site, base } from "@/components/data";
+import { name, icons, description } from "@/components/seo";
 export const metadata: Metadata = {
+  applicationName: name,
+  appleWebApp: { title: name, capable: true },
   title: {
-    default: "OneAlbum — Shared photo albums",
-    template: "%s · OneAlbum",
+    default: "AlbumDays — Shared photo albums",
+    template: "%s · AlbumDays",
   },
-  description:
-    "Share a QR invitation to collect guest photos and videos from weddings, trips and parties. Organize and export the originals from your browser.",
-  alternates: { canonical: site + "/" },
-  icons: { icon: base + "/mark.svg" },
-  openGraph: {
-    title: "OneAlbum — Every angle. One album.",
-    description: "An album for the moments you share.",
-    images: [site + "/photos/lake.webp"],
-    url: site + "/",
-  },
+  description,
+  icons,
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

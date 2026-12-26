@@ -232,7 +232,7 @@ export function Palette() {
     shortcut(
       "Help center",
       HelpCircle,
-      "Find answers about OneAlbum.",
+      "Find answers about AlbumDays.",
       go("/help/"),
     );
     return result;

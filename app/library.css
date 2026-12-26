@@ -62,7 +62,6 @@
 }
 .studioTop .logo {
   font-size: 22px;
-  letter-spacing: -0.055em;
 }
 .studioTop .quick {
   border: 0;
@@ -153,8 +152,7 @@
   pointer-events: none;
 }
 .sideToggle svg rect,
-.sideToggle svg path,
-.logo svg g > path:first-child {
+.sideToggle svg path {
   transition: transform 0.45s var(--e);
   transform-origin: center;
 }
@@ -163,9 +161,6 @@
 }
 .compact .sideToggle:hover svg path {
   transform: translateX(-3px);
-}
-.logo:hover svg g > path:first-child {
-  transform: rotate(-14deg) translate(-3px, -1px);
 }
 .side nav a:nth-child(2):hover svg {
   animation: dateHop 0.48s var(--e);

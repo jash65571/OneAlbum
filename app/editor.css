@@ -410,6 +410,13 @@ button.insetPhoto:is(:hover, :focus-visible) img,
   color: inherit;
   opacity: 0.94;
 }
+.bookImprint {
+  width: 21cqw;
+  aspect-ratio: 460 / 104;
+  background: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
 button.bookDate:hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;

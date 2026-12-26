@@ -26,13 +26,9 @@ export function Hero() {
   const n = hover < 0 ? idx : hover,
     m = order[n],
     s = samples.find((a) => a.id === m.album)!;
-  function pick(i: number, initial = false) {
-    const k = (i + order.length) % order.length;
-    setHover(-1);
-    setIdx(k);
-    const rail = strip.current!,
-      el = rail.children[k] as HTMLElement;
-    if (rail.scrollWidth > rail.clientWidth)
+  function center(el: HTMLElement, initial = false) {
+    const rail = el.parentElement;
+    if (rail && rail.scrollWidth > rail.clientWidth)
       rail.scrollTo({
         left: el.offsetLeft + el.offsetWidth / 2 - rail.clientWidth / 2,
         behavior:
@@ -41,13 +37,28 @@ export function Hero() {
             : "smooth",
       });
   }
+  function pick(i: number) {
+    const k = (i + order.length) % order.length;
+    setHover(-1);
+    setIdx(k);
+    center(strip.current!.children[k] as HTMLElement);
+  }
   useEffect(() => {
-    pick(6, true);
+    const rail = strip.current!;
+    let width = 0;
+    const observer = new ResizeObserver(() => {
+      if (!rail.isConnected || rail.clientWidth === width) return;
+      width = rail.clientWidth;
+      const selected = rail.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (selected) center(selected, true);
+    });
+    observer.observe(rail, { box: "border-box" });
+    return () => observer.disconnect();
   }, []);
   return (
     <section
       className="hero"
-      aria-label="OneAlbum"
+      aria-label="AlbumDays"
       onKeyDown={(e) => {
         if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
           e.preventDefault();
