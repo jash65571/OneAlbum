@@ -180,20 +180,28 @@ export function AlbumForm({
     set((old) => ({ ...old, ...patch }));
     fail("");
   };
+  const tiltFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(tiltFrame.current), []);
   function tilt(e: PointerEvent<HTMLDivElement>) {
     if (
       e.pointerType !== "mouse" ||
       matchMedia("(prefers-reduced-motion:reduce)").matches
     )
       return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5,
-      y = (e.clientY - r.top) / r.height - 0.5;
-    object.current!.style.setProperty("--tx", -y * 8 + "deg");
-    object.current!.style.setProperty("--ty", x * 11 + "deg");
-    object.current!.style.setProperty("--beam", 50 + x * 85 + "%");
+    const { currentTarget, clientX, clientY } = e;
+    cancelAnimationFrame(tiltFrame.current);
+    tiltFrame.current = requestAnimationFrame(() => {
+      if (!object.current) return;
+      const r = currentTarget.getBoundingClientRect();
+      const x = (clientX - r.left) / r.width - 0.5,
+        y = (clientY - r.top) / r.height - 0.5;
+      object.current.style.setProperty("--tx", -y * 8 + "deg");
+      object.current.style.setProperty("--ty", x * 11 + "deg");
+      object.current.style.setProperty("--beam", 50 + x * 85 + "%");
+    });
   }
   function reset() {
+    cancelAnimationFrame(tiltFrame.current);
     object.current?.removeAttribute("style");
   }
   async function pick(f?: File) {

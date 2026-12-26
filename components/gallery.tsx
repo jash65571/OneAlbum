@@ -66,7 +66,8 @@ export function Gallery({
     [review, inspect] = useState<"review" | "confirm" | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const origin = useRef<CSSProperties | undefined>(undefined);
-  const { albums, media } = useStore();
+  const albums = useStore((s) => s.albums);
+  const media = useStore((s) => s.media);
   const books = useMemo(
     () => new Map([...albums, ...demos].map((a) => [a.id, a])),
     [albums],

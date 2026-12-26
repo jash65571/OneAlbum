@@ -607,10 +607,50 @@
 }
 .viewer .full {
   overflow: hidden;
+  min-width: 0;
+  touch-action: pan-y pinch-zoom;
+  grid-template-columns: minmax(0, 1fr);
+}
+.viewer .mediaFrame {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  translate: var(--pan, 0) 0;
+  transition: translate 0.26s var(--e);
+}
+.viewer .tracking .mediaFrame {
+  transition: none;
+}
+.viewer .mediaFrame :is(img, video) {
+  position: absolute;
+  inset: 0;
+  animation: none;
+}
+.viewer .mediaFrame .frameProof {
+  z-index: 1;
+  pointer-events: none;
 }
 .viewer .full[data-direction="0"] {
   overflow: visible;
-  animation: photoEnter 0.58s var(--e);
+}
+.viewer .full[data-direction="0"] .mediaFrame {
+  animation: photoEnter 0.5s var(--e);
+}
+@media (pointer: coarse) {
+  /* Keep touch targets stationary while the photo expands from its tile. */
+  .dialog.viewer:not(.exiting) {
+    animation: fade 0.23s var(--e);
+  }
+  .viewer .full[data-direction="0"] .mediaFrame {
+    animation-duration: 0.39s;
+  }
+  .viewer .full[data-direction="0"].tracking .mediaFrame {
+    animation: none;
+  }
+  .dialog.viewer {
+    overflow: hidden;
+  }
 }
 .viewer .full[data-direction="0"] :is(img, video) {
   animation: none;
@@ -621,9 +661,9 @@
       scale(var(--zoom, 0.85));
   }
 }
-.viewer .full[data-direction="1"] :is(img, video),
-.viewer .full[data-direction="-1"] :is(img, video) {
-  animation: changeFrame 0.42s var(--e);
+.viewer .full[data-direction="1"] .mediaFrame,
+.viewer .full[data-direction="-1"] .mediaFrame {
+  animation: changeFrame 0.34s var(--e);
 }
 .viewer .full[data-direction="-1"] {
   --slide: -6%;
@@ -671,25 +711,22 @@
 .dialog .commands button:active {
   transform: scale(0.98);
 }
-.desk .tile {
-  animation: tileIn 0.57s var(--e) backwards;
+.desk .tile:nth-child(-n + 16) {
+  animation: tileIn 0.45s var(--e) backwards;
 }
-.desk .tile:nth-child(2n) {
-  animation-delay: 0.05s;
+.desk .tile:nth-child(2n):nth-child(-n + 16) {
+  animation-delay: 0.035s;
 }
-.desk .tile:nth-child(3n) {
-  animation-delay: 0.11s;
+.desk .tile:nth-child(3n):nth-child(-n + 16) {
+  animation-delay: 0.065s;
 }
-.desk .tile:nth-child(4n) {
-  animation-delay: 0.15s;
+.desk .tile:nth-child(4n):nth-child(-n + 16) {
+  animation-delay: 0.095s;
 }
 @keyframes tileIn {
   from {
     opacity: 0;
-    clip-path: inset(6% 3% round 18px);
-  }
-  to {
-    clip-path: inset(0 round 9px);
+    transform: translateY(8px) scale(0.985);
   }
 }
 .orbit {

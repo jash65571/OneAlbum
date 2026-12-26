@@ -89,8 +89,10 @@ export function UploadForm({
     ].reduce((n, m) => n + m.size, 0);
     return { used, items };
   }, [album.id, media, trash]);
-  const cover = coverItem(album, items);
-  const prints = items.filter((m) => m.id !== cover?.id);
+  // The upload invitation never previews the owner's private files.
+  const visible = guest ? items.filter((m) => m.url) : items;
+  const cover = coverItem(album, visible);
+  const prints = visible.filter((m) => m.id !== cover?.id);
   const busy = phase === "adding",
     done = phase === "done";
   const count = queue.length,
@@ -107,7 +109,13 @@ export function UploadForm({
     const out: string[] = [];
     for (const { file } of queue) {
       try {
-        await addFile(file, album.id, by.trim() || (guest ? "Guest" : "Me"));
+        await addFile(
+          file,
+          album.id,
+          by.trim() || (guest ? "Guest" : "Me"),
+          undefined,
+          guest,
+        );
         out.push("Added");
       } catch (e) {
         out.push(
@@ -160,7 +168,9 @@ export function UploadForm({
           <div className="importTarget">
             <span>{album.name}</span>
             <small>
-              {items.length} {items.length === 1 ? "file" : "files"}
+              {guest
+                ? "Guest upload"
+                : items.length + (items.length === 1 ? " file" : " files")}
             </small>
           </div>
           <div className="dropCurtain">
@@ -295,7 +305,8 @@ export function UploadForm({
           <button
             className="sheetAction"
             disabled={busy}
-            onClick={done ? close : submit}
+            data-dismiss-sheet={done ? "" : undefined}
+            onClick={done ? undefined : submit}
           >
             {busy ? (
               "Adding files…"

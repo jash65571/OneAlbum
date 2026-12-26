@@ -223,7 +223,7 @@ export function People({
             <button className="quietAction" onClick={() => choose([])}>
               Everyone
             </button>
-            <button className="sheetAction" onClick={() => show(false)}>
+            <button className="sheetAction" data-dismiss-sheet>
               Done{chosen.length ? " · " + chosen.length : ""}
               <Check />
             </button>
@@ -442,6 +442,7 @@ export function Review({
     [err, report] = useState("");
   const local = items.filter((m) => !m.url);
   const files = confirm ? local : items;
+  const names = new Set(files.map((m) => m.by));
   const action = trash ? "Delete forever" : "Move to Trash";
   const groups = new Map<string, Media[]>();
   for (const m of files) {
@@ -464,6 +465,7 @@ export function Review({
     >
       <p>
         {fileCount(files)}
+        {confirm && names.size === 1 && " from " + files[0].by}
         {local.length === files.length ? " · " + fileSize(files) : ""}
         {confirm
           ? trash
@@ -517,7 +519,7 @@ export function Review({
       <div className="sheetActions">
         {confirm ? (
           <>
-            <button className="quietAction" disabled={busy} onClick={close}>
+            <button className="quietAction" disabled={busy} data-dismiss-sheet>
               Cancel
             </button>
             <button
@@ -542,7 +544,7 @@ export function Review({
             </button>
           </>
         ) : (
-          <button className="sheetAction" onClick={close}>
+          <button className="sheetAction" data-dismiss-sheet>
             Done
             <Check />
           </button>

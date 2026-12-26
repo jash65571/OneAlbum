@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect, ReactNode } from "react";
+import { memo, useState, useRef, useEffect, ReactNode } from "react";
 import { type CSSProperties } from "react";
 import {
   Play,
@@ -26,22 +26,17 @@ import {
   save,
 } from "./store";
 import { Dialog } from "./ui";
-import { tint, Roll } from "./print";
+import { tint, Roll, useSource } from "./print";
 import type { Finish } from "./colors";
-export function Thumb({ m }: { m: Media }) {
-  const [url, set] = useState("");
-  useEffect(() => {
-    if (!m.thumb) return;
-    const src = URL.createObjectURL(m.thumb);
-    set(src);
-    return () => URL.revokeObjectURL(src);
-  }, [m.thumb]);
+export const Thumb = memo(function Thumb({ m }: { m: Media }) {
+  const url = useSource(m.thumb);
   return (
     <>
       {(m.url || url) && (
         <img
           draggable={false}
           loading="lazy"
+          decoding="async"
           src={m.url || url}
           alt={m.alt || m.name}
         />
@@ -53,10 +48,14 @@ export function Thumb({ m }: { m: Media }) {
       )}
     </>
   );
-}
-function Full({ m }: { m: Media }) {
+});
+function Full({ m: file }: { m: Media }) {
+  // The parent keys each frame by immutable ID. Liking it shouldn't reload a video.
+  const m = useRef(file).current;
   const [url, set] = useState(m.url),
+    [ready, reveal] = useState(false),
     [error, setError] = useState(false);
+  const thumb = useSource(!ready ? m.thumb : undefined);
   useEffect(() => {
     if (m.url) return;
     let src = "",
@@ -76,11 +75,29 @@ function Full({ m }: { m: Media }) {
   }, [m]);
   if (error)
     return <p>Can’t display this file. Download it to open on your device.</p>;
-  if (!url) return <p>Loading…</p>;
-  return kind(m) === "Video" ? (
-    <video controls playsInline src={url} onError={() => setError(true)} />
-  ) : (
-    <img src={url} alt={m.alt || m.name} onError={() => setError(true)} />
+  return (
+    <div className="mediaFrame">
+      {thumb && <img className="frameProof" src={thumb} alt="" />}
+      {url &&
+        (kind(m) === "Video" ? (
+          <video
+            controls
+            playsInline
+            poster={thumb}
+            src={url}
+            onLoadedData={() => reveal(true)}
+            onError={() => setError(true)}
+          />
+        ) : (
+          <img
+            src={url}
+            decoding="async"
+            alt={m.alt || m.name}
+            onLoad={() => reveal(true)}
+            onError={() => setError(true)}
+          />
+        ))}
+    </div>
   );
 }
 export function Confirm({
@@ -123,7 +140,7 @@ export function Confirm({
           <p role="alert">Couldn’t delete this. Check your browser storage.</p>
         )}
         <div className="sheetActions">
-          <button className="quietAction" onClick={close} disabled={busy}>
+          <button className="quietAction" data-dismiss-sheet disabled={busy}>
             Cancel
           </button>
           <button
@@ -154,7 +171,7 @@ export function Viewer({
   slideshow,
   origin,
   album,
-  canEdit = true,
+  canEdit = false,
   byPerson,
 }: {
   items: Media[];
@@ -169,9 +186,9 @@ export function Viewer({
   const [current, set] = useState(id),
     [direction, turn] = useState(0),
     [play, playing] = useState(slideshow),
-    [confirm, ask] = useState(false),
+    [confirm, ask] = useState<Media | null>(null),
     [message, msg] = useState(""),
-    touch = useRef(0);
+    touch = useRef<{ x: number; y: number; time: number } | null>(null);
   const i = Math.max(
       0,
       items.findIndex((x) => x.id === current),
@@ -206,10 +223,54 @@ export function Viewer({
       <div
         className="full"
         data-direction={direction}
-        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+        onTouchStart={(e) => {
+          if (
+            e.touches.length !== 1 ||
+            items.length < 2 ||
+            e.target instanceof HTMLVideoElement ||
+            (window.visualViewport?.scale ?? 1) > 1
+          ) {
+            touch.current = null;
+            e.currentTarget.style.removeProperty("--pan");
+            e.currentTarget.classList.remove("tracking");
+            return;
+          }
+          const point = e.touches[0];
+          touch.current = {
+            x: point.clientX,
+            y: point.clientY,
+            time: e.timeStamp,
+          };
+        }}
+        onTouchMove={(e) => {
+          if (
+            !touch.current ||
+            e.touches.length !== 1 ||
+            matchMedia("(prefers-reduced-motion: reduce)").matches
+          )
+            return;
+          const dx = e.touches[0].clientX - touch.current.x;
+          if (Math.abs(dx) < Math.abs(e.touches[0].clientY - touch.current.y))
+            return;
+          e.currentTarget.classList.add("tracking");
+          e.currentTarget.style.setProperty("--pan", dx * 0.68 + "px");
+        }}
+        onTouchCancel={(e) => {
+          touch.current = null;
+          e.currentTarget.classList.remove("tracking");
+          e.currentTarget.style.removeProperty("--pan");
+        }}
         onTouchEnd={(e) => {
-          const d = touch.current - e.changedTouches[0].clientX;
-          if (Math.abs(d) > 55) move(d > 0 ? 1 : -1);
+          e.currentTarget.classList.remove("tracking");
+          e.currentTarget.style.removeProperty("--pan");
+          const start = touch.current;
+          touch.current = null;
+          if (!start || e.touches.length) return;
+          const d = start.x - e.changedTouches[0].clientX;
+          const dy = start.y - e.changedTouches[0].clientY;
+          const threshold = e.timeStamp - start.time < 230 ? 30 : 55;
+          if (Math.abs(d) > threshold && Math.abs(d) > Math.abs(dy) * 1.2)
+            move(d > 0 ? 1 : -1);
         }}
       >
         <Full m={m} key={m.id} />
@@ -270,7 +331,7 @@ export function Viewer({
               <Heart fill={m.favorite ? "currentColor" : "none"} />
             </button>
           )}
-          {album && !album.sample && (
+          {canEdit && album && !album.sample && (
             <button
               className="icon"
               title="Set as cover"
@@ -304,7 +365,7 @@ export function Viewer({
             <button
               className="icon"
               aria-label="Delete file"
-              onClick={() => ask(true)}
+              onClick={() => ask(m)}
             >
               <Trash2 />
             </button>
@@ -322,15 +383,19 @@ export function Viewer({
           cloth={album?.cloth}
           art={
             <div className="singlePrint">
-              <Thumb m={m} />
+              <Thumb m={confirm} />
             </div>
           }
           action="Move to Trash"
-          body="You can restore this file to its album from Trash."
-          close={() => ask(false)}
+          body={
+            "This upload by " +
+            confirm.by +
+            " can be restored to its album from Trash."
+          }
+          close={() => ask(null)}
           yes={async () => {
-            await deleteFiles([m]);
-            ask(false);
+            await deleteFiles([confirm]);
+            ask(null);
             close();
           }}
         />

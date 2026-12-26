@@ -7,7 +7,7 @@ import { Gallery } from "./gallery";
 import { Export, UploadForm, formats, Empty } from "./media";
 
 import { useStore } from "./store";
-import { Share2, ImagePlus, X, UserRoundPlus } from "lucide-react";
+import { Share2, ImagePlus, X, UserRoundPlus, PauseCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { demos } from "./model";
 import Link from "next/link";
@@ -156,7 +156,15 @@ export function Guest() {
         </div>
       ) : (
         <section className="guestBox">
-          {!view && album ? (
+          {!view && album?.uploadsPaused ? (
+            <>
+              <PauseCircle />
+              <h1>{album.name}</h1>
+              <p role="status">
+                Guest uploads are paused. Ask the album owner to reopen them.
+              </p>
+            </>
+          ) : !view && album ? (
             <>
               <UserRoundPlus />
               <h1>{album.name}</h1>

@@ -26,7 +26,7 @@ export function Hero() {
   const n = hover < 0 ? idx : hover,
     m = order[n],
     s = samples.find((a) => a.id === m.album)!;
-  function pick(i: number) {
+  function pick(i: number, initial = false) {
     const k = (i + order.length) % order.length;
     setHover(-1);
     setIdx(k);
@@ -35,13 +35,14 @@ export function Hero() {
     if (rail.scrollWidth > rail.clientWidth)
       rail.scrollTo({
         left: el.offsetLeft + el.offsetWidth / 2 - rail.clientWidth / 2,
-        behavior: matchMedia("(prefers-reduced-motion:reduce)").matches
-          ? "instant"
-          : "smooth",
+        behavior:
+          initial || matchMedia("(prefers-reduced-motion:reduce)").matches
+            ? "instant"
+            : "smooth",
       });
   }
   useEffect(() => {
-    pick(6);
+    pick(6, true);
   }, []);
   return (
     <section

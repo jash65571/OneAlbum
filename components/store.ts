@@ -46,6 +46,12 @@ export const useStore = create<State>(() => ({
   dark: false,
 }));
 export const change = useStore.setState;
+// This is a UI boundary for a local library. Accounts and remote access
+// require an authenticated backend. An upload name never grants privileges.
+const onGuestPage = () => /\/guest(?:\/|$)/.test(location.pathname);
+function requireLibrary() {
+  if (onGuestPage()) throw Error("Open the owner library to manage uploads.");
+}
 export function modal(modal = "") {
   change({ modal });
 }
@@ -67,8 +73,20 @@ export async function refresh(broadcast = false) {
     );
     const hidden = new Set(albums.filter((a) => a.trashedAt).map((a) => a.id));
     const stars = new Set(likes);
+    // Original bytes and thumbnails are immutable for a given file ID.
+    // Keep their object URLs alive across likes, restores and tab refreshes.
+    const previous = useStore.getState();
+    const cached = new Map(
+      [...previous.media, ...previous.trash].map((m) => [m.id, m]),
+    );
     const all: Media[] = [...media, ...examples]
-      .map((m) => ({ ...m, favorite: stars.has(m.id) }))
+      .map((m) => {
+        const old = cached.get(m.id);
+        const favorite = stars.has(m.id);
+        if (old && old.trashedAt === m.trashedAt && old.favorite === favorite)
+          return old;
+        return { ...m, thumb: old?.thumb ?? m.thumb, favorite };
+      })
       .sort((a, b) => b.date - a.date);
     change({
       removedAlbums: albums
@@ -145,12 +163,32 @@ function applyTheme() {
   }
 }
 export async function save(kind: "albums" | "circles", item: Album | Circle) {
+  requireLibrary();
   const d = await db();
   try {
     const tx = d.transaction(kind, "readwrite");
-    if ((await tx.store.get(item.id))?.trashedAt)
-      throw Error("Album is in Trash");
-    await tx.store.put(item, item.id);
+    const stored = await tx.store.get(item.id);
+    if (stored?.trashedAt) throw Error("Album is in Trash");
+    await tx.store.put(
+      kind === "albums"
+        ? { ...item, uploadsPaused: stored?.uploadsPaused }
+        : item,
+      item.id,
+    );
+    await tx.done;
+  } finally {
+    d.close();
+  }
+  await refresh(true);
+}
+export async function setGuestUploads(album: string, enabled: boolean) {
+  requireLibrary();
+  const d = await db();
+  try {
+    const tx = d.transaction("albums", "readwrite");
+    const current = await tx.store.get(album);
+    if (!current || current.trashedAt) throw Error("Album unavailable");
+    await tx.store.put({ ...current, uploadsPaused: !enabled }, album);
     await tx.done;
   } finally {
     d.close();
@@ -162,6 +200,7 @@ async function updateFiles(
   files: Media[],
   books: Album[],
 ) {
+  requireLibrary();
   const d = await db();
   const when = Date.now();
   try {
@@ -189,6 +228,7 @@ async function updateFiles(
       files.some(
         (m) =>
           m.url ||
+          fileMap.get(m.id)?.album !== m.album ||
           changed(m, fileMap.get(m.id)) ||
           bookMap.get(m.album)?.trashedAt,
       )
@@ -261,6 +301,7 @@ export async function removeCircle(id: string) {
   await refresh(true);
 }
 export async function favorites(items: Media[], value: boolean) {
+  requireLibrary();
   const d = await db();
   try {
     const tx = d.transaction(["likes", "media"], "readwrite");
@@ -339,7 +380,15 @@ export async function addFile(
   album: string,
   by: string,
   draft?: Album,
+  guest = false,
 ) {
+  const params = new URLSearchParams(location.search);
+  if (
+    guest !== onGuestPage() ||
+    (guest &&
+      (draft || params.get("mode") === "view" || params.get("album") !== album))
+  )
+    throw Error("Uploads are unavailable here.");
   const task = async () => {
     const d = await db();
     try {
@@ -370,6 +419,7 @@ export async function addFile(
         name: file.name,
         type: file.type,
         by: by.trim() || "Guest",
+        source: guest ? "guest" : "library",
         size: file.size,
         album,
         date: Date.now(),
@@ -378,10 +428,17 @@ export async function addFile(
       const tx = d.transaction(["albums", "files", "media"], "readwrite");
       const parent = await tx.objectStore("albums").get(album);
       if (parent?.trashedAt) throw Error("Album is in Trash");
+      if (guest && parent?.uploadsPaused)
+        throw Error("Guest uploads are paused.");
       if (!draft && !demos.some((a) => a.id === album) && !parent)
         throw Error("Album unavailable");
       if (draft)
-        await tx.objectStore("albums").put({ ...draft, cover: id }, album);
+        await tx
+          .objectStore("albums")
+          .put(
+            { ...draft, cover: id, uploadsPaused: parent?.uploadsPaused },
+            album,
+          );
       await tx.objectStore("files").put(file, id);
       await tx.objectStore("media").put(m, id);
       await tx.done;

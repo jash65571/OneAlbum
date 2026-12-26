@@ -40,10 +40,23 @@
   from {
     opacity: 0.28;
     transform: translateY(18px) scale(0.96);
-    clip-path: inset(4% 3% round 38px);
   }
-  to {
-    clip-path: inset(0 round 26px);
+}
+@media (pointer: coarse) {
+  .folio::backdrop,
+  .finder::backdrop,
+  .sharing::backdrop {
+    backdrop-filter: blur(7px);
+    background-color: #12151668;
+  }
+  .studioTop {
+    backdrop-filter: blur(11px);
+  }
+  .studioSky span {
+    transition-property: opacity, transform;
+  }
+  .folio {
+    animation-duration: 0.36s;
   }
 }
 .folioInside {
@@ -785,7 +798,10 @@
   min-height: 55px;
   border-top: 1px solid var(--line);
   font-weight: 490;
-  transition: padding 0.42s var(--e);
+  transition: transform 0.34s var(--e);
+}
+.optionList .wordRoll {
+  transition: transform 0.38s var(--e);
 }
 .optionList svg.lucide {
   width: 18px;
@@ -795,8 +811,8 @@
   margin-left: auto;
   opacity: 0.48;
 }
-.optionList button:hover {
-  padding-inline: 9px;
+.optionList button:hover .wordRoll {
+  transform: translateX(5px);
 }
 .optionList button:hover svg:first-child {
   transform: rotate(-12deg) scale(1.08);

@@ -41,7 +41,6 @@ export default function Light({
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
     gl.useProgram(program);
-    c.classList.add("ready");
     const b = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(
@@ -88,44 +87,78 @@ export default function Light({
       v = y,
       id = 0,
       visible = false,
-      last = 0;
+      last = 0,
+      elapsed = 0;
+    const ambient = !!c.closest(".ambience");
+    const touch = matchMedia("(pointer:coarse)").matches;
+    const interval = 1000 / (ambient || touch ? 30 : 60);
+    let nextFrame = 0;
+    // Allocate the drawing buffer on size changes, away from the frame loop.
+    const resize = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (!width || !height) return;
+      const pixels = ambient ? 320000 : touch ? 410000 : 825000;
+      const scale = Math.min(1, Math.sqrt(pixels / (width * height)));
+      const w = Math.max(1, Math.round(width * scale));
+      const h = Math.max(1, Math.round(height * scale));
+      if (c.width !== w || c.height !== h) {
+        c.width = w;
+        c.height = h;
+      }
+      gl.viewport(0, 0, w, h);
+      gl.uniform2f(size, w, h);
+      nextFrame = 0;
+    });
+    resize.observe(c);
     function move(e: PointerEvent) {
       u = e.clientX / innerWidth;
       v = 1 - e.clientY / innerHeight;
     }
-    const ambient = !!c.closest(".ambience");
     function frame(now: number) {
       id = requestAnimationFrame(frame);
-      if (now - last < (ambient ? 32 : 16)) return;
+      if (now < nextFrame - 1) return;
+      nextFrame = Math.max(nextFrame + interval, now + interval * 0.5);
+      const dt = last ? Math.min(65, now - last) : interval;
       last = now;
-      if (!ambient && document.querySelector("dialog[open]")) return;
-      const w = Math.min(innerWidth, ambient ? 680 : 1050),
-        h = Math.round((w * c.clientHeight) / c.clientWidth) || 400;
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-        gl!.viewport(0, 0, w, h);
-      }
-      x += (u - x) * 0.05;
-      y += (v - y) * 0.05;
+      elapsed += dt;
+      const follow = 1 - Math.exp(-dt / 285);
+      x += (u - x) * follow;
+      y += (v - y) * follow;
       const next = tints.current ?? colors[target.current];
-      rgb.forEach((n, i) => (rgb[i] += (next[i] - n) * 0.07));
-      gl!.uniform2f(size, w, h);
+      const blend = 1 - Math.exp(-dt / 220);
+      for (let i = 0; i < 6; i++) rgb[i] += (next[i] - rgb[i]) * blend;
       gl!.uniform2f(mouse, x, y);
-      gl!.uniform1f(time, now * 0.001);
+      gl!.uniform1f(time, elapsed * 0.001);
       night +=
         ((document.documentElement.dataset.theme === "dark" ? 1 : 0) - night) *
-        0.12;
+        (1 - Math.exp(-dt / 130));
       gl!.uniform1f(dark, night);
-      gl!.uniform3fv(tint, rgb.slice(0, 3));
-      gl!.uniform3fv(tint2, rgb.slice(3));
+      gl!.uniform3f(tint, rgb[0], rgb[1], rgb[2]);
+      gl!.uniform3f(tint2, rgb[3], rgb[4], rgb[5]);
       gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+      if (!c.classList.contains("ready")) c.classList.add("ready");
     }
+    let running = false;
     function play() {
+      const active =
+        visible &&
+        !document.hidden &&
+        !rm.matches &&
+        (ambient || !document.querySelector("dialog[open]"));
+      if (running === active) return;
+      running = active;
       cancelAnimationFrame(id);
-      if (visible && !document.hidden && !rm.matches)
-        id = requestAnimationFrame(frame);
+      last = nextFrame = 0;
+      if (running) id = requestAnimationFrame(frame);
     }
+    const overlay = new MutationObserver(play);
+    if (!ambient)
+      overlay.observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["open"],
+        childList: true,
+      });
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       play();
@@ -136,6 +169,9 @@ export default function Light({
     window.addEventListener("pointermove", move);
     return () => {
       io.disconnect();
+      resize.disconnect();
+      overlay.disconnect();
+      c.classList.remove("ready");
       cancelAnimationFrame(id);
       document.removeEventListener("visibilitychange", play);
       rm.removeEventListener("change", play);

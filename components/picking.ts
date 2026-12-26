@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect, type MouseEvent } from "react";
+import { useState, useRef, useEffect, useMemo, type MouseEvent } from "react";
 import { type Media } from "./model";
 
 export function spanSelection(
@@ -22,8 +22,11 @@ export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
     [active, activate] = useState(false);
   const anchor = useRef(""),
     root = useRef<HTMLDivElement>(null);
-  const ids = list.map((m) => m.id);
-  const selected = list.filter((m) => picked.has(m.id));
+  const ids = useMemo(() => list.map((m) => m.id), [list]);
+  const selected = useMemo(
+    () => list.filter((m) => picked.has(m.id)),
+    [list, picked],
+  );
   const latest = useRef({ ids, picked, active });
   latest.current = { ids, picked, active };
   // Only visible results can participate in a bulk action.
@@ -100,10 +103,14 @@ export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
     } | null = null;
     let timer = 0,
       frame = 0,
+      beforeFrame = 0,
+      moved = false,
       block = false;
     const stop = () => {
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
+      moved = false;
+      beforeFrame = 0;
       drag = null;
       el.classList.remove("sweeping");
     };
@@ -130,18 +137,24 @@ export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
         }
       }
     };
-    const scroll = () => {
+    const scroll = (time: number) => {
       if (!drag?.live) return;
+      const ratio = beforeFrame
+        ? Math.min(2, (time - beforeFrame) / (1000 / 60))
+        : 1;
+      beforeFrame = time;
       const speed =
         drag.y < 114 ? drag.y - 114 : Math.max(0, drag.y - innerHeight + 84);
       if (speed) {
         const before = scrollY;
         window.scrollBy({
-          top: Math.max(-22, Math.min(22, speed * 0.27)),
+          top: ratio * Math.max(-22, Math.min(22, speed * 0.27)),
           behavior: "instant",
         });
-        if (before !== scrollY) hit();
+        if (before !== scrollY) moved = true;
       }
+      if (moved) hit();
+      moved = false;
       frame = requestAnimationFrame(scroll);
     };
     const begin = () => {
@@ -201,7 +214,7 @@ export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
       }
       drag.x = x;
       drag.y = y;
-      hit();
+      moved = true;
     };
     const pointer = (e: PointerEvent) => {
       if (!drag || drag.pointer !== e.pointerId || drag.touch) return;
@@ -223,7 +236,9 @@ export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
       if (drag?.live) e.preventDefault();
     };
     const up = (e: PointerEvent) => {
-      if (drag?.pointer === e.pointerId) stop();
+      if (drag?.pointer !== e.pointerId) return;
+      if (drag.live && moved) hit();
+      stop();
     };
     const click = (e: globalThis.MouseEvent) => {
       if (block && e.detail) {

@@ -50,10 +50,9 @@ export function Story() {
         const root = main.current!;
         gsap.fromTo(
           ".supper img",
-          { scale: 0.43, borderRadius: 42 },
+          { scale: 0.43 },
           {
             scale: 1,
-            borderRadius: 20,
             ease: "none",
             scrollTrigger: {
               trigger: ".supper",
@@ -182,16 +181,21 @@ export function Story() {
           aria-label="Occasions"
           onKeyDown={(e) => {
             if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              e.preventDefault();
               const d = e.key === "ArrowRight" ? 1 : -1;
+              const behavior = matchMedia("(prefers-reduced-motion: reduce)")
+                .matches
+                ? "instant"
+                : "smooth";
               if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth)
                 e.currentTarget.scrollBy({
                   left: d * innerWidth * 0.65,
-                  behavior: "smooth",
+                  behavior,
                 });
               else
                 window.scrollBy({
                   top: d * innerWidth * 0.36,
-                  behavior: "smooth",
+                  behavior,
                 });
             }
           }}

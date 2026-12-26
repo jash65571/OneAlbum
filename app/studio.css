@@ -2,17 +2,7 @@
   --side: 220px;
   --bar: 80px;
   min-height: 100dvh;
-  animation: unfold 0.65s var(--e);
-}
-@keyframes unfold {
-  from {
-    clip-path: inset(12% 14% round 44px);
-    transform: scale(0.96);
-    opacity: 0.4;
-  }
-  to {
-    clip-path: inset(0 round 0px);
-  }
+  animation: fade 0.34s var(--e);
 }
 .studioTop {
   height: var(--bar);
@@ -701,10 +691,13 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,
-  *:after {
+  *:after,
+  dialog::backdrop {
     animation-duration: 0.001ms !important;
     animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

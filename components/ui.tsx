@@ -131,6 +131,7 @@ export function Dialog({
   onFiles?: (files: File[]) => void;
 }) {
   const el = useRef<HTMLDialogElement>(null);
+  const closing = useRef<number | undefined>(undefined);
   const viewer = type === "viewer";
   const [over, hover] = useState(false);
   useEffect(() => {
@@ -138,17 +139,18 @@ export function Dialog({
     d.showModal();
     const focus = d.querySelector<HTMLElement>("[data-focus]");
     focus?.focus({ preventScroll: true });
-    return () => d.close();
+    return () => {
+      window.clearTimeout(closing.current);
+      d.close();
+    };
   }, []);
   function exit() {
     if (busy) return;
     const d = el.current!;
     if (d.classList.contains("exiting")) return;
     d.classList.add("exiting");
-    setTimeout(
-      close,
-      matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 180,
-    );
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) close();
+    else closing.current = window.setTimeout(close, 180);
   }
   return (
     <dialog
@@ -163,8 +165,20 @@ export function Dialog({
         e.stopPropagation();
         exit();
       }}
+      onClickCapture={(e) => {
+        if (closing.current !== undefined) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       onClick={(e) => {
-        if (e.target === el.current) exit();
+        if (
+          e.target === el.current ||
+          (e.target instanceof Element &&
+            e.target.closest("[data-dismiss-sheet]")?.closest("dialog") ===
+              el.current)
+        )
+          exit();
       }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;

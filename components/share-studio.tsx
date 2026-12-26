@@ -259,7 +259,9 @@ export function Share({
               <p className="shareInfo" key={String(view)}>
                 {view
                   ? "Guests can see the public sample photos. Files you added stay in this browser."
-                  : "Guests on other devices send files to you manually. The link includes the album name."}
+                  : a.uploadsPaused
+                    ? "Guest uploads are paused in this browser. Reopen them in Manage uploads. Other devices can still send files manually."
+                    : "Guests on other devices send files to you manually. The link includes the album name."}
               </p>
               <div className="sendRow">
                 <button className="pill solid" onClick={copy}>

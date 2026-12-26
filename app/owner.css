@@ -1,0 +1,429 @@
+.albumTrail,
+.ownerLink,
+.ownerLabel,
+.ownerAlbum a,
+.allowGuests,
+.ownerRow,
+.ownerRow button,
+.ownerCaption,
+.ownerActions,
+.ownerRow .miniProof {
+  display: flex;
+  align-items: center;
+}
+.albumTrail,
+.ownerCaption,
+.allowGuests {
+  justify-content: space-between;
+}
+.albumTrail {
+  margin: -10px 0 20px;
+  gap: 8px;
+}
+.albumTrail .back {
+  margin: 0;
+  gap: 7px;
+}
+.ownerLink,
+.ownerLabel,
+.ownerAlbum a {
+  font-size: 14px;
+  gap: 7px;
+  font-weight: 510;
+  min-height: 42px;
+  letter-spacing: -0.032em;
+}
+.ownerLink svg,
+.ownerLabel svg,
+.ownerAlbum svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.38s var(--e);
+}
+.ownerLink svg:first-child {
+  color: color-mix(in srgb, var(--dye) 66%, var(--ink));
+}
+.ownerLink:hover svg:first-child {
+  transform: rotate(-12deg) translateY(-2px);
+}
+.ownerLink:hover svg:last-child,
+.ownerAlbum a:hover svg {
+  transform: translate(2px, -2px);
+}
+.folio.ownerSheet {
+  width: min(810px, 95vw);
+}
+.ownerSheet .folioInside {
+  display: grid;
+  grid-template-columns: 38% minmax(0, 1fr);
+}
+.ownerSheet .folioBody {
+  display: flex;
+  flex-direction: column;
+  min-height: min(498px, 86dvh);
+  padding-bottom: 25px;
+}
+.ownerSheet .folioHead h2 {
+  padding-right: 25px;
+}
+.ownerBook {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+  padding: 8px 25px 24px;
+}
+.ownerBook .optionBook {
+  width: min(70%, 181px);
+  margin-block: auto;
+}
+.ownerLabel {
+  font-size: 13px;
+  letter-spacing: -0.018em;
+}
+.ownerAlbum {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  animation: deskIn 0.48s var(--e);
+}
+.ownerAlbum strong {
+  font-size: 21px;
+  font-weight: 535;
+  line-height: 1.15;
+  letter-spacing: -0.053em;
+  overflow-wrap: anywhere;
+}
+.ownerAlbum span {
+  font-size: 14px;
+  opacity: 0.78;
+}
+.ownerAlbum a {
+  gap: 3px;
+}
+.allowGuests {
+  padding: 22px 0 17px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  font-weight: 515;
+  letter-spacing: -0.035em;
+  text-align: left;
+}
+.allowGuests small,
+.ownerName small {
+  display: block;
+  font-weight: 420;
+  letter-spacing: -0.016em;
+}
+.allowGuests i {
+  flex: none;
+  width: 46px;
+  padding: 3px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--ink) 23%, transparent);
+  transition: background-color 0.26s;
+  box-shadow: inset 0 1px 3px #1112;
+}
+.allowGuests i:before {
+  content: "";
+  display: block;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 4px #1113;
+  transition:
+    transform 0.35s var(--e),
+    background-color 0.3s;
+}
+.allowGuests[aria-checked="true"] i {
+  background: var(--dye);
+}
+.allowGuests[aria-checked="true"] i:before {
+  background: var(--foil);
+  transform: translateX(19px);
+}
+.ownerSheet .personSearch {
+  margin-top: 15px;
+}
+.ownerCaption {
+  margin: 9px 0 2px;
+}
+.ownerCaption h3,
+.ownerCaption button,
+.ownerActions > span {
+  font-size: 14px;
+  font-weight: 510;
+  letter-spacing: -0.026em;
+}
+.ownerCaption button,
+.ownerActions .savePicks {
+  min-height: 42px;
+}
+.ownerCaption button {
+  color: color-mix(in srgb, var(--dye) 42%, var(--ink));
+}
+.ownerRows {
+  overflow: auto;
+  scrollbar-width: thin;
+  max-height: min(36dvh, 352px);
+  margin: 0 -7px 15px;
+  padding: 0 2px;
+}
+.ownerRows p {
+  padding: 20px 6px;
+}
+.ownerRow {
+  border-radius: 14px;
+  transition: background-color 0.24s;
+}
+.ownerRow button:first-child {
+  text-align: left;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  padding: 11px 0 11px 7px;
+  line-height: 1.4;
+}
+.ownerRow button:focus-visible,
+.ownerFiles button:focus-visible {
+  outline-offset: -3px;
+}
+.ownerRow .miniProof {
+  width: 60px;
+  flex: none;
+  justify-content: center;
+}
+.ownerRow .miniProof i {
+  width: 32px;
+  height: 39px;
+  border-radius: 5px;
+}
+.ownerRow .miniProof i + i {
+  margin-left: -18px;
+}
+.ownerRow .ownerName {
+  flex: 1;
+  min-width: 0;
+}
+.ownerName b {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 520;
+  letter-spacing: -0.04em;
+}
+.ownerRow button:first-child > svg {
+  width: 16px;
+  color: var(--muted);
+  transition: transform 0.35s var(--e);
+}
+.ownerRow button[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.ownerRow button[role="checkbox"] {
+  justify-content: center;
+  width: 44px;
+  height: 50px;
+}
+.ownerRow button[role="checkbox"] i,
+.ownerFiles button i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  border: 1px solid color-mix(in srgb, var(--ink) 32%, transparent);
+  transition:
+    background-color 0.22s,
+    transform 0.3s var(--e);
+}
+.ownerRow [aria-checked]:not([aria-checked="false"]) i,
+.ownerFiles button[aria-pressed="true"] i {
+  background: var(--dye);
+  color: var(--foil);
+  border-color: transparent;
+}
+.ownerRow i svg.lucide,
+.ownerFiles i svg.lucide {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+  animation: popMark 0.33s var(--e);
+}
+.ownerFiles {
+  padding: 5px 6px 13px;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+}
+.ownerFiles button {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 11px;
+  overflow: hidden;
+  background: var(--tint);
+}
+.ownerFiles img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.42s var(--e);
+}
+.ownerFiles button i {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  background: #1113;
+  border-color: #fffe;
+  box-shadow: 0 1px 5px #0004;
+}
+.ownerFiles button[aria-pressed="true"] i {
+  border-color: #fff;
+}
+.ownerActions {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.ownerActions > span {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.ownerActions .savePicks {
+  width: 42px;
+  border-radius: 14px;
+  background: var(--tint);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+.ownerActions .savePicks span {
+  display: none;
+}
+@media (hover: hover) {
+  .ownerCaption button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ownerRow:hover {
+    background: color-mix(in srgb, var(--dye) 8%, transparent);
+  }
+  .ownerRow:hover .miniProof i:first-child {
+    transform: translateX(-4px) rotate(-13deg);
+  }
+  .ownerRow:hover .miniProof i:last-child {
+    transform: translateX(3px) rotate(10deg);
+  }
+  .ownerRow button[role="checkbox"]:hover i {
+    transform: scale(1.1);
+  }
+  .ownerFiles button:hover img {
+    transform: scale(1.06);
+  }
+}
+@media (max-width: 730px) {
+  .folio.ownerSheet {
+    width: min(95vw, 450px);
+  }
+  .ownerSheet .folioInside {
+    display: block;
+  }
+  .ownerSheet .folioArt {
+    min-height: 0;
+    padding: 0;
+  }
+  .ownerSheet .folioBody {
+    min-height: 0;
+    padding-block: 22px 18px;
+  }
+  .ownerBook {
+    display: grid;
+    text-align: left;
+    padding: 18px 51px 18px 23px;
+    grid-template-columns: 65px minmax(0, 1fr);
+    gap: 2px 19px;
+  }
+  .ownerBook .optionBook {
+    grid-area: 1/1/3;
+    width: 100%;
+  }
+  .ownerLabel {
+    font-size: 12px;
+    min-height: 0;
+    gap: 4px;
+    align-self: end;
+  }
+  .ownerAlbum {
+    justify-items: start;
+    align-self: start;
+    gap: 2px;
+  }
+  .ownerAlbum strong {
+    font-size: 18px;
+  }
+  .ownerAlbum span,
+  .ownerAlbum a {
+    font-size: 12px;
+    min-height: 0;
+  }
+  .ownerAlbum a {
+    padding: 4px 0;
+  }
+  .allowGuests {
+    padding: 16px 0 13px;
+  }
+  .ownerRow button:first-child {
+    gap: 9px;
+  }
+  .ownerRows {
+    max-height: 33dvh;
+  }
+  .ownerActions {
+    gap: 7px;
+    padding-top: 14px;
+  }
+  .ownerActions .sheetAction {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .ownerActions > span,
+  .ownerName small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .ownerActions .sheetAction > svg,
+  .ownerLink svg:last-child {
+    display: none;
+  }
+  .ownerLink,
+  .albumTrail .back {
+    font-size: 13px;
+  }
+}
+@media (max-height: 570px) {
+  .ownerRows {
+    max-height: none;
+  }
+  .ownerSheet .folioArt {
+    display: none;
+  }
+  .ownerSheet .folioInside {
+    display: block;
+  }
+  .folio.ownerSheet {
+    width: min(95vw, 460px);
+  }
+}

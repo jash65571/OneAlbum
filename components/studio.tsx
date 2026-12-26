@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { memo, useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, MotionConfig } from "motion/react";
@@ -24,6 +24,7 @@ import {
   BookOpen,
   X,
   Compass,
+  Crown,
   Menu,
   ArrowUpRight,
 } from "lucide-react";
@@ -40,6 +41,7 @@ import { useStore, removeCircle, trashAlbum, modal } from "./store";
 import { Logo, ThemeButton, Dialog, AlbumForm } from "./ui";
 import { Trash } from "./trash";
 import { Gallery } from "./gallery";
+import { ManageUploads } from "./manage-uploads";
 import { Empty, Confirm, UploadForm } from "./media";
 import { Share } from "./share";
 const tabs = [
@@ -128,13 +130,14 @@ function Tour({ close }: { close: () => void }) {
             Back
           </button>
         ) : (
-          <button className="quietAction" onClick={close}>
+          <button className="quietAction" data-dismiss-sheet>
             Skip tour
           </button>
         )}
         <button
           className="sheetAction"
-          onClick={() => (step === 2 ? close() : set(step + 1))}
+          data-dismiss-sheet={step === 2 ? "" : undefined}
+          onClick={step === 2 ? undefined : () => set(step + 1)}
         >
           <Roll text={step === 2 ? "Finish" : "Next"} />
           <ArrowRight />
@@ -171,7 +174,13 @@ function AlbumGrid({ albums, media }: { albums: Album[]; media: Media[] }) {
     </div>
   );
 }
-function Collection({ a, media }: { a: Album; media: Media[] }) {
+const Collection = memo(function Collection({
+  a,
+  media,
+}: {
+  a: Album;
+  media: Media[];
+}) {
   const [pop, show] = useState(""),
     [initial, files] = useState<File[]>([]),
     router = useRouter();
@@ -197,10 +206,24 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
         }
       }}
     >
-      <Link className="back row" href={url(a.sample ? "samples" : "albums")}>
-        <ArrowLeft />
-        {a.sample ? "Sample albums" : "My albums"}
-      </Link>
+      <div className="albumTrail">
+        <Link className="back row" href={url(a.sample ? "samples" : "albums")}>
+          <ArrowLeft />
+          {a.sample ? "Sample albums" : "My albums"}
+        </Link>
+        {!a.sample && (
+          <button
+            className="ownerLink"
+            aria-haspopup="dialog"
+            style={tint(a.cloth)}
+            onClick={() => show("manage")}
+          >
+            <Crown />
+            <Roll text="Manage uploads" />
+            <ArrowUpRight />
+          </button>
+        )}
+      </div>
       <div className="studioHeading row between">
         <div>
           <div className="row albumHeading">
@@ -272,6 +295,14 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
       )}
       {pop === "edit" && <AlbumForm album={a} close={close} />}
       {pop === "share" && <Share a={a} items={items} close={close} />}
+      {pop === "manage" && !a.sample && (
+        <ManageUploads
+          album={a}
+          items={items}
+          trashed={trashed}
+          close={close}
+        />
+      )}
       {pop === "options" && (
         <Dialog
           title="Album options"
@@ -294,6 +325,11 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
             <button onClick={() => show("edit")}>
               <Pencil />
               <Roll text="Edit album" />
+              <ArrowRight />
+            </button>
+            <button onClick={() => show("manage")}>
+              <Crown />
+              <Roll text="Manage uploads" />
               <ArrowRight />
             </button>
             <button onClick={() => show("add")}>
@@ -338,7 +374,7 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
       )}
     </section>
   );
-}
+});
 function Browse({
   circle,
   sample = false,

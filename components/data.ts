@@ -99,6 +99,10 @@ export const questions = [
     "Drag across photos, or hold one on a touchscreen and slide. Drag back to shorten the range. You can also tap Select, then tap individual files. Shift-click selects a range and Ctrl A or ⌘ A selects all visible matches. Tap the selection count to review, then favorite, download or move the files to Trash.",
   ],
   [
+    "What can an album owner do?",
+    "Open your album and choose Manage uploads. Select a contributor’s files or expand their row to choose individual photos and videos. You can download your selection or review it before moving it to Trash. Turn off Guest uploads to pause contributions in this browser. Other devices can still send files manually. Anyone with access to this browser profile can open the owner library.",
+  ],
+  [
     "How do I find one person’s uploads?",
     "Tap a contributor’s stack above the photos. Choose multiple people to combine their uploads, or tap Everyone to start over. Names come from the upload form, so people who use the same name share a stack. Search narrows the group by filename or media type. Hidden files leave your selection.",
   ],

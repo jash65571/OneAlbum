@@ -41,6 +41,10 @@
 .light.ready {
   opacity: 1;
 }
+.atmos:has(.light.ready) .wash {
+  visibility: hidden;
+  transition: visibility 0s 0.68s;
+}
 .head {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

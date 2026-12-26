@@ -2,6 +2,7 @@ import type { Finish } from "./colors";
 import { photos, samples } from "./data";
 export type Album = {
   trashedAt?: number;
+  uploadsPaused?: boolean;
   id: string;
   name: string;
   date: string;
@@ -15,6 +16,7 @@ export type Album = {
 };
 export type Media = {
   trashedAt?: number;
+  source?: "guest" | "library";
   id: string;
   album: string;
   name: string;
