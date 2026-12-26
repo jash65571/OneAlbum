@@ -10,7 +10,6 @@ import {
   Heart,
   Trash2,
   Upload,
-  Plus,
   ImagePlus,
   X,
   Check,
@@ -19,25 +18,15 @@ import {
   Images,
   Search,
   FileVideo,
-  Share2,
 } from "lucide-react";
-import {
-  type Media,
-  type Album,
-  kind,
-  bytes,
-  select,
-  limit,
-  validate,
-  same,
-} from "./model";
+import { type Media, type Album, kind, bytes, validate, same } from "./model";
 import {
   original,
   download,
   archive,
   like,
   useStore,
-  remove,
+  deleteFiles,
   notify,
   save,
   addFile,
@@ -55,7 +44,12 @@ export function Thumb({ m }: { m: Media }) {
   return (
     <>
       {(m.url || url) && (
-        <img loading="lazy" src={m.url || url} alt={m.alt || m.name} />
+        <img
+          draggable={false}
+          loading="lazy"
+          src={m.url || url}
+          alt={m.alt || m.name}
+        />
       )}{" "}
       {kind(m) === "Video" && (
         <span className="playBadge">
@@ -99,7 +93,9 @@ export function Confirm({
   body,
   close,
   yes,
+  action = "Delete",
 }: {
+  action?: string;
   title: string;
   body: string;
   close: () => void;
@@ -131,14 +127,14 @@ export function Confirm({
             }}
             disabled={busy}
           >
-            {busy ? "Deleting…" : "Delete"}
+            {busy ? "Working…" : action}
           </button>
         </div>
       </div>
     </Dialog>
   );
 }
-function Viewer({
+export function Viewer({
   items,
   id,
   close,
@@ -146,6 +142,7 @@ function Viewer({
   origin,
   album,
   canEdit = true,
+  byPerson,
 }: {
   items: Media[];
   id: string;
@@ -154,6 +151,7 @@ function Viewer({
   origin?: CSSProperties;
   album?: Album;
   canEdit?: boolean;
+  byPerson: (person: string) => void;
 }) {
   const [current, set] = useState(id),
     [direction, turn] = useState(0),
@@ -225,7 +223,17 @@ function Viewer({
         <div key={m.id}>
           <b>{m.alt || m.name}</b>
           <span>
-            {m.by}
+            <button
+              className="viewerCredit"
+              title={"Show files by " + m.by}
+              onClick={() => {
+                close();
+                byPerson(m.by);
+              }}
+            >
+              {m.by}
+              <Search />
+            </button>
             {!!m.size && " · " + bytes(m.size)}
           </span>
         </div>
@@ -297,11 +305,12 @@ function Viewer({
       )}
       {confirm && (
         <Confirm
-          title="Delete this file?"
-          body="The file will be removed from this browser. This can’t be undone."
+          title="Move this file to Trash?"
+          action="Move to Trash"
+          body="You can restore this file to its album from Trash."
           close={() => ask(false)}
           yes={async () => {
-            await remove("media", m.id);
+            await deleteFiles([m]);
             ask(false);
             close();
           }}
@@ -361,178 +370,6 @@ export function Export({
     </button>
   );
 }
-export function Gallery({
-  items,
-  album,
-  readOnly = false,
-  group = false,
-}: {
-  items: Media[];
-  album?: Album;
-  readOnly?: boolean;
-  group?: boolean;
-}) {
-  const [q, query] = useState(""),
-    [filter, setFilter] = useState("All"),
-    [id, open] = useState(""),
-    [slide, setSlide] = useState(false);
-  const origin = useRef<CSSProperties | undefined>(undefined);
-  const list = select(items, filter, q);
-  const days: Record<string, Media[]> = {};
-  for (const m of list) {
-    const key = group
-      ? new Date(m.date).toLocaleDateString("en-US", {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })
-      : "all";
-    (days[key] ??= []).push(m);
-  }
-  function show(m: Media, play = false, target?: HTMLElement) {
-    const rect = target?.getBoundingClientRect();
-    origin.current = rect
-      ? ({
-          "--frame":
-            "inset(" +
-            rect.top +
-            "px " +
-            (innerWidth - rect.right) +
-            "px " +
-            (innerHeight - rect.bottom) +
-            "px " +
-            rect.left +
-            "px round 9px)",
-          "--from-x": rect.left + rect.width / 2 - innerWidth / 2 + "px",
-          "--from-y": rect.top + rect.height / 2 - innerHeight / 2 + "px",
-          "--zoom": Math.min(
-            1,
-            Math.max(rect.width / innerWidth, rect.height / innerHeight) * 1.3,
-          ),
-        } as CSSProperties)
-      : undefined;
-    open(m.id);
-    setSlide(play);
-  }
-  if (!items.length)
-    return (
-      <Empty
-        title="Nothing here yet"
-        desc="Photos and videos you add will appear here."
-      />
-    );
-  return (
-    <>
-      <div className="galleryBar row between flex-wrap">
-        <div className="row">
-          <select
-            aria-label="Filter media"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            {["All", "Photo", "Video", ...(readOnly ? [] : ["Favorites"])].map(
-              (k) => (
-                <option key={k} value={k}>
-                  {k === "All"
-                    ? "All media"
-                    : k === "Photo" || k === "Video"
-                      ? k + "s"
-                      : k}
-                </option>
-              ),
-            )}
-          </select>
-          <div className="search">
-            <Search />
-            <input
-              aria-label="Search files"
-              placeholder="File or contributor"
-              value={q}
-              onChange={(e) => query(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="row">
-          {list.length > 1 && (
-            <button
-              className="pill outline"
-              onClick={() => show(list[0], true)}
-            >
-              <Play />
-              Slideshow
-            </button>
-          )}
-          <Export
-            items={list}
-            name={album?.name || "OneAlbum"}
-            short={list.length !== items.length}
-          />
-        </div>
-      </div>
-      {Object.entries(days).map(([key, entries]) => (
-        <section key={key}>
-          {group && <h3 className="groupTitle">{key}</h3>}
-          <div
-            className={
-              "tiles " + (album && !q && filter === "All" ? "featured" : "")
-            }
-          >
-            {entries.map((m) => (
-              <div className="tile" key={m.id}>
-                <button
-                  className="mediaBtn"
-                  onClick={(e) => show(m, false, e.currentTarget)}
-                  aria-label={"Open " + (m.alt || m.name)}
-                >
-                  <Thumb m={m} />
-                </button>
-                {!readOnly && (
-                  <button
-                    aria-pressed={!!m.favorite}
-                    className="icon fav"
-                    onClick={() => like(m)}
-                    aria-label={m.favorite ? "Remove favorite" : "Add favorite"}
-                  >
-                    <Heart fill={m.favorite ? "currentColor" : "none"} />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
-      {!list.length && (
-        <Empty
-          title="No matches"
-          desc="Try another name or change the filter."
-          icon={<Search />}
-        >
-          <button
-            className="pill outline"
-            onClick={() => {
-              query("");
-              setFilter("All");
-            }}
-          >
-            Reset filters
-          </button>
-        </Empty>
-      )}
-      {id && !!list.length && (
-        <Viewer
-          key={id}
-          items={list}
-          id={id}
-          slideshow={slide}
-          origin={origin.current}
-          close={() => open("")}
-          album={!readOnly ? album : undefined}
-          canEdit={!readOnly}
-        />
-      )}
-    </>
-  );
-}
 export const formats =
   "image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime";
 export function UploadForm({
@@ -546,7 +383,7 @@ export function UploadForm({
   initial?: File[];
   guest?: boolean;
 }) {
-  const { name, media } = useStore(),
+  const { name, media, trash } = useStore(),
     [by, author] = useState(guest ? "" : name),
     [files, set] = useState<File[]>(initial),
     [busy, run] = useState(false),
@@ -554,7 +391,7 @@ export function UploadForm({
     [done, finish] = useState(false);
   const input = useRef<HTMLInputElement>(null),
     [over, hover] = useState(false);
-  const used = media
+  const used = [...media, ...trash]
     .filter((m) => m.album === album.id)
     .reduce((n, m) => n + m.size, 0);
   async function submit() {
@@ -673,7 +510,9 @@ export function UploadForm({
             ))}
           </div>
         )}
-        <small>{bytes(used)} of 1 GB used · Saved in this browser only</small>
+        <small>
+          {bytes(used)} of 1 GB used, including Trash · This browser only
+        </small>
         <button
           className="pill solid"
           disabled={busy || !files.length}

@@ -12,7 +12,7 @@ export default function Page() {
       sections={[
         [
           "Your library",
-          "Original files, previews, favorites, contributor names, circles and album details are saved in IndexedDB on this device. Your theme and optional display name use local storage. Anyone using the same browser profile can open this library. Use your own device and keep separate backups.",
+          "Original files, previews, favorites, contributor names, circles and album details are saved in IndexedDB on this device. Your theme, grid preference, QR choices and optional display name use local storage. Anyone using the same browser profile can open this library. Use your own device and keep separate backups.",
         ],
         [
           "Guest links",
@@ -28,7 +28,7 @@ export default function Page() {
         ],
         [
           "Removing data",
-          "Delete individual files from the viewer or remove an album from Album options. Clearing site data removes the local library and preferences. It does not remove copies you downloaded or sent to others.",
+          "Moving files or albums to Trash keeps them in this browser until you restore them, choose Delete forever or empty Trash. Clearing site data removes the local library and preferences. It does not remove copies you downloaded or sent to others.",
         ],
       ]}
     />

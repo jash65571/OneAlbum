@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useRef, ReactNode, CSSProperties } from "react";
 import { ArrowUpRight, Moon, Sun, Menu, X, Plus, Check } from "lucide-react";
-import { useStore, modal, start, theme } from "./store";
+import { useStore, modal, start, theme, notify } from "./store";
 import { Palette } from "./finder";
 export function Logo() {
   return (
@@ -177,7 +177,7 @@ export function Dialog({
 import { AlbumForm } from "./editor";
 export { AlbumForm };
 export function Controller() {
-  const { toast, modal: active } = useStore(),
+  const { toast, undo, modal: active } = useStore(),
     path = usePathname();
   useEffect(start, []);
   useEffect(() => {
@@ -202,6 +202,20 @@ export function Controller() {
       <div aria-live="polite" className={"toast " + (toast ? "shown" : "")}>
         {toast && <Check />}
         {toast}
+        {undo && (
+          <button
+            onClick={async () => {
+              notify("");
+              try {
+                await undo();
+              } catch {
+                notify("Check Trash to restore these items.");
+              }
+            }}
+          >
+            Undo
+          </button>
+        )}
       </div>
     </>
   );

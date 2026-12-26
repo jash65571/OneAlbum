@@ -1,6 +1,7 @@
 import type { Finish } from "./colors";
 import { photos, samples } from "./data";
 export type Album = {
+  trashedAt?: number;
   id: string;
   name: string;
   date: string;
@@ -13,6 +14,7 @@ export type Album = {
   sample?: boolean;
 };
 export type Media = {
+  trashedAt?: number;
   id: string;
   album: string;
   name: string;
@@ -66,13 +68,20 @@ export function bytes(n: number) {
 }
 export const kind = (m: Media) =>
   m.type.startsWith("video") ? "Video" : "Photo";
-export function select(items: Media[], filter: string, q: string) {
+export function select(
+  items: Media[],
+  filter: string,
+  q: string,
+  albums?: Map<string, Album>,
+) {
   const term = q.trim().toLowerCase();
   return items.filter(
     (m) =>
       (filter === "All" ||
         (filter === "Favorites" ? m.favorite : kind(m) === filter)) &&
-      [m.name, m.alt, m.by].some((t) => t?.toLowerCase().includes(term)),
+      [m.name, m.alt, m.by, albums?.get(m.album)?.name].some((t) =>
+        t?.toLowerCase().includes(term),
+      ),
   );
 }
 export function safe(name: string) {

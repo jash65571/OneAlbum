@@ -35,9 +35,11 @@ import {
   examples,
   types,
 } from "./model";
-import { useStore, remove, notify, modal } from "./store";
+import { useStore, removeCircle, trashAlbum, modal } from "./store";
 import { Logo, ThemeButton, Dialog, AlbumForm } from "./ui";
-import { Empty, Confirm, UploadForm, Gallery } from "./media";
+import { Trash } from "./trash";
+import { Gallery } from "./gallery";
+import { Empty, Confirm, UploadForm } from "./media";
 import { Share } from "./share";
 const tabs = [
   ["albums", "My albums", Images],
@@ -45,6 +47,7 @@ const tabs = [
   ["favorites", "Favorites", Heart],
   ["circles", "Circles", Users],
   ["samples", "Sample albums", Compass],
+  ["trash", "Trash", Trash2],
 ] as const;
 const url = (key: string) =>
   key === "albums" ? "/library/" : "/library/?view=" + key;
@@ -160,6 +163,9 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
     show("");
     files([]);
   };
+  const trashed = useStore(
+    (s) => s.trash.filter((m) => m.album === a.id).length,
+  );
   const items = media
     .filter((m) => m.album === a.id)
     .sort((x, y) => Number(y.id === a.cover) - Number(x.id === a.cover));
@@ -197,6 +203,18 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
             {a.sample ? "Sample · " : ""}
             {a.type} · {fmt(a.date)}
             {a.place && " · " + a.place}
+            {!!trashed && (
+              <>
+                {" "}
+                ·{" "}
+                <Link
+                  className="albumTrashLink"
+                  href={"/library/?view=trash&from=" + encodeURIComponent(a.id)}
+                >
+                  {trashed} in Trash <ArrowUpRight />
+                </Link>
+              </>
+            )}
           </div>
         </div>
         <div className="row flex-wrap">
@@ -254,20 +272,17 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
       )}
       {pop === "delete" && (
         <Confirm
-          title="Delete this album?"
+          title="Move this album to Trash?"
           body={
             "“" +
             a.name +
-            "” and all " +
-            items.length +
-            " files will be deleted from this browser. This can’t be undone."
+            "” and its files will stay together in Trash until you restore or permanently delete this album."
           }
           close={close}
           yes={async () => {
-            await remove("albums", a.id);
+            await trashAlbum(a);
             close();
             router.replace("/library/");
-            notify("Album deleted");
           }}
         />
       )}
@@ -367,7 +382,8 @@ function Browse({
 export default function Studio() {
   const params = useSearchParams(),
     router = useRouter();
-  const { albums, media, circles, ready, error, name } = useStore();
+  const { albums, media, circles, ready, error, name, trash, removedAlbums } =
+    useStore();
   const [pop, show] = useState(""),
     [small, collapse] = useState(false),
     [menu, toggle] = useState(false);
@@ -386,6 +402,9 @@ export default function Studio() {
     circle?.name ||
     (key === "settings" ? "Settings" : tabs.find((t) => t[0] === key)?.[1]);
   const local = media.filter((m) => !m.url);
+  const deletedIds = new Set(removedAlbums.map((a) => a.id));
+  const trashCount =
+    removedAlbums.length + trash.filter((m) => !deletedIds.has(m.album)).length;
   const close = () => show("");
   function tour() {
     collapse(false);
@@ -499,6 +518,9 @@ export default function Studio() {
                 )}
                 <Icon />
                 <Roll text={label} />
+                {k === "trash" && !!trashCount && (
+                  <span className="trashCounter">{trashCount}</span>
+                )}
                 {key === k && (
                   <motion.span
                     className="navDot"
@@ -560,6 +582,8 @@ export default function Studio() {
                 My albums
               </Link>
             </Empty>
+          ) : key === "trash" && !aid && !cid ? (
+            <Trash from={params.get("from")} />
           ) : a ? (
             <Collection a={a} media={media} />
           ) : (
@@ -655,7 +679,7 @@ export default function Studio() {
             body="Your albums and files will stay in My albums."
             close={close}
             yes={async () => {
-              await remove("circles", circle.id);
+              await removeCircle(circle.id);
               close();
               router.replace(url("circles"));
             }}

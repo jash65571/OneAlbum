@@ -95,6 +95,18 @@ export const questions = [
     "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV files. Playback depends on your browser and the video codec. OneAlbum allows up to 1 GB per album, subject to available device space.",
   ],
   [
+    "How can I select several photos at once?",
+    "Drag across photos, or hold one on a touchscreen and slide. Drag back to shorten the range. You can also tap Select, then tap individual files. Shift-click selects a range and Ctrl A or ⌘ A selects all visible matches. Tap the selection count to review, then favorite, download or move the files to Trash.",
+  ],
+  [
+    "How do I find one person’s uploads?",
+    "Tap a contributor’s stack above the photos. Choose multiple people to combine their uploads, or tap Everyone to start over. Names come from the upload form, so people who use the same name share a stack. Search narrows the group by filename or media type. Hidden files leave your selection.",
+  ],
+  [
+    "Can I get a deleted photo back?",
+    "Open Trash in your library or follow the Trash link in an album. Restore one file, a selection or a whole group. Restoring a deleted album leaves earlier individual deletions in Trash. Originals there count toward the album limit. Delete forever and Empty Trash permanently remove files from this browser.",
+  ],
+  [
     "How do I find keyboard shortcuts?",
     "Press Ctrl K or ⌘ K for quick search and actions. In the viewer, use the arrow keys to browse and Escape to close. Open Settings to start a short tour.",
   ],

@@ -24,6 +24,7 @@ import {
   Search,
   Settings,
   Sun,
+  Trash2,
   Users,
   X,
   type LucideIcon,
@@ -204,6 +205,13 @@ export function Palette() {
       CalendarDays,
       "Browse by date added.",
       go("/library/?view=timeline"),
+    );
+    shortcut(
+      "Trash",
+      Trash2,
+      "Restore files and albums.",
+      go("/library/?view=trash"),
+      "deleted recover restore",
     );
     shortcut(
       "Settings",

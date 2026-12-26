@@ -25,11 +25,11 @@ export function Portrait({ name }: { name: string }) {
   );
 }
 export function Preferences({ tour }: { tour: () => void }) {
-  const { name, dark, media, albums } = useStore(),
+  const { name, dark, media, albums, trash } = useStore(),
     [value, set] = useState(name),
     [editing, edit] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const local = media.filter((m) => !m.url);
+  const local = [...media, ...trash].filter((m) => !m.url);
   const storage = local.reduce((n, m) => n + m.size, 0);
   const videos = local.filter((m) => m.type.startsWith("video")).length;
   function save() {
@@ -129,7 +129,13 @@ export function Preferences({ tour }: { tour: () => void }) {
         <section>
           <div>
             <h3>On this device</h3>
-            <p>Keep copies before clearing browser data.</p>
+            <p>
+              Includes files in{" "}
+              <Link className="underline" href="/library/?view=trash">
+                Trash
+              </Link>
+              . Keep backups before clearing browser data.
+            </p>
           </div>
           <div className="dataUnits">
             {[

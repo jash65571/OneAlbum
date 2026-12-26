@@ -3,7 +3,8 @@ import { useState, useRef, useEffect } from "react";
 
 import { type Media, bytes, validate, same } from "./model";
 import { Logo } from "./ui";
-import { Export, Gallery, UploadForm, formats, Empty } from "./media";
+import { Gallery } from "./gallery";
+import { Export, UploadForm, formats, Empty } from "./media";
 
 import { useStore } from "./store";
 import { Share2, ImagePlus, X, UserRoundPlus } from "lucide-react";

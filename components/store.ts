@@ -25,6 +25,9 @@ type State = {
   ready: boolean;
   error: string;
   toast: string;
+  undo?: () => Promise<void>;
+  trash: Media[];
+  removedAlbums: Album[];
   modal: string;
   name: string;
   dark: boolean;
@@ -36,6 +39,8 @@ export const useStore = create<State>(() => ({
   ready: false,
   error: "",
   toast: "",
+  trash: [],
+  removedAlbums: [],
   modal: "",
   name: "",
   dark: false,
@@ -45,10 +50,13 @@ export function modal(modal = "") {
   change({ modal });
 }
 let timer: ReturnType<typeof setTimeout>;
-export function notify(toast: string) {
+export function notify(toast: string, undo?: () => Promise<void>) {
   clearTimeout(timer);
-  change({ toast });
-  timer = setTimeout(() => change({ toast: "" }), 4200);
+  change({ toast, undo });
+  timer = setTimeout(
+    () => change({ toast: "", undo: undefined }),
+    undo ? 9000 : 4200,
+  );
 }
 let channel: BroadcastChannel | undefined;
 export async function refresh(broadcast = false) {
@@ -57,12 +65,22 @@ export async function refresh(broadcast = false) {
     const [albums, media, circles, likes] = await Promise.all(
       ["albums", "media", "circles", "likes"].map((t) => d.getAll(t)),
     );
+    const hidden = new Set(albums.filter((a) => a.trashedAt).map((a) => a.id));
+    const stars = new Set(likes);
     const all: Media[] = [...media, ...examples]
-      .map((m) => ({ ...m, favorite: likes.includes(m.id) }))
+      .map((m) => ({ ...m, favorite: stars.has(m.id) }))
       .sort((a, b) => b.date - a.date);
     change({
-      albums: albums.sort((a, b) => b.date.localeCompare(a.date)),
-      media: all,
+      removedAlbums: albums
+        .filter((a) => a.trashedAt)
+        .sort((a, b) => b.trashedAt - a.trashedAt),
+      albums: albums
+        .filter((a) => !a.trashedAt)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+      media: all.filter((m) => !m.trashedAt && !hidden.has(m.album)),
+      trash: all
+        .filter((m) => m.trashedAt || hidden.has(m.album))
+        .sort((a, b) => (b.trashedAt || 0) - (a.trashedAt || 0)),
       circles,
       ready: true,
       error: "",
@@ -128,42 +146,142 @@ function applyTheme() {
 }
 export async function save(kind: "albums" | "circles", item: Album | Circle) {
   const d = await db();
-  await d.put(kind, item, item.id);
-  d.close();
+  try {
+    const tx = d.transaction(kind, "readwrite");
+    if ((await tx.store.get(item.id))?.trashedAt)
+      throw Error("Album is in Trash");
+    await tx.store.put(item, item.id);
+    await tx.done;
+  } finally {
+    d.close();
+  }
   await refresh(true);
 }
-export async function remove(kind: "albums" | "media" | "circles", id: string) {
+async function updateFiles(
+  action: "trash" | "restore" | "purge",
+  files: Media[],
+  books: Album[],
+) {
   const d = await db();
-  const tx = d.transaction(
-    ["albums", "media", "files", "circles", "likes"],
-    "readwrite",
-  );
-  if (kind === "circles") {
-    for (const a of await tx.objectStore("albums").getAll())
-      if (a.circle === id)
-        await tx.objectStore("albums").put({ ...a, circle: "" }, a.id);
-  } else {
-    for (const m of await tx.objectStore("media").getAll())
-      if (kind === "albums" ? m.album === id : m.id === id) {
+  const when = Date.now();
+  try {
+    const tx = d.transaction(
+      ["albums", "media", "likes", "files"],
+      "readwrite",
+    );
+    const albums = tx.objectStore("albums"),
+      media = tx.objectStore("media");
+    // Validate the exact version that was reviewed, including across tabs.
+    const [storedBooks, storedFiles] = await Promise.all([
+      albums.getAll() as Promise<Album[]>,
+      media.getAll() as Promise<Media[]>,
+    ]);
+    const bookMap = new Map(storedBooks.map((a) => [a.id, a]));
+    const fileMap = new Map(storedFiles.map((m) => [m.id, m]));
+    const group = new Set(books.map((a) => a.id));
+    const targets = new Set(files.map((m) => m.id));
+    const changed = (a: Media | Album, b?: Media | Album) =>
+      !b ||
+      a.trashedAt !== b.trashedAt ||
+      (action === "trash" ? !!b.trashedAt : !b.trashedAt);
+    if (
+      books.some((a) => a.sample || changed(a, bookMap.get(a.id))) ||
+      files.some(
+        (m) =>
+          m.url ||
+          changed(m, fileMap.get(m.id)) ||
+          bookMap.get(m.album)?.trashedAt,
+      )
+    ) {
+      await tx.done;
+      throw Error("This selection changed. Please try again.");
+    }
+    for (const a of storedBooks) {
+      if (group.has(a.id)) {
+        if (action === "purge") await albums.delete(a.id);
+        else
+          await albums.put(
+            { ...a, trashedAt: action === "trash" ? when : undefined },
+            a.id,
+          );
+      } else if (action === "purge" && a.cover && targets.has(a.cover)) {
+        await albums.put({ ...a, cover: undefined }, a.id);
+      }
+    }
+    for (const m of storedFiles) {
+      if (action === "purge" && (targets.has(m.id) || group.has(m.album))) {
         await Promise.all(
           ["media", "files", "likes"].map((t) =>
             tx.objectStore(t).delete(m.id),
           ),
         );
+      } else if (targets.has(m.id)) {
+        await media.put(
+          { ...m, trashedAt: action === "trash" ? when : undefined },
+          m.id,
+        );
       }
+    }
+    await tx.done;
+  } finally {
+    d.close();
   }
-  await tx.objectStore(kind).delete(id);
-  await tx.done;
-  d.close();
+  await refresh(true);
+  if (action === "trash") {
+    const label = books.length
+      ? "Album"
+      : files.length + (files.length === 1 ? " file" : " files");
+    const mark = <T extends Media | Album>(m: T) => ({ ...m, trashedAt: when });
+    notify(label + " moved to Trash", () =>
+      updateFiles("restore", files.map(mark), books.map(mark)),
+    );
+  } else
+    notify(
+      action === "restore" ? "Restored to your library" : "Permanently deleted",
+    );
+}
+export const deleteFiles = (items: Media[]) => updateFiles("trash", items, []);
+export const restore = (items: Media[], books: Album[] = []) =>
+  updateFiles("restore", items, books);
+export const purge = (items: Media[], books: Album[] = []) =>
+  updateFiles("purge", items, books);
+export const trashAlbum = (a: Album) => updateFiles("trash", [], [a]);
+export async function removeCircle(id: string) {
+  const d = await db();
+  try {
+    const tx = d.transaction(["albums", "circles"], "readwrite");
+    for (const a of await tx.objectStore("albums").getAll())
+      if (a.circle === id)
+        await tx.objectStore("albums").put({ ...a, circle: "" }, a.id);
+    await tx.objectStore("circles").delete(id);
+    await tx.done;
+  } finally {
+    d.close();
+  }
+  await refresh(true);
+}
+export async function favorites(items: Media[], value: boolean) {
+  const d = await db();
+  try {
+    const tx = d.transaction(["likes", "media"], "readwrite");
+    const likes = tx.objectStore("likes");
+    for (const m of items) {
+      if (!m.url) {
+        const persisted = await tx.objectStore("media").get(m.id);
+        if (!persisted || persisted.trashedAt) continue;
+      }
+      if (value) await likes.put(m.id, m.id);
+      else await likes.delete(m.id);
+    }
+    await tx.done;
+  } finally {
+    d.close();
+  }
   await refresh(true);
 }
 export async function like(m: Media) {
   try {
-    const d = await db();
-    if (m.favorite) await d.delete("likes", m.id);
-    else await d.put("likes", m.id, m.id);
-    d.close();
-    await refresh(true);
+    await favorites([m], !m.favorite);
   } catch {
     notify("Could not update favorites.");
   }
@@ -234,8 +352,9 @@ export async function addFile(
           m.size === file.size &&
           (await same(file, await d.get("files", m.id)))
         ) {
+          if (m.trashedAt) throw Error("Already in Trash. Restore it there.");
           if (draft) {
-            await d.put("albums", { ...draft, cover: m.id }, album);
+            await save("albums", { ...draft, cover: m.id });
             return;
           }
           throw Error("Duplicate skipped");
@@ -257,11 +376,9 @@ export async function addFile(
         thumb,
       };
       const tx = d.transaction(["albums", "files", "media"], "readwrite");
-      if (
-        !draft &&
-        !demos.some((a) => a.id === album) &&
-        !(await tx.objectStore("albums").get(album))
-      )
+      const parent = await tx.objectStore("albums").get(album);
+      if (parent?.trashedAt) throw Error("Album is in Trash");
+      if (!draft && !demos.some((a) => a.id === album) && !parent)
         throw Error("Album unavailable");
       if (draft)
         await tx.objectStore("albums").put({ ...draft, cover: id }, album);
@@ -286,7 +403,7 @@ export async function saveCircle(
     const albums = tx.objectStore("albums");
     await tx.objectStore("circles").put(circle, circle.id);
     for (const a of await albums.getAll()) {
-      if (chosen.has(a.id) !== previous.has(a.id)) {
+      if (!a.trashedAt && chosen.has(a.id) !== previous.has(a.id)) {
         await albums.put(
           { ...a, circle: chosen.has(a.id) ? circle.id : "" },
           a.id,
