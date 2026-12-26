@@ -501,12 +501,6 @@
 body:has(.picking) .toast {
   bottom: calc(110px + env(safe-area-inset-bottom));
 }
-.dialog.reviewPicks {
-  max-width: min(515px, 95vw);
-}
-.reviewPicks .dialogInside > .row:first-child {
-  margin-bottom: 12px;
-}
 .reviewPicks p {
   line-height: 1.5;
   color: var(--muted);
@@ -845,10 +839,6 @@ body:has(.picking) .toast {
   }
   .pickBar .pickSummary b {
     font-size: 12px;
-  }
-  .reviewPicks .pill {
-    padding: 0 10px;
-    font-size: 13px;
   }
 }
 

@@ -521,42 +521,7 @@ kbd {
 .guestGallery h1 {
   margin-bottom: 30px;
 }
-.tour {
-  position: fixed;
-  margin: 0;
-  background: var(--surface);
-  color: var(--ink);
-  padding: 24px;
-  width: min(320px, 94vw);
-  border-radius: 20px;
-  overflow: visible;
-  animation: open 0.35s var(--e);
-}
-.tour::backdrop {
-  background: #0005;
-}
-.tour:before {
-  content: "";
-  width: 18px;
-  height: 18px;
-  transform: rotate(45deg);
-  position: absolute;
-  left: var(--marker);
-  top: -8px;
-  background: inherit;
-}
-.tour h3 {
-  margin-top: 9px;
-  font-size: 23px;
-}
-.tour p {
-  color: var(--muted);
-  margin: 13px 0 22px;
-  font-size: 14px;
-}
-.tour button {
-  font-size: 14px;
-}
+
 @media (min-width: 1650px) {
   .albumGrid {
     grid-template-columns: repeat(auto-fill, minmax(335px, 1fr));
@@ -635,13 +600,6 @@ kbd {
   }
   .quick span,
   kbd {
-    display: none;
-  }
-  .tour {
-    margin: auto;
-    inset: 0 !important;
-  }
-  .tour:before {
     display: none;
   }
 }

@@ -1,0 +1,1260 @@
+/* Album paper and controls shared by the library and the guest uploader. */
+.folio {
+  --gutter: clamp(22px, 3.5vw, 36px);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-width: none;
+  width: min(456px, 94vw);
+  max-height: 94dvh;
+  border: 0;
+  padding: 0;
+  border-radius: 26px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 26px 110px -22px #08071166,
+    0 4px 18px #14120a12;
+  animation: unfoldPaper 0.48s var(--e);
+}
+.folio::backdrop {
+  background: #13161752;
+  backdrop-filter: blur(15px) saturate(0.7);
+  animation: fade 0.38s;
+}
+.folio.exiting,
+.folio.exiting::backdrop {
+  animation: none;
+  opacity: 0;
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+.folio.exiting {
+  transform: translateY(9px) scale(0.975);
+}
+@keyframes unfoldPaper {
+  from {
+    opacity: 0.28;
+    transform: translateY(18px) scale(0.96);
+    clip-path: inset(4% 3% round 38px);
+  }
+  to {
+    clip-path: inset(0 round 26px);
+  }
+}
+.folioInside {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+.foldClose,
+.queueRow button,
+.personCheck,
+.inkAvatar,
+.queueThumb,
+.queueWait,
+.discardMark {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.foldClose {
+  position: absolute;
+  z-index: 3;
+  top: 17px;
+  right: 17px;
+  border-radius: 50%;
+  width: 37px;
+  height: 37px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--ink);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 2px 8px #00000006;
+}
+.foldClose svg.lucide {
+  width: 18px;
+  transition: transform 0.48s var(--e);
+}
+.foldClose:hover svg {
+  transform: rotate(90deg);
+}
+.foldClose:hover {
+  background: var(--surface);
+}
+.folioBody {
+  min-width: 0;
+  padding: var(--gutter);
+}
+.folioHead h2 {
+  font-size: clamp(29px, 3.1vw, 38px);
+  font-weight: 530;
+  letter-spacing: -0.062em;
+  line-height: 1.04;
+  overflow: hidden;
+  padding: 2px 3px 6px;
+  margin: -2px -3px -6px;
+}
+.folioHead h2 > span {
+  display: block;
+  animation: lift 0.58s 0.04s var(--e) backwards;
+}
+.folioBody p {
+  font-size: 15px;
+  line-height: 1.54;
+  color: var(--muted);
+  letter-spacing: -0.022em;
+  overflow-wrap: anywhere;
+}
+.folioBody p[role="alert"] {
+  color: var(--alert);
+}
+.folioArt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 138px;
+  padding: 18px 0;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 30% 0%, #ffffff66, transparent 68%),
+    linear-gradient(
+      146deg,
+      color-mix(in srgb, var(--dye) 19%, #fbfaf3),
+      color-mix(in srgb, var(--dye) 50%, #f8f4ea)
+    );
+}
+[data-theme="dark"] .folioArt {
+  background: linear-gradient(
+    146deg,
+    color-mix(in srgb, var(--dye) 54%, #49494b),
+    color-mix(in srgb, var(--dye) 24%, #131517)
+  );
+}
+.folioArt:before {
+  position: absolute;
+  content: "";
+  inset: 0;
+  z-index: -1;
+  opacity: 0.17;
+  background-image: url("/OneAlbum/fibre.svg");
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+.folioArt:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    122deg,
+    #fff2,
+    transparent 43%,
+    #34291509 56%,
+    transparent 71%
+  );
+  pointer-events: none;
+}
+.folioArt .pigment,
+.folio .proofBook .pigment {
+  animation: none;
+}
+.folioArt .binding .edges {
+  box-shadow:
+    0 0 1px #17100c99,
+    0 3px 5px #17111242,
+    4px 12px 18px -5px #1a16144a,
+    12px 35px 38px -10px #1c130a4d;
+}
+.sheetActions,
+.sheetAction,
+.quietAction,
+.optionList button,
+.authorLine,
+.queueLabel,
+.queueLabel button,
+.queueRow,
+.importInfo span {
+  display: flex;
+  align-items: center;
+}
+.sheetActions {
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+}
+.sheetAction,
+.quietAction,
+.newPhoto {
+  isolation: isolate;
+  border-radius: 15px;
+  display: inline-flex;
+  overflow: hidden;
+  position: relative;
+  gap: 9px;
+  min-height: 46px;
+  justify-content: center;
+  padding: 0 19px;
+  letter-spacing: -0.03em;
+  font-weight: 530;
+  font-size: 14px;
+  line-height: 1.25;
+  transition:
+    box-shadow 0.32s,
+    transform 0.35s var(--e),
+    opacity 0.32s;
+}
+.sheetAction,
+.newPhoto {
+  background: var(--dye);
+  color: var(--foil);
+  box-shadow:
+    inset 0 1px 2px #fff3,
+    inset 0 -1px 2px #28170930,
+    0 2px 5px #1111;
+}
+.sheetAction.permanent {
+  background: #a83723;
+  color: #fffaf2;
+}
+.sheetAction:before,
+.newPhoto:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/OneAlbum/fibre.svg");
+  opacity: 0.21;
+  mix-blend-mode: overlay;
+}
+.sheetAction:after,
+.newPhoto:after {
+  position: absolute;
+  content: "";
+  inset: -150% -42%;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  transform: translateY(83%);
+  transition: transform 0.61s var(--e);
+  z-index: -1;
+}
+.quietAction {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.sheetActions .sheetAction:only-child {
+  margin-left: auto;
+}
+.sheetAction svg.lucide,
+.quietAction svg.lucide,
+.newPhoto svg.lucide {
+  width: 17px;
+  transition: transform 0.45s var(--e);
+}
+@media (hover: hover) {
+  .sheetAction:not(:disabled):hover:after,
+  .newPhoto:hover:after {
+    transform: translateY(0);
+  }
+  .sheetAction:not(:disabled):hover,
+  .newPhoto:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px #1112;
+  }
+  .sheetAction:hover svg:last-child {
+    transform: translateX(3px);
+  }
+  .sheetAction.permanent:hover svg {
+    transform: rotate(-11deg);
+  }
+  .quietAction:hover {
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+}
+
+/* Add files */
+.folio.importSheet {
+  width: min(826px, 95vw);
+  --gutter: clamp(28px, 3.3vw, 46px);
+}
+.importSheet .folioInside {
+  display: grid;
+  grid-template-columns: 43% 57%;
+  min-height: 465px;
+}
+.importSheet .folioBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 50px;
+  padding-bottom: 33px;
+}
+.importSheet .folioHead h2 {
+  font-size: clamp(40px, 4.2vw, 52px);
+  line-height: 0.98;
+  font-weight: 500;
+  max-width: 9.4ch;
+}
+.importSheet.queued .folioHead h2 {
+  max-width: none;
+  font-size: clamp(27px, 3vw, 34px);
+  padding-right: 18px;
+  line-height: 1.05;
+}
+.importSheet .folioArt {
+  display: flex;
+  padding: 0;
+}
+.albumStage {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  justify-items: center;
+  position: relative;
+  gap: 36px;
+  align-content: center;
+  height: 100%;
+  perspective: 1100px;
+  min-height: 260px;
+}
+.importScene {
+  position: relative;
+  width: 56%;
+  aspect-ratio: 0.89;
+  transition: transform 0.7s var(--e);
+  transform: translateY(12%) rotate(-6deg);
+  animation: setBook 0.84s var(--e) backwards;
+}
+@keyframes setBook {
+  from {
+    transform: translateY(28%) rotate(-18deg) rotateX(12deg) scale(0.82);
+    opacity: 0.1;
+  }
+}
+.importBook {
+  position: relative;
+  transition: transform 0.68s var(--e);
+}
+.loosePhoto,
+.singlePrint {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 63%;
+  aspect-ratio: 0.81;
+  overflow: hidden;
+  background: #fbfaf8;
+  color: #444;
+  border-radius: 3px;
+  padding: 3% 3% 7%;
+  box-shadow:
+    0 1px 3px #1616162a,
+    0 9px 16px #1616162b,
+    0 21px 30px #16161618;
+  transition: transform 0.76s var(--e);
+  animation: looseIn 0.87s 0.08s var(--e) backwards;
+}
+.loosePhoto img,
+.loosePhoto .starterPrint,
+.singlePrint img {
+  position: absolute;
+  inset: 4.5% 4.5% 11%;
+  object-fit: cover;
+  width: 91%;
+  height: 84.5%;
+  animation: fade 0.36s var(--e);
+}
+.loosePhoto > svg.lucide {
+  position: absolute;
+  top: 10%;
+  left: 12%;
+  width: 19%;
+  height: 19%;
+  color: var(--dye);
+}
+.nextPrint > svg.lucide {
+  left: auto;
+  right: 12%;
+}
+.starterPrint {
+  color: color-mix(in srgb, var(--dye) 72%, #212e35);
+}
+.nextPrint .starterPrint {
+  transform: scaleX(-1);
+  color: color-mix(in srgb, var(--dye) 35%, #426582);
+}
+
+.firstPrint {
+  transform: translate(-17%, -18%) rotate(-13deg);
+}
+.nextPrint {
+  transform: translate(83%, -28%) rotate(24deg);
+  animation-delay: 0.14s;
+}
+@keyframes looseIn {
+  from {
+    transform: translate(32%, 8%) rotate(2deg);
+  }
+}
+.importSheet:has(.sheetAction:hover) .firstPrint,
+.albumStage:hover .firstPrint,
+.importSheet.dragging .firstPrint {
+  transform: translate(-25%, -26%) rotate(-19deg);
+}
+.importSheet:has(.sheetAction:hover) .nextPrint,
+.albumStage:hover .nextPrint,
+.importSheet.dragging .nextPrint {
+  transform: translate(89%, -37%) rotate(29deg);
+}
+.importSheet:has(.sheetAction:hover) .importBook,
+.albumStage:hover .importBook {
+  transform: rotate(4deg) translateY(4%);
+}
+.importSheet.done .importScene {
+  transform: rotate(-2deg);
+}
+.importSheet.done .loosePhoto {
+  transform: translate(35%, 7%) rotate(0);
+}
+.importTarget {
+  max-width: 84%;
+  text-align: center;
+  z-index: 1;
+  color: #22251f;
+  transform: translateY(14px);
+  animation: deskIn 0.55s 0.18s var(--e) backwards;
+}
+.importTarget span {
+  display: block;
+  letter-spacing: -0.045em;
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.importTarget small {
+  color: inherit;
+  opacity: 0.78;
+  font-size: 13px;
+}
+[data-theme="dark"] .importTarget {
+  color: #fff;
+}
+.dropCurtain {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--dye) 87%, transparent);
+  color: var(--foil);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+  z-index: 3;
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+.dragging .dropCurtain {
+  opacity: 1;
+}
+.dragging .dropCurtain svg {
+  animation: popMark 0.55s var(--e);
+}
+.authorLine {
+  margin: 32px 0;
+  gap: 15px;
+  cursor: text;
+  border-bottom: 1px solid var(--line);
+  padding: 0 0 15px;
+  transition: border-color 0.35s;
+}
+.authorLine:focus-within {
+  border-color: var(--ink);
+}
+.inkAvatar {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--cloth-fill);
+  color: var(--foil);
+  font-size: 18px;
+  font-weight: 530;
+}
+.inkAvatar:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/OneAlbum/fibre.svg");
+  mix-blend-mode: overlay;
+  opacity: 0.36;
+}
+.inkAvatar svg {
+  width: 20px;
+  height: 20px;
+}
+.authorLine > svg.lucide {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  opacity: 0.58;
+  transition: transform 0.42s var(--e);
+}
+.authorLine:hover > svg,
+.authorLine:focus-within > svg {
+  opacity: 1;
+  transform: rotate(-12deg) translateY(-2px);
+}
+.authorField {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 1px;
+}
+.authorField > span {
+  font-size: 12px;
+  letter-spacing: -0.02em;
+  color: var(--muted);
+}
+.authorField small {
+  font-size: inherit;
+  opacity: 0.9;
+}
+.authorField small:before {
+  content: "·";
+  margin: 0 5px;
+}
+.authorField input:not([type="checkbox"]) {
+  border: none;
+  box-shadow: none !important;
+  min-height: 25px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+.authorField input::placeholder {
+  opacity: 0.8;
+  color: var(--ink);
+}
+.chooseSource .sheetAction,
+.importSheet .folioBody > .sheetAction {
+  width: 100%;
+  min-height: 55px;
+  font-size: 16px;
+  letter-spacing: -0.035em;
+}
+.chooseSource .sheetAction svg:first-child {
+  width: 20px;
+  height: 20px;
+}
+.chooseSource .sheetAction svg:last-child {
+  margin-left: auto;
+  width: 19px;
+  height: 19px;
+}
+.chooseSource .sheetAction:hover svg:last-child {
+  transform: translate(3px, -3px);
+}
+.chooseSource p {
+  text-align: center;
+  margin-top: 9px;
+  font-size: 13px;
+}
+.touchHint {
+  display: none;
+}
+@media (hover: none) {
+  .touchHint {
+    display: inline;
+  }
+  .dropHint {
+    display: none;
+  }
+}
+.importInfo {
+  text-align: center;
+  margin-top: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+}
+.importInfo small,
+.importInfo span {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: -0.011em;
+}
+.importInfo span {
+  gap: 7px;
+}
+.importInfo i {
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.importInfo svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.importSheet.queued .authorLine {
+  margin: 23px 0 0;
+  padding-bottom: 13px;
+}
+.queued .importInfo {
+  margin-top: 12px;
+}
+.queueLabel {
+  justify-content: space-between;
+  gap: 6px;
+  margin: 17px 0 10px;
+  min-height: 30px;
+  font-weight: 530;
+  letter-spacing: -0.03em;
+  font-size: 14px;
+}
+.queueLabel small {
+  font-weight: 420;
+}
+.queueLabel button {
+  font-size: 13px;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--tint);
+}
+.queueLabel button svg {
+  width: 15px;
+  transition: transform 0.38s var(--e);
+}
+.queueLabel button:hover svg {
+  transform: rotate(90deg);
+}
+.queueTray {
+  max-height: min(30dvh, 230px);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin: 0 0 20px;
+  display: grid;
+  gap: 8px;
+}
+.queueRow {
+  gap: 13px;
+  min-width: 0;
+  animation: deskIn 0.39s var(--e);
+  padding: 4px 0;
+}
+.queueThumb {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--tint);
+}
+.queueThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.queueRow button,
+.queueRow > svg.lucide {
+  color: var(--muted);
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+}
+.queueRow button:hover {
+  background: var(--tint);
+}
+.queueRow button svg,
+.queueRow > svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.queueRow > svg.lucide {
+  color: #348460;
+  margin-inline: 9px;
+  animation: popMark 0.42s var(--e);
+}
+.queueFile {
+  flex: 1;
+  min-width: 0;
+}
+.queueFile b,
+.queueFile small {
+  display: block;
+}
+.queueFile b {
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: -0.03em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.queueFile small {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.queueRow.skipped small,
+.queueRow.skipped > svg {
+  color: var(--alert);
+}
+.queueWait {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  margin: 0 10px;
+}
+.importSheet progress {
+  width: 100%;
+  height: 5px;
+  margin-bottom: 14px;
+  accent-color: var(--dye);
+}
+.importSheet .capacityWarning {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+
+/* Contextual decisions, menus and gallery lists */
+.optionBook {
+  width: 103px;
+  transform: rotate(-6deg);
+  transition: transform 0.6s var(--e);
+  animation: bookLand 0.69s var(--e);
+}
+.optionBook:hover {
+  transform: rotate(1deg) scale(1.08);
+}
+.optionsSheet .folioArt,
+.guideSheet .folioArt {
+  height: clamp(150px, 24vh, 195px);
+}
+.optionsSheet .folioBody {
+  padding-top: 28px;
+  padding-bottom: 22px;
+}
+.optionName {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  letter-spacing: -0.03em;
+  color: var(--muted);
+  font-size: 15px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.optionName small {
+  flex: none;
+}
+.optionList {
+  margin-top: 22px;
+}
+.optionList button {
+  width: 100%;
+  gap: 14px;
+  text-align: left;
+  padding: 0 2px;
+  font-size: 16px;
+  letter-spacing: -0.036em;
+  min-height: 55px;
+  border-top: 1px solid var(--line);
+  font-weight: 490;
+  transition: padding 0.42s var(--e);
+}
+.optionList svg.lucide {
+  width: 18px;
+  transition: transform 0.47s var(--e);
+}
+.optionList svg:last-child {
+  margin-left: auto;
+  opacity: 0.48;
+}
+.optionList button:hover {
+  padding-inline: 9px;
+}
+.optionList button:hover svg:first-child {
+  transform: rotate(-12deg) scale(1.08);
+}
+.optionList button:hover svg:last-child {
+  opacity: 1;
+  transform: translateX(5px);
+}
+.decisionSheet .folioBody {
+  padding-top: 28px;
+}
+.decisionBody > p,
+.guideSheet .folioBody > p {
+  margin-top: 14px;
+}
+.decisionSheet .optionBook {
+  width: 83px;
+}
+.singlePrint {
+  width: 91px;
+  position: relative;
+  transform: rotate(-6deg);
+  padding: 0;
+  animation: bookLand 0.68s var(--e);
+}
+.discardMark {
+  width: 72px;
+  height: 78px;
+  color: var(--dye);
+  background: #fffdf8;
+  box-shadow:
+    2px 10px 28px #260f1036,
+    1px 2px 5px #15090425;
+  transform: rotate(-7deg);
+  border-radius: 4px;
+  animation: bookLand 0.55s var(--e);
+}
+.discardMark svg.lucide {
+  width: 29px;
+  height: 29px;
+}
+.guideExample {
+  display: grid;
+  place-items: center;
+  width: 126px;
+  animation: deskIn 0.5s var(--e);
+}
+.guideExample .fan {
+  width: 88px;
+}
+.guideExample .orbit {
+  filter: contrast(1.3);
+}
+.guideSearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 15px;
+  background: var(--surface);
+  width: 224px;
+  min-height: 50px;
+  padding: 0 15px;
+  transform: rotate(-5deg);
+  box-shadow: 0 12px 24px #10153020;
+  letter-spacing: -0.04em;
+}
+.guideSearch kbd {
+  margin-left: auto;
+  display: inline-flex;
+}
+.guideExample:has(.guideSearch) {
+  width: auto;
+}
+.guideSheet .folioBody {
+  display: flex;
+  flex-direction: column;
+}
+.guideSteps {
+  order: -1;
+  display: flex;
+  margin: -12px 0 10px;
+}
+.guideSteps button {
+  width: 24px;
+  padding: 0 3px;
+  min-height: 26px;
+  transition: width 0.46s var(--e);
+}
+.guideSteps button:before {
+  content: "";
+  display: block;
+  height: 4px;
+  border-radius: 5px;
+  background: var(--line);
+}
+.guideSteps button[aria-pressed="true"] {
+  width: 45px;
+}
+.guideSteps button[aria-pressed="true"]:before {
+  background: var(--dye);
+}
+.guideSheet .folioBody p {
+  animation: deskIn 0.44s var(--e);
+}
+.folio:not(:has(.folioArt)) .folioInside {
+  background: linear-gradient(
+    153deg,
+    color-mix(in srgb, var(--dye) 10%, transparent),
+    transparent 45%
+  );
+}
+.folio.reviewPicks,
+.folio.peopleSheet {
+  width: min(520px, 94vw);
+}
+.reviewPicks .folioHead,
+.peopleSheet .folioHead {
+  margin-right: 32px;
+  margin-bottom: 16px;
+}
+.reviewPicks .reviewGrid {
+  max-height: 41dvh;
+  margin-top: 12px;
+  scrollbar-width: thin;
+}
+.reviewGrid section h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  gap: 12px;
+  font-size: 18px;
+  padding: 10px 4px;
+  letter-spacing: -0.04em;
+  background: var(--paper);
+  margin: 0;
+}
+.reviewGrid h3 small {
+  margin-left: auto;
+}
+.proofBook {
+  width: 31px;
+  flex: none;
+  transform: rotate(-4deg);
+}
+.reviewGrid section > div {
+  grid-template-columns: repeat(auto-fill, minmax(81px, 1fr));
+  gap: 8px;
+}
+.reviewGrid button {
+  border-radius: 10px;
+  animation: deskIn 0.4s var(--e);
+}
+.reviewGrid button img {
+  transition: transform 0.64s var(--e);
+}
+.reviewGrid button:hover img {
+  transform: scale(1.07);
+}
+.reviewGrid button:focus-visible,
+.queueRow button:focus-visible,
+.nameList button:focus-visible {
+  outline-offset: -3px;
+}
+.folio .personSearch {
+  background: var(--surface);
+  border: 0;
+  box-shadow:
+    0 1px 3px #14141409,
+    0 10px 30px -12px #19171716;
+  border-radius: 14px;
+  margin-top: 24px;
+}
+.folio .personSearch:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dye) 40%, transparent);
+}
+.nameList button.personToggle {
+  border-radius: 15px;
+  min-height: 63px;
+  gap: 12px;
+  font-size: 16px;
+  letter-spacing: -0.035em;
+  padding: 8px 11px;
+}
+.nameList .personToggle small {
+  display: block;
+  font-size: 12px;
+  letter-spacing: -0.015em;
+}
+.nameList .personMark {
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
+}
+.nameList .miniProof {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+.miniProof i {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 34px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px #04050624;
+  border-radius: 4px;
+  transform: rotate(-7deg);
+  overflow: hidden;
+  transition: transform 0.42s var(--e);
+}
+.miniProof i + i {
+  margin-left: -15px;
+  transform: rotate(4deg);
+}
+.miniProof i:nth-child(3) {
+  transform: rotate(11deg);
+}
+.nameList button:hover .miniProof i:first-child {
+  transform: translateX(-5px) rotate(-12deg);
+}
+.nameList button:hover .miniProof i:last-child {
+  transform: translateX(3px) rotate(14deg);
+}
+.miniProof img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.miniProof .playBadge {
+  display: none;
+}
+.personCheck {
+  height: 22px;
+  width: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+[aria-pressed="true"] .personCheck {
+  background: var(--dye);
+  color: var(--foil);
+  border-color: transparent;
+}
+.detailSheet:not(.colorSheet) {
+  background: linear-gradient(
+    164deg,
+    color-mix(in srgb, var(--dye) 10%, var(--surface)),
+    var(--surface) 47%
+  );
+  border-radius: 25px;
+  scrollbar-width: thin;
+  box-shadow:
+    0 20px 56px #10121421,
+    0 2px 6px #1012140a;
+}
+.detailSheet:not(.colorSheet) header h3 {
+  font-size: 25px;
+  letter-spacing: -0.055em;
+}
+.detailSheet:not(.colorSheet) header .icon,
+.pickAlbums button[aria-pressed="true"] > svg {
+  background: var(--dye);
+  color: var(--foil);
+}
+.detailSheet:not(.colorSheet) header .icon {
+  height: 38px;
+  width: 38px;
+}
+.detailSheet header .icon:hover svg {
+  animation: popMark 0.42s var(--e);
+}
+.detailSheet .detailsList label {
+  gap: 8px;
+}
+.detailSheet .detailsList label input:focus,
+.detailSheet .detailsList select:focus {
+  box-shadow: none;
+  background: var(--tint);
+}
+.detailSheet .pickAlbums button > svg {
+  padding: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+@media (max-width: 950px) {
+  .detailSheet:not(.colorSheet) {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+@media (max-width: 730px) {
+  .folio.importSheet {
+    width: min(450px, 95vw);
+    --gutter: clamp(20px, 5.8vw, 30px);
+  }
+  .importSheet .folioInside {
+    display: block;
+    min-height: 0;
+  }
+  .importSheet .folioArt {
+    min-height: 0;
+    height: clamp(169px, 28dvh, 240px);
+  }
+  .importSheet .albumStage {
+    min-height: 0;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .importScene {
+    width: clamp(105px, 16dvh, 151px);
+    transform: translateY(9%) rotate(-6deg);
+  }
+  .importTarget {
+    display: none;
+  }
+  .importSheet .folioBody {
+    padding: var(--gutter);
+  }
+  .importSheet .folioHead h2,
+  .importSheet.queued .folioHead h2 {
+    font-size: clamp(25px, 7.2vw, 33px);
+    max-width: none;
+    padding-right: 0;
+    line-height: 1.08;
+  }
+  .authorLine,
+  .importSheet.queued .authorLine {
+    margin: 22px 0;
+    padding-bottom: 13px;
+    gap: 12px;
+  }
+  .importSheet.queued .authorLine {
+    margin-bottom: 0;
+  }
+  .chooseSource .sheetAction,
+  .importSheet .folioBody > .sheetAction {
+    min-height: 49px;
+    font-size: 15px;
+  }
+  .importInfo {
+    margin-top: 18px;
+  }
+  .importInfo small,
+  .importInfo span {
+    font-size: 11px;
+  }
+  .importSheet.queued .folioArt {
+    height: clamp(122px, 20dvh, 168px);
+  }
+  .importSheet.queued .importScene {
+    width: clamp(76px, 11.5dvh, 102px);
+  }
+  .queueLabel {
+    margin: 12px 0 5px;
+  }
+  .queueTray {
+    max-height: 26dvh;
+    margin: 0 0 14px;
+  }
+  .queueThumb {
+    width: 41px;
+    height: 41px;
+  }
+  .foldClose {
+    top: 12px;
+    right: 12px;
+  }
+  .sheetAction,
+  .quietAction {
+    padding-inline: 14px;
+  }
+  .folioBody p {
+    font-size: 14px;
+  }
+  .chooseSource p {
+    font-size: 13px;
+  }
+  .reviewGrid section > div {
+    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+    gap: 6px;
+  }
+  .optionsSheet .folioArt,
+  .guideSheet .folioArt {
+    height: clamp(130px, 22dvh, 175px);
+  }
+  .folio.decisionSheet .folioArt {
+    min-height: 115px;
+  }
+}
+@media (max-width: 380px) {
+  .sheetActions {
+    gap: 8px;
+  }
+  .sheetAction,
+  .quietAction {
+    padding-inline: 12px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .queueLabel {
+    font-size: 13px;
+  }
+  .queueLabel button {
+    font-size: 12px;
+  }
+  .miniProof i {
+    width: 23px;
+    height: 28px;
+  }
+  .nameList button.personToggle {
+    gap: 9px;
+  }
+  .importSheet.queued .folioBody {
+    padding-block: 15px;
+  }
+  .importSheet.queued .authorLine {
+    margin-top: 15px;
+    padding-bottom: 8px;
+  }
+  .importSheet.queued .queueTray {
+    max-height: 21dvh;
+  }
+}
+@media (max-height: 520px) {
+  .importSheet .folioInside {
+    min-height: 0;
+  }
+  .importSheet .folioBody {
+    padding-block: 20px;
+  }
+  .importSheet .folioHead h2 {
+    font-size: 28px;
+    max-width: none;
+    padding-right: 25px;
+  }
+  .importSheet .authorLine {
+    margin-block: 16px;
+  }
+  .albumStage {
+    gap: 15px;
+  }
+  .importTarget {
+    display: none;
+  }
+  .importSheet .importScene {
+    width: min(52%, 35dvh);
+  }
+  .importSheet .folioArt {
+    min-height: 0;
+  }
+}
+@media (max-width: 730px) and (max-height: 520px) {
+  .importSheet .folioArt {
+    display: none;
+  }
+  .importSheet .folioHead h2,
+  .importSheet.queued .folioHead h2 {
+    font-size: 24px;
+    padding-right: 32px;
+  }
+}

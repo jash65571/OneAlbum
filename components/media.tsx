@@ -9,30 +9,25 @@ import {
   Download,
   Heart,
   Trash2,
-  Upload,
-  ImagePlus,
   X,
   Check,
-  CircleAlert,
   Image as Picture,
   Images,
   Search,
-  FileVideo,
 } from "lucide-react";
-import { type Media, type Album, kind, bytes, validate, same } from "./model";
+import { type Media, type Album, kind, bytes } from "./model";
 import {
   original,
   download,
   archive,
   like,
-  useStore,
   deleteFiles,
   notify,
   save,
-  addFile,
-  refresh,
 } from "./store";
 import { Dialog } from "./ui";
+import { tint, Roll } from "./print";
+import type { Finish } from "./colors";
 export function Thumb({ m }: { m: Media }) {
   const [url, set] = useState("");
   useEffect(() => {
@@ -94,8 +89,12 @@ export function Confirm({
   close,
   yes,
   action = "Delete",
+  art,
+  cloth,
 }: {
   action?: string;
+  art?: ReactNode;
+  cloth?: Finish;
   title: string;
   body: string;
   close: () => void;
@@ -104,18 +103,31 @@ export function Confirm({
   const [busy, set] = useState(false),
     [error, fail] = useState(false);
   return (
-    <Dialog title={title} close={close} busy={busy}>
-      <div className="form">
+    <Dialog
+      type="decisionSheet"
+      title={title}
+      close={close}
+      busy={busy}
+      style={tint(cloth ?? 1)}
+      artwork={
+        art ?? (
+          <span className="discardMark">
+            <Trash2 />
+          </span>
+        )
+      }
+    >
+      <div className="decisionBody">
         <p>{body}</p>
         {error && (
           <p role="alert">Couldn’t delete this. Check your browser storage.</p>
         )}
-        <div className="row justify-end">
-          <button className="pill outline" onClick={close} disabled={busy}>
+        <div className="sheetActions">
+          <button className="quietAction" onClick={close} disabled={busy}>
             Cancel
           </button>
           <button
-            className="pill destructive"
+            className="sheetAction permanent"
             onClick={async () => {
               set(true);
               try {
@@ -127,7 +139,8 @@ export function Confirm({
             }}
             disabled={busy}
           >
-            {busy ? "Working…" : action}
+            <Trash2 />
+            <Roll text={busy ? "Working…" : action} />
           </button>
         </div>
       </div>
@@ -306,6 +319,12 @@ export function Viewer({
       {confirm && (
         <Confirm
           title="Move this file to Trash?"
+          cloth={album?.cloth}
+          art={
+            <div className="singlePrint">
+              <Thumb m={m} />
+            </div>
+          }
           action="Move to Trash"
           body="You can restore this file to its album from Trash."
           close={() => ask(false)}
@@ -370,162 +389,4 @@ export function Export({
     </button>
   );
 }
-export const formats =
-  "image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime";
-export function UploadForm({
-  album,
-  close,
-  initial = [],
-  guest = false,
-}: {
-  album: Album;
-  close: () => void;
-  initial?: File[];
-  guest?: boolean;
-}) {
-  const { name, media, trash } = useStore(),
-    [by, author] = useState(guest ? "" : name),
-    [files, set] = useState<File[]>(initial),
-    [busy, run] = useState(false),
-    [results, mark] = useState<string[]>([]),
-    [done, finish] = useState(false);
-  const input = useRef<HTMLInputElement>(null),
-    [over, hover] = useState(false);
-  const used = [...media, ...trash]
-    .filter((m) => m.album === album.id)
-    .reduce((n, m) => n + m.size, 0);
-  async function submit() {
-    run(true);
-    const out: string[] = [];
-    for (const file of files) {
-      try {
-        await addFile(file, album.id, by.trim() || (guest ? "Guest" : "Me"));
-        out.push("Added");
-      } catch (e) {
-        out.push(
-          e instanceof DOMException
-            ? "Storage unavailable or full"
-            : e instanceof Error
-              ? e.message
-              : "Could not save file",
-        );
-      }
-      mark([...out]);
-    }
-    await refresh(true);
-    finish(true);
-    run(false);
-  }
-  return (
-    <Dialog
-      title={
-        done
-          ? "Added " +
-            results.filter((x) => x === "Added").length +
-            " of " +
-            files.length
-          : "Add photos & videos"
-      }
-      close={close}
-      busy={busy}
-    >
-      <div className="form">
-        {!done && (
-          <>
-            <label>
-              Your name <small>Optional</small>
-              <input
-                disabled={busy}
-                maxLength={60}
-                placeholder={guest ? "Guest" : "Me"}
-                value={by}
-                onChange={(e) => author(e.target.value)}
-              />
-            </label>
-            <input
-              hidden
-              type="file"
-              accept={formats}
-              multiple
-              ref={input}
-              onChange={(e) => {
-                set([...files, ...Array.from(e.target.files || [])]);
-                e.target.value = "";
-              }}
-            />
-            <button
-              disabled={busy}
-              className={"drop " + (over ? "over" : "")}
-              onDragOver={(e) => {
-                e.preventDefault();
-                hover(true);
-              }}
-              onDragLeave={() => hover(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                hover(false);
-                if (!busy) set([...files, ...Array.from(e.dataTransfer.files)]);
-              }}
-              onClick={() => input.current?.click()}
-            >
-              <ImagePlus />
-              {files.length
-                ? "Choose more files"
-                : "Choose files or drop them here"}
-              <small>JPG, PNG, WebP, AVIF, GIF, MP4, MOV, WebM</small>
-            </button>
-          </>
-        )}
-        {!!files.length && (
-          <div className="fileList">
-            {files.map((f, i) => (
-              <div className="row" key={i}>
-                {f.type.startsWith("video") ? <FileVideo /> : <Picture />}
-                <span>
-                  {f.name}
-                  <small
-                    className={
-                      results[i] && results[i] !== "Added" ? "danger" : ""
-                    }
-                  >
-                    {results[i] || bytes(f.size)}
-                  </small>
-                </span>
-                {results[i] === "Added" ? (
-                  <Check />
-                ) : results[i] ? (
-                  <CircleAlert />
-                ) : (
-                  !busy && (
-                    <button
-                      className="icon"
-                      aria-label="Remove from queue"
-                      onClick={() => set(files.filter((_, j) => j !== i))}
-                    >
-                      <X />
-                    </button>
-                  )
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        <small>
-          {bytes(used)} of 1 GB used, including Trash · This browser only
-        </small>
-        <button
-          className="pill solid"
-          disabled={busy || !files.length}
-          onClick={done ? close : submit}
-        >
-          {done
-            ? "Done"
-            : busy
-              ? "Adding " + results.length + " of " + files.length
-              : "Add to album"}
-          {done ? <Check /> : <Upload />}
-        </button>
-      </div>
-    </Dialog>
-  );
-}
+export { UploadForm, formats } from "./upload";

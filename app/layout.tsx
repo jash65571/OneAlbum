@@ -11,6 +11,7 @@ import "./colors.css";
 import "./finder.css";
 import "./sharing.css";
 import "./gallery.css";
+import "./sheets.css";
 import { Controller } from "@/components/ui";
 import { site, base } from "@/components/data";
 export const metadata: Metadata = {

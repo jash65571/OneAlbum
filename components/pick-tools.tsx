@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -27,7 +27,7 @@ import {
 import { Thumb } from "./media";
 import { Dialog } from "./ui";
 import { initials } from "./circle";
-import { tint } from "./print";
+import { Book, tint, Roll } from "./print";
 
 export const fileCount = (list: Media[]) =>
   list.length + (list.length === 1 ? " file" : " files");
@@ -97,6 +97,15 @@ export function People({
   const [open, show] = useState(false),
     [query, search] = useState("");
   const names = Array.from(people.keys());
+  const proofs = useMemo(() => {
+    const map = new Map<string, Media[]>();
+    for (const item of items) {
+      if (!map.has(item.by)) map.set(item.by, []);
+      const row = map.get(item.by)!;
+      if (row.length < 3) row.push(item);
+    }
+    return map;
+  }, [items]);
   function toggle(name: string) {
     choose(
       chosen.includes(name)
@@ -115,9 +124,20 @@ export function People({
         onClick={() => toggle(name)}
       >
         <Avatar name={name} />
-        <span>{name}</span>
-        <small>{people.get(name)}</small>
-        {active && <Check />}
+        <span>
+          {name}
+          <small>
+            {people.get(name)} {people.get(name) === 1 ? "file" : "files"}
+          </small>
+        </span>
+        <span className="miniProof" aria-hidden="true">
+          {proofs.get(name)?.map((m) => (
+            <i key={m.id}>
+              <Thumb m={m} />
+            </i>
+          ))}
+        </span>
+        <i className="personCheck">{active && <Check />}</i>
       </button>
     );
   }
@@ -153,7 +173,7 @@ export function People({
           onClick={() => toggle(n)}
         >
           <Prints
-            items={items.filter((m) => m.by === n)}
+            items={proofs.get(n) ?? []}
             active={chosen.includes(n)}
             label={n}
             count={people.get(n)!}
@@ -186,7 +206,7 @@ export function People({
           type="peopleSheet"
           close={() => show(false)}
         >
-          <div className="search">
+          <div className="search personSearch">
             <Search />
             <input
               aria-label="Find a contributor"
@@ -199,11 +219,11 @@ export function People({
             {matching.map(item)}
             {!matching.length && <p>No matching names</p>}
           </div>
-          <div className="row between">
-            <button className="pill outline" onClick={() => choose([])}>
+          <div className="sheetActions">
+            <button className="quietAction" onClick={() => choose([])}>
               Everyone
             </button>
-            <button className="pill solid" onClick={() => show(false)}>
+            <button className="sheetAction" onClick={() => show(false)}>
               Done{chosen.length ? " · " + chosen.length : ""}
               <Check />
             </button>
@@ -431,6 +451,7 @@ export function Review({
   return (
     <Dialog
       type="reviewPicks"
+      style={tint(groups.size === 1 ? albums.get(files[0]?.album)?.cloth : 0)}
       title={
         confirm
           ? trash
@@ -464,7 +485,13 @@ export function Review({
         {Array.from(groups, ([id, set]) => (
           <section key={id}>
             <h3>
-              {albums.get(id)?.name} <small>{set.length}</small>
+              {albums.get(id) && (
+                <span className="proofBook" aria-hidden="true">
+                  <Book a={albums.get(id)!} item={set[0]} />
+                </span>
+              )}{" "}
+              <span>{albums.get(id)?.name}</span>
+              <small>{set.length}</small>
             </h3>
             <div>
               {set.map((m) => (
@@ -487,14 +514,14 @@ export function Review({
         ))}
       </div>
       {err && <p role="alert">{err}</p>}
-      <div className="row between">
+      <div className="sheetActions">
         {confirm ? (
           <>
-            <button className="pill outline" disabled={busy} onClick={close}>
+            <button className="quietAction" disabled={busy} onClick={close}>
               Cancel
             </button>
             <button
-              className="pill destructive"
+              className={trash ? "sheetAction permanent" : "sheetAction"}
               disabled={busy || !files.length}
               onClick={async () => {
                 run(true);
@@ -511,11 +538,11 @@ export function Review({
               }}
             >
               <Trash2 />
-              {busy ? "Working…" : action}
+              <Roll text={busy ? "Working…" : action} />
             </button>
           </>
         ) : (
-          <button className="pill solid" onClick={close}>
+          <button className="sheetAction" onClick={close}>
             Done
             <Check />
           </button>

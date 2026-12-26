@@ -212,6 +212,17 @@ export function Trash({ from }: { from: string | null }) {
       {deleting && (
         <Confirm
           title={deleting.all ? "Empty Trash?" : "Delete album forever?"}
+          cloth={deleting.all ? 1 : deleting.books[0].cloth}
+          art={
+            deleting.all ? undefined : (
+              <div className="optionBook">
+                <Book
+                  a={deleting.books[0]}
+                  item={coverItem(deleting.books[0], trash)}
+                />
+              </div>
+            )
+          }
           body={
             (deleting.all
               ? "Everything in Trash, including " +

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, MotionConfig } from "motion/react";
@@ -7,6 +7,7 @@ import {
   Search,
   Heart,
   Images,
+  ImagePlus,
   CalendarDays,
   Users,
   PanelLeft,
@@ -66,65 +67,80 @@ function SampleFan() {
   );
 }
 function Tour({ close }: { close: () => void }) {
-  const [step, set] = useState(0),
-    el = useRef<HTMLDialogElement>(null);
-  const data = [
-    [
-      "albumStart",
-      "Start with an album",
-      "Give your album a name, then choose photos or videos from your device.",
-    ],
-    [
-      "circleTab",
-      "Keep a group together",
-      "Use circles to group albums for family, friends or a recurring event.",
-    ],
-    [
-      "searchTab",
-      "Jump anywhere",
-      "Press Ctrl K or ⌘ K to search by name, start another album or open settings.",
-    ],
+  const [step, set] = useState(0);
+  const cards = [
+    {
+      title: "Start with an album",
+      color: 3,
+      description:
+        "Choose New album to name your book, pick a cover and add photos or videos from your device.",
+      art: <SampleFan />,
+    },
+    {
+      title: "Keep a group together",
+      color: 4,
+      description:
+        "Use Circles to keep family albums, shared trips or a recurring event together in one place.",
+      art: <Orbit color={4} />,
+    },
+    {
+      title: "Jump anywhere",
+      color: 0,
+      description:
+        "Use Search to open an album, find a circle or change settings. Press Ctrl K or ⌘ K to bring it up from your keyboard.",
+      art: (
+        <div className="guideSearch">
+          <Search />
+          <span>Search</span>
+          <kbd>⌘ K</kbd>
+        </div>
+      ),
+    },
   ];
-  useEffect(() => {
-    const d = el.current!,
-      target = document.getElementById(data[step][0])!;
-    function update() {
-      const box = target.getBoundingClientRect();
-      d.style.left = Math.max(12, Math.min(innerWidth - 336, box.x)) + "px";
-      d.style.top =
-        Math.max(12, Math.min(innerHeight - 280, box.bottom + 14)) + "px";
-      d.style.setProperty(
-        "--marker",
-        Math.min(
-          282,
-          Math.max(16, box.x + box.width / 2 - parseInt(d.style.left)),
-        ) + "px",
-      );
-    }
-    d.showModal();
-    update();
-    window.addEventListener("resize", update);
-    return () => {
-      d.close();
-      window.removeEventListener("resize", update);
-    };
-  }, [step]);
+  const card = cards[step];
   return (
-    <dialog ref={el} className="tour" onCancel={close}>
-      <small>0{step + 1} / 03</small>
-      <h3>{data[step][1]}</h3>
-      <p>{data[step][2]}</p>
-      <div className="row between">
-        <button onClick={close}>Skip tour</button>
+    <Dialog
+      title={card.title}
+      close={close}
+      type="guideSheet"
+      style={tint(card.color)}
+      artwork={
+        <div key={step} className="guideExample" aria-hidden="true">
+          {card.art}
+        </div>
+      }
+    >
+      <div className="guideSteps" aria-label={"Step " + (step + 1) + " of 3"}>
+        {cards.map((c, i) => (
+          <button
+            key={i}
+            onClick={() => set(i)}
+            aria-label={"Step " + (i + 1)}
+            aria-pressed={step === i}
+          />
+        ))}
+      </div>
+      <p key={step}>{card.description}</p>
+      <div className="sheetActions">
+        {step > 0 ? (
+          <button className="quietAction" onClick={() => set(step - 1)}>
+            <ArrowLeft />
+            Back
+          </button>
+        ) : (
+          <button className="quietAction" onClick={close}>
+            Skip tour
+          </button>
+        )}
         <button
-          className="pill solid"
+          className="sheetAction"
           onClick={() => (step === 2 ? close() : set(step + 1))}
         >
-          {step === 2 ? "Finish" : "Next"}
+          <Roll text={step === 2 ? "Finish" : "Next"} />
           <ArrowRight />
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 function AlbumGrid({ albums, media }: { albums: Album[]; media: Media[] }) {
@@ -257,15 +273,43 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
       {pop === "edit" && <AlbumForm album={a} close={close} />}
       {pop === "share" && <Share a={a} items={items} close={close} />}
       {pop === "options" && (
-        <Dialog title="Album options" close={close}>
-          <div className="commands">
+        <Dialog
+          title="Album options"
+          close={close}
+          type="optionsSheet"
+          style={tint(a.cloth)}
+          artwork={
+            <div className="optionBook">
+              <Book a={a} item={coverItem(a, items)} />
+            </div>
+          }
+        >
+          <div className="optionName">
+            {a.name}
+            <small>
+              {items.length} {items.length === 1 ? "file" : "files"}
+            </small>
+          </div>
+          <div className="optionList">
             <button onClick={() => show("edit")}>
               <Pencil />
-              Edit album
+              <Roll text="Edit album" />
+              <ArrowRight />
+            </button>
+            <button onClick={() => show("add")}>
+              <ImagePlus />
+              <Roll text="Add files" />
+              <ArrowRight />
+            </button>
+            <button onClick={() => show("share")}>
+              <Share2 />
+              <Roll text="Share album" />
+              <ArrowRight />
             </button>
             <button className="danger" onClick={() => show("delete")}>
               <Trash2 />
-              Delete album
+              <Roll text="Delete album" />
+              <ArrowRight />
             </button>
           </div>
         </Dialog>
@@ -273,6 +317,12 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
       {pop === "delete" && (
         <Confirm
           title="Move this album to Trash?"
+          cloth={a.cloth}
+          art={
+            <div className="optionBook">
+              <Book a={a} item={coverItem(a, items)} />
+            </div>
+          }
           body={
             "“" +
             a.name +
@@ -676,7 +726,17 @@ export default function Studio() {
         {pop === "remove" && circle && (
           <Confirm
             title="Delete this circle?"
-            body="Your albums and files will stay in My albums."
+            cloth={circle.color}
+            art={
+              <div className="guideExample">
+                <Orbit color={circle.color} />
+              </div>
+            }
+            body={
+              "Remove “" +
+              circle.name +
+              "” from Circles? Your albums and files will stay in My albums."
+            }
             close={close}
             yes={async () => {
               await removeCircle(circle.id);

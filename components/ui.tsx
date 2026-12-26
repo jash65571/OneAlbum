@@ -118,6 +118,8 @@ export function Dialog({
   type = "",
   style,
   busy = false,
+  artwork,
+  onFiles,
 }: {
   title: string;
   children: ReactNode;
@@ -125,12 +127,17 @@ export function Dialog({
   type?: string;
   style?: CSSProperties;
   busy?: boolean;
+  artwork?: ReactNode;
+  onFiles?: (files: File[]) => void;
 }) {
   const el = useRef<HTMLDialogElement>(null);
+  const viewer = type === "viewer";
+  const [over, hover] = useState(false);
   useEffect(() => {
     const d = el.current!;
     d.showModal();
-    (d.querySelector("[data-focus]") as HTMLElement)?.focus();
+    const focus = d.querySelector<HTMLElement>("[data-focus]");
+    focus?.focus({ preventScroll: true });
     return () => d.close();
   }, []);
   function exit() {
@@ -140,36 +147,82 @@ export function Dialog({
     d.classList.add("exiting");
     setTimeout(
       close,
-      matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 155,
+      matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 180,
     );
   }
   return (
     <dialog
-      className={"dialog " + type}
-      style={style}
       ref={el}
+      style={style}
+      aria-label={title}
+      className={
+        (viewer ? "dialog viewer" : "folio " + type) + (over ? " dragging" : "")
+      }
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         exit();
       }}
-      aria-label={title}
       onClick={(e) => {
         if (e.target === el.current) exit();
       }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.stopPropagation();
+        e.preventDefault();
+        if (!busy && onFiles) {
+          e.dataTransfer.dropEffect = "copy";
+          hover(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (
+          !(e.relatedTarget instanceof Node) ||
+          !e.currentTarget.contains(e.relatedTarget)
+        )
+          hover(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        hover(false);
+        if (!busy && e.dataTransfer.files.length)
+          onFiles?.(Array.from(e.dataTransfer.files));
+      }}
     >
-      <div className="dialogInside">
-        <div className="row between">
-          <h2>{title}</h2>
-          <button
-            className="icon ghost"
-            disabled={busy}
-            onClick={exit}
-            aria-label="Close"
-          >
-            <X />
-          </button>
-        </div>
-        {children}
+      <div className={viewer ? "dialogInside" : "folioInside"}>
+        {viewer ? (
+          <>
+            <div className="row between">
+              <h2>{title}</h2>
+              <button className="icon ghost" onClick={exit} aria-label="Close">
+                <X />
+              </button>
+            </div>
+            {children}
+          </>
+        ) : (
+          <>
+            <button
+              className="foldClose"
+              type="button"
+              disabled={busy}
+              onClick={exit}
+              aria-label="Close"
+            >
+              <X />
+            </button>
+            {artwork && <div className="folioArt">{artwork}</div>}
+            <div className="folioBody">
+              <header className="folioHead">
+                <h2 key={title}>
+                  <span>{title}</span>
+                </h2>
+              </header>
+              {children}
+            </div>
+          </>
+        )}
       </div>
     </dialog>
   );
