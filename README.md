@@ -1,0 +1,28 @@
+# OneAlbum
+
+[Open OneAlbum](https://jash65571.github.io/OneAlbum/)
+
+OneAlbum is a browser-based photo and video library for shared occasions. This release runs entirely in the browser. The public repository contains the application and original generated example photography. User files stay on the device.
+
+## Local development
+
+Use Node.js 24 or later. Run `npm ci` and `npm run dev`, then open `http://localhost:3000/OneAlbum/`. Use `npm run build` to create the static export in `out/`. To preview that export, run `node tests/serve.cjs` and open `http://127.0.0.1:4218/OneAlbum/`.
+
+Run `npm test` for Vitest. Run `npm run e2e` after building for the Playwright suite. The default local browser is Microsoft Edge. Set CI=true and run `npx playwright install chromium` to use Playwright Chromium instead.
+
+## Publishing
+
+The Pages workflow builds and publishes `out/` from main. Use GitHub Actions as the Pages source. The base path is case-sensitive. A domain change requires updating `next.config.mjs` and `components/data.ts`. The postbuild step supplies dotted Next.js payload names for Windows exports.
+
+## How the frontend works
+
+- The App Router exports the home, help, privacy, terms, library, guest and fallback pages. Query parameters select library views and albums. Guest links use a fragment for the personal album title.
+- The WebGL scene and filmstrip use a color pair for each original photograph. GSAP drives the scrolling scenes. Motion handles album transitions. The interface uses locally installed Neue Montreal when available and the bundled Inter variable font under its included OFL license. No commercial font files are in this repository.
+- Zustand tracks the current session. IndexedDB stores original files separately from metadata and previews. Local storage holds theme and display name. Browser storage is origin-scoped and shared across paths on the same host. Use a dedicated origin before handling sensitive media.
+- Add photos or browser-decodable video up to a combined 1 GB per album, subject to storage and memory limits. Duplicate checks compare file bytes. ZIP exports include the current filtered selection with numeric filename prefixes and unchanged contents. Large exports require memory for the resulting ZIP.
+- On the host browser, a guest upload saves directly into the album. Elsewhere the guest prepares a ZIP or uses device sharing, then sends files to the host. The host adds received files after unzipping if needed. Example gallery links show the bundled photos only.
+- Circles group albums on this device. The timeline groups files by date added. Samples stay separate from My albums. Press Ctrl K or Command K to search. Use arrows to browse a viewer, Escape to close, and Settings to replay the tour.
+
+## Backend boundary
+
+There is no authentication, server storage, automatic cross-device collection, billing or guaranteed retention. A QR code is a navigation aid, never an authorization grant. Retain backups. Before offering private network sharing, replace the local persistence boundary in `components/store.ts`, add server-enforced upload and view permissions, and implement original storage, expiring invites, rate limits and recovery. The initial architecture target is a Worker API, D1 for metadata, B2 originals and R2 previews. No service credentials belong in the static frontend.

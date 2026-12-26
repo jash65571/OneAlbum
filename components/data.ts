@@ -1,0 +1,98 @@
+export const base = "/OneAlbum";
+export const site = "https://jash65571.github.io" + base;
+export const photos = base + "/photos/";
+export const samples = [
+  {
+    id: "como",
+    name: "Summer in Como",
+    label: "Lake Como, ’26",
+    place: "Lake Como, Italy",
+    date: "2026-07-18",
+    type: "Trip",
+    bg: "lake",
+    alt: [
+      "Friends laughing together on a boat on Lake Como",
+      "Pink flowers around a lakeside villa",
+      "Striped umbrellas on the dock",
+      "Lunch with fresh tomatoes and pasta",
+      "Sunset over the lake",
+    ],
+  },
+  {
+    id: "vows",
+    name: "Mia & Luca",
+    label: "Mia & Luca",
+    place: "Tuscany, Italy",
+    date: "2026-06-06",
+    type: "Wedding",
+    bg: "vows3",
+    alt: [
+      "Newlyweds under a shower of petals",
+      "Garden roses at dusk",
+      "Dancing with the bride",
+      "A candlelit supper under the trees",
+    ],
+  },
+  {
+    id: "coast",
+    name: "Beach days",
+    label: "Beach days",
+    place: "Big Sur, California",
+    date: "2026-05-24",
+    type: "Family",
+    bg: "coast3",
+    alt: [
+      "A girl riding on her dad’s shoulders at the beach",
+      "Retriever playing in the surf",
+      "A camper van with surfboards",
+      "Afternoon light on the coast",
+    ],
+  },
+];
+export const detail = (id: string) =>
+  "/library/?album=" + encodeURIComponent(id);
+export const fmt = (date: string) =>
+  new Date(date + "T12:00:00").toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+export function today() {
+  const d = new Date();
+  return new Date(d.getTime() - 60000 * d.getTimezoneOffset())
+    .toISOString()
+    .slice(0, 10);
+}
+export function invite(id: string, mode: "upload" | "view") {
+  return "/guest/?album=" + encodeURIComponent(id) + "&mode=" + mode;
+}
+export const questions = [
+  [
+    "How do I collect photos from guests?",
+    "Create an album and open Share. Copy the guest link or print a QR sign. On this device, guests can add files directly. On another device, they can send originals back using their share menu or a ZIP. Add the files you receive to your album. There is no automatic sync.",
+  ],
+  [
+    "Do guests need an account or an app?",
+    "No. A guest can use a browser to choose photos or videos. Adding a display name is optional. They can use the guest link or scan the album’s QR code.",
+  ],
+  [
+    "Where are my photos saved?",
+    "OneAlbum stores originals in your browser on this device. Clearing site data, leaving private browsing, or running out of browser storage can remove them. Keep your own backup and use Download all to export a ZIP.",
+  ],
+  [
+    "Are photos compressed?",
+    "OneAlbum creates smaller previews for browsing. When you download your files, you get the original bytes, including any embedded location and camera details.",
+  ],
+  [
+    "Can I group albums together?",
+    "Yes. Open Circles in My albums to create a group, then choose that circle when creating or editing an album. Circles organize albums locally for now.",
+  ],
+  [
+    "Which files can I add?",
+    "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV files. Playback depends on your browser and the video codec. OneAlbum allows up to 1 GB per album, subject to available device space.",
+  ],
+  [
+    "How do I find keyboard shortcuts?",
+    "Press Ctrl K or ⌘ K for quick search and actions. In the viewer, use the arrow keys to browse and Escape to close. Open Settings to start a short tour.",
+  ],
+];

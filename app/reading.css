@@ -1,0 +1,72 @@
+.reading {
+  margin: clamp(50px, 7vw, 120px) auto 12vw;
+  max-width: 1280px;
+  padding: 0 7vw;
+  min-height: 58svh;
+}
+.reading > p {
+  font-size: clamp(19px, 2vw, 28px);
+  line-height: 1.4;
+  margin-top: 28px;
+  letter-spacing: -0.04em;
+  max-width: 38ch;
+}
+.textCols {
+  display: grid;
+  grid-template-columns: 1fr 2.35fr;
+  gap: 7vw;
+  margin-top: clamp(54px, 7vw, 115px);
+}
+.textCols section {
+  border-top: 1px solid var(--line);
+  padding: 32px 0 44px;
+  scroll-margin-top: 30px;
+}
+.textCols h2 {
+  font-size: clamp(25px, 3vw, 40px);
+  margin-bottom: 20px;
+}
+.textCols section p {
+  max-width: none;
+}
+.textCols nav {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 18px;
+  position: sticky;
+  top: 50px;
+  align-self: start;
+  font-size: 15px;
+}
+.textCols nav a:hover {
+  text-decoration: underline;
+}
+.pill.outline:not(:focus-visible) {
+  outline: 0;
+}
+@media (max-width: 750px) {
+  .textCols {
+    grid-template-columns: 1fr;
+  }
+  .textCols nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .reading h1 {
+    font-size: 44px;
+  }
+  .textCols nav .pill {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .centerpiece h1 > span > span,
+  .still span,
+  .centerpiece > .row,
+  .filmFoot {
+    animation: none !important;
+  }
+}

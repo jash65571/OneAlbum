@@ -1,0 +1,150 @@
+.stepsWrap,
+.section,
+.end {
+  padding: clamp(85px, 11vw, 200px) 8.3vw;
+}
+.stepsWrap h2 {
+  text-align: center;
+}
+.supper {
+  margin: 56px -6vw 0;
+}
+.supper img {
+  width: 100%;
+  border-radius: 20px;
+  transform-origin: center top;
+  object-fit: cover;
+  min-height: 310px;
+}
+.eyebrow {
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 30px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5vw;
+  margin-top: 7vw;
+}
+.steps article {
+  border-top: 1px solid var(--line);
+  padding-top: 28px;
+}
+.steps svg {
+  width: 27px;
+  height: 27px;
+  stroke-width: 1.4;
+}
+.steps h3 {
+  margin: 54px 0 16px;
+}
+.steps p,
+.faq p,
+.reading p {
+  font-size: clamp(16px, 1.2vw, 20px);
+  line-height: 1.65;
+  color: var(--muted);
+  max-width: 34em;
+}
+.gallery {
+  background: #181919;
+  color: #fffdf6;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8vh;
+  min-height: 100svh;
+  padding: 7vh 0;
+}
+.gallery > .row {
+  padding: 0 8.3vw;
+}
+.gallery .outline {
+  border-color: #fff7;
+}
+.gallery .outline:hover {
+  background: #ffffff20;
+}
+.storyTrack {
+  display: flex;
+  gap: 4vw;
+  padding: 0 8.3vw;
+  width: max-content;
+}
+.storyCard {
+  width: min(30vw, 53vh);
+  position: relative;
+  flex-shrink: 0;
+}
+.storyCard div {
+  overflow: hidden;
+  border-radius: 16px;
+}
+.storyCard img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.storyCard figcaption {
+  margin-top: 10px;
+  text-align: center;
+}
+.faq {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 6vw;
+}
+.faq .row {
+  margin-top: 26px;
+  font-weight: 550;
+}
+details {
+  border-top: 1px solid var(--line);
+}
+details:last-child {
+  border-bottom: 1px solid var(--line);
+}
+summary {
+  list-style: none;
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 25px 0;
+  font-size: clamp(18px, 1.45vw, 24px);
+  line-height: 1.4;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary svg {
+  transition: transform 0.3s;
+  flex-shrink: 0;
+}
+details[open] svg {
+  transform: rotate(45deg);
+}
+details[open] p {
+  animation: appear 0.3s var(--e);
+  padding-bottom: 28px;
+}
+.end {
+  text-align: center;
+  background: var(--tint);
+}
+.end .pill {
+  margin-top: 38px;
+  min-height: 54px;
+}
