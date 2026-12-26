@@ -1,0 +1,490 @@
+.swatches .spectrum {
+  margin-left: 6px;
+}
+.swatches .spectrum span {
+  display: grid;
+  place-items: center;
+  background: conic-gradient(
+    from 20deg,
+    #ec6862,
+    #f6c45b,
+    #8cca70,
+    #3cc6c4,
+    #547ae7,
+    #a267df,
+    #ed68a3,
+    #ec6862
+  );
+  box-shadow: 0 2px 4px #15151819;
+  width: 27px;
+  height: 27px;
+}
+.swatches .spectrum span:before {
+  opacity: 1;
+  inset: 4px;
+  mix-blend-mode: normal;
+  background: var(--paper);
+  transition: transform 0.32s var(--e);
+}
+.swatches .spectrum[aria-pressed="true"] span:before {
+  background: var(--chip);
+  inset: 3px;
+  border: 1.5px solid var(--paper);
+}
+.spectrum svg {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+  transition: transform 0.6s var(--e);
+}
+.spectrum[aria-pressed="true"] svg {
+  color: var(--foil);
+}
+.spectrum:hover svg {
+  transform: rotate(90deg);
+}
+.swatches .spectrum span:after {
+  inset: -4px;
+}
+.editor:has(.colorSheet[open]) .binding,
+.editor:has(.colorSheet[open]) .linen,
+.editor:has(.colorSheet[open]) .orbit,
+.editor:has(.colorSheet[open]) .edges {
+  transition: none;
+}
+.editor:has(.colorSheet[open]) .pigment {
+  animation: none;
+}
+.editor:has(.colorSheet[open]) :is(.binder, .circleWork) {
+  transform: translateX(-14vw);
+}
+.colorSheet::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.colorSheet {
+  width: 346px;
+  max-width: calc(100% - 24px);
+  margin: auto 4.5vw auto auto;
+  border-radius: 23px;
+  text-align: left;
+  max-height: 94dvh;
+  box-shadow:
+    0 2px 8px #1812100b,
+    0 20px 56px -12px #1812102b;
+  overflow: auto;
+}
+.colorSheet > div {
+  padding: 22px 24px 21px;
+}
+.colorSheet header {
+  margin-bottom: 6px;
+}
+.colorSheet .icon svg {
+  transition: transform 0.35s var(--e);
+  width: 17px;
+}
+.colorSheet .icon:hover svg {
+  transform: scale(1.2) rotate(-7deg);
+}
+.mix {
+  font-size: 14px;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+}
+.mixHeader,
+.mixTabs,
+.mixStops,
+.mixFooter,
+.hex,
+.revertColor {
+  display: flex;
+  align-items: center;
+}
+.mixHeader,
+.mixFooter {
+  justify-content: space-between;
+}
+.mixHeader {
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.mixTabs {
+  gap: 23px;
+  position: relative;
+}
+.mixTabs button,
+.revertColor {
+  min-height: 42px;
+  color: var(--muted);
+}
+.mixTabs button[aria-pressed="true"],
+.mixTabs button:hover,
+.revertColor:hover {
+  color: var(--ink);
+}
+.mixTabs:before {
+  content: "";
+  height: 2px;
+  position: absolute;
+  bottom: -1px;
+  background: var(--ink);
+  left: 0;
+  right: calc(100% - 2.28em);
+  border-radius: 3px;
+  transition:
+    left 0.38s var(--e),
+    right 0.38s var(--e);
+}
+.mixTabs[data-blend="true"]:before {
+  left: calc(2.28em + 23px);
+  right: 0;
+}
+.mixIcon {
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  width: 36px;
+  min-height: 36px;
+  margin-right: -7px;
+}
+.mixIcon:hover {
+  background-color: var(--tint);
+}
+.mixIcon svg,
+.revertColor svg {
+  width: 17px;
+  transition: transform 0.45s var(--e);
+}
+.mixIcon:active svg {
+  transform: rotate(165deg);
+}
+.mixStops {
+  gap: 18px;
+  margin-bottom: 15px;
+  animation: stopIn 0.37s var(--e);
+}
+@keyframes stopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+.mixStops > div {
+  height: 23px;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: 5px;
+  flex: 1;
+}
+.mixStops button[aria-pressed] {
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  margin-inline: -4px;
+  box-shadow: 0 1px 4px #1d151622;
+  outline: 1.5px solid transparent;
+  outline-offset: 1px;
+  transition:
+    transform 0.38s var(--e),
+    outline-color 0.2s,
+    outline-offset 0.33s var(--e);
+}
+.mixStops button[aria-pressed]:hover {
+  transform: scale(1.09);
+}
+.mixStops button[aria-pressed="true"] {
+  outline-color: var(--ink);
+  outline-offset: 2px;
+}
+.mixStops button[aria-pressed]:focus-visible {
+  outline-color: #e49559;
+}
+.mixPlane {
+  position: relative;
+  height: 180px;
+  border-radius: 12px;
+  background-image:
+    linear-gradient(transparent, #000),
+    linear-gradient(to right, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.mixPlane i {
+  position: absolute;
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 100%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px #0002,
+    0 2px 6px #0005,
+    inset 0 0 0 1px #0002;
+  border: 2.5px solid #fff;
+  transition: scale 0.18s var(--e);
+  transform-origin: top left;
+}
+.mixPlane:active i {
+  scale: 1.19;
+}
+.colorSheet .mixPlane input[type="range"] {
+  display: block;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+}
+.mixPlane:focus-within,
+.hueBar:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.hueBar {
+  position: relative;
+  height: 12px;
+  border-radius: 20px;
+  margin: 24px 0 19px;
+  background: linear-gradient(
+    to right,
+    #f00,
+    #ff0,
+    #0f0,
+    #0ff,
+    #00f,
+    #f0f,
+    #f00
+  );
+  box-shadow: inset 0 0 0 1px #1818180f;
+}
+.colorSheet .mix .hueBar input[type="range"] {
+  appearance: none;
+  position: absolute;
+  inset: -13px -5px;
+  width: calc(100% + 10px);
+  height: 38px;
+  min-height: 0;
+  cursor: ew-resize;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  touch-action: none;
+}
+.hueBar input::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 21px;
+  height: 21px;
+  border: 3px solid white;
+  border-radius: 100%;
+  background: var(--tone);
+  box-shadow: 0 1px 6px #15151859;
+}
+.hueBar input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 21px;
+  height: 21px;
+  border: 3px solid white;
+  border-radius: 100%;
+  background: var(--tone);
+  box-shadow: 0 1px 6px #15151859;
+}
+.hex {
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 40px;
+  border-radius: 11px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.hex i {
+  display: block;
+  width: 21px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #1515181a;
+}
+.hex:focus-within {
+  border-color: var(--ink);
+}
+.hex:has(input[aria-invalid="true"]) {
+  border-color: var(--alert);
+}
+.colorSheet .mix .hex input[type="text"] {
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.005em;
+  width: 81px;
+  min-height: 38px;
+  padding: 0;
+  text-align: left;
+  text-transform: uppercase;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+.revertColor {
+  font-size: 13px;
+  gap: 5px;
+}
+.revertColor svg {
+  width: 15px;
+}
+.revertColor:hover svg {
+  transform: rotate(-72deg);
+}
+@media (max-width: 870px) and (min-aspect-ratio: 1/1) {
+  .colorSheet {
+    width: min(330px, 46vw);
+    margin-right: 3vw;
+  }
+  .colorSheet > div {
+    padding: 14px 18px;
+  }
+  .mixPlane {
+    height: clamp(64px, calc(94dvh - 276px), 154px);
+  }
+  .editor:has(.colorSheet[open]) :is(.binder, .circleWork) {
+    transform: translateX(-23vw);
+  }
+  .editor:has(.colorSheet[open]) .turntable {
+    width: min(39vw, 48dvh);
+  }
+  .editor:has(.colorSheet[open]) .bookTools > :not(dialog),
+  .editor:has(.colorSheet[open]) .circleWork > :not(dialog, .kinetic),
+  .editor:has(.colorSheet[open]) .editorHead,
+  .editor:has(.colorSheet[open]) .editorFoot {
+    visibility: hidden;
+  }
+  .editor:has(.colorSheet[open]) .worktop {
+    position: fixed;
+    inset: 0;
+    padding: 0;
+  }
+  .editor:has(.colorSheet[open]) :is(.binder, .circleWork) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .editor:has(.colorSheet[open]) .bookTools,
+  .editor:has(.colorSheet[open]) .circleWork > :not(dialog, .kinetic) {
+    position: absolute;
+  }
+}
+@media (max-width: 1100px) and (max-aspect-ratio: 1/1) {
+  .editor:has(.colorSheet[open]) {
+    --mixer: min(405px, 57dvh);
+    overflow: hidden;
+  }
+  .editor:has(.colorSheet[open]) .editorHead,
+  .editor:has(.colorSheet[open]) .editorFoot,
+  .editor:has(.colorSheet[open]) .bookTools > :not(dialog),
+  .editor:has(.colorSheet[open]) .circleWork > :not(.kinetic, dialog) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .editor:has(.colorSheet[open]) :is(.binder, .circleWork) {
+    transform: none;
+  }
+  .editor:has(.colorSheet[open]) .worktop {
+    position: fixed;
+    inset: 0 0 auto;
+    height: calc(100dvh - var(--mixer) - env(safe-area-inset-bottom));
+    padding: 0;
+  }
+  .editor:has(.colorSheet[open]) .turntable,
+  .editor:has(.colorSheet[open]) .kinetic {
+    position: absolute;
+    min-width: 0;
+    width: min(
+      66vw,
+      445px,
+      calc((100dvh - var(--mixer) - 45px - env(safe-area-inset-bottom)) * 0.88)
+    );
+    transition: width 0.36s var(--e);
+  }
+  .editor:has(.colorSheet[open]) .binder {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .editor:has(.colorSheet[open]) .circleWork {
+    height: 100%;
+    position: relative;
+    justify-content: center;
+  }
+  .editor:has(.colorSheet[open]) .circleWork > :not(dialog, .kinetic) {
+    position: absolute;
+  }
+  .editor:has(.colorSheet[open]) .circleWork .kinetic {
+    width: min(
+      62vw,
+      330px,
+      calc(100dvh - var(--mixer) - env(safe-area-inset-bottom) - 12px)
+    );
+  }
+  .colorSheet {
+    bottom: 0;
+    margin: auto auto 0;
+    width: min(440px, 100%);
+    max-width: 100%;
+    border-radius: 24px 24px 0 0;
+    max-height: calc(var(--mixer) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .colorSheet > div {
+    padding: 16px 24px;
+  }
+  .colorSheet header {
+    margin-bottom: 0;
+  }
+  .colorSheet .mix .hex input[type="text"] {
+    font-size: 16px;
+    width: 88px;
+  }
+  .mixPlane {
+    height: clamp(80px, calc(var(--mixer) - 263px), 180px);
+  }
+  .mixHeader,
+  .mixStops {
+    margin-bottom: 12px;
+  }
+  .hueBar {
+    margin: 20px 0 16px;
+  }
+}
+@media (max-width: 370px) {
+  .swatches {
+    gap: 1px;
+  }
+  .swatches button {
+    width: 35px;
+  }
+  .swatches .spectrum {
+    margin-left: 2px;
+  }
+  .swatches .spectrum small {
+    right: 0;
+  }
+  .swatches span {
+    width: 23px;
+    height: 23px;
+  }
+}

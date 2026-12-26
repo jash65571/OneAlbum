@@ -54,12 +54,9 @@ import { Book, Roll, coverItem, tint } from "./print";
 function SampleFan() {
   return (
     <div className="fan" aria-hidden="true">
-      {demos.map((a, i) => (
+      {demos.map((a) => (
         <span key={a.id}>
-          <Book
-            a={{ ...a, cloth: [3, 1, 0][i] }}
-            item={coverItem(a, examples)}
-          />
+          <Book a={a} item={coverItem(a, examples)} />
         </span>
       ))}
     </div>
@@ -141,10 +138,7 @@ function AlbumGrid({ albums, media }: { albums: Album[]; media: Media[] }) {
             aria-label={a.name}
           >
             <motion.div layoutId={"cover-" + a.id} className="displayBook">
-              <Book
-                a={a.sample ? { ...a, cloth: [3, 1, 0][demos.indexOf(a)] } : a}
-                item={cover}
-              />
+              <Book a={a} item={cover} />
             </motion.div>
             <div className="bookLabel">
               <span>
@@ -190,10 +184,7 @@ function Collection({ a, media }: { a: Album; media: Media[] }) {
           <div className="row albumHeading">
             <motion.div className="editBook" layoutId={"cover-" + a.id}>
               {a.sample ? (
-                <Book
-                  a={{ ...a, cloth: [3, 1, 0][demos.indexOf(a)] }}
-                  item={coverItem(a, items)}
-                />
+                <Book a={a} item={coverItem(a, items)} />
               ) : (
                 <button aria-label="Edit cover" onClick={() => show("edit")}>
                   <Book a={a} item={coverItem(a, items)} />

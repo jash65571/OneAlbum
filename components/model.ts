@@ -1,3 +1,4 @@
+import type { Finish } from "./colors";
 import { photos, samples } from "./data";
 export type Album = {
   id: string;
@@ -6,7 +7,7 @@ export type Album = {
   type: string;
   circle?: string;
   cover?: string;
-  cloth?: number;
+  cloth?: Finish;
   print?: number;
   place?: string;
   sample?: boolean;
@@ -24,7 +25,7 @@ export type Media = {
   thumb?: Blob;
   favorite?: boolean;
 };
-export type Circle = { id: string; name: string; color?: number };
+export type Circle = { id: string; name: string; color?: Finish };
 export const types = [
   "Trip",
   "Wedding",

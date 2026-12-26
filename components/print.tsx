@@ -3,19 +3,23 @@ import { type ReactNode, type CSSProperties, useState, useEffect } from "react";
 import { base } from "./data";
 import { Album, Media } from "./model";
 
-export const cloths = [
-  ["Ultramarine", "#2847a2", "#fff5dd", 0],
-  ["Poppy", "#ab3725", "#fff5d9", 3],
-  ["Butter", "#eed88c", "#473821", 1],
-  ["Pine", "#205748", "#fff1ce", 2],
-  ["Lilac", "#b9b3d6", "#312745", 6],
-  ["Natural", "#e1d6bf", "#433522", 4],
-  ["Ink", "#323238", "#f2eee4", 8],
-] as const;
+import { cloths, lettering, stops, type Finish } from "./colors";
 export const prints = ["Alpenglow", "Open water", "Summer wind", "Last light"];
-export function tint(n = 0) {
-  const [, dye, foil] = cloths[n] || cloths[0];
-  return { "--dye": dye, "--foil": foil } as CSSProperties;
+export function tint(n: Finish = 0) {
+  const [top, bottom] = stops(n);
+  const dye = bottom || top;
+  const foil =
+    typeof n === "number" && cloths[n] ? cloths[n][2] : lettering(dye);
+  return {
+    "--dye": dye,
+    "--foil": foil,
+    "--cloth-fill": bottom
+      ? "linear-gradient(170deg," + top + "," + bottom + " 65%)"
+      : top,
+    "--chip": bottom
+      ? "linear-gradient(145deg," + top + "," + bottom + ")"
+      : top,
+  } as CSSProperties;
 }
 export function useSource(blob?: Blob) {
   const [src, set] = useState("");
@@ -35,33 +39,6 @@ export function coverItem(a: Album, media: Media[]) {
   return (
     list.find((m) => m.id === a.cover) ??
     (a.print === undefined ? list[0] : undefined)
-  );
-}
-export function Swatches({
-  value,
-  update,
-  title = "Cover color",
-}: {
-  value: number;
-  update: (n: number) => void;
-  title?: string;
-}) {
-  return (
-    <div className="swatches" role="group" aria-label={title}>
-      {cloths.map(([label], i) => (
-        <button
-          type="button"
-          key={label}
-          aria-label={label}
-          style={tint(i)}
-          aria-pressed={value === i}
-          onClick={() => update(i)}
-        >
-          <span />
-          <small aria-hidden>{label}</small>
-        </button>
-      ))}
-    </div>
   );
 }
 export function Book({
@@ -95,7 +72,10 @@ export function Book({
     <div className="binding" style={tint(a.cloth)}>
       <div className="edges" />
       <div className="linen">
-        <div className="pigment" key={a.cloth} />
+        <div
+          className="pigment"
+          key={typeof a.cloth === "number" ? a.cloth : "custom"}
+        />
         <div className="weave" />
         <div className="hinge" />
         <div className="front">

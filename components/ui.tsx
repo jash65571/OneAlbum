@@ -1,26 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, useRef, ReactNode, CSSProperties } from "react";
-import {
-  ArrowUpRight,
-  ArrowRight,
-  Moon,
-  Sun,
-  Menu,
-  X,
-  Search,
-  Plus,
-  Images,
-  CalendarDays,
-  Settings,
-  Check,
-  HelpCircle,
-  Users,
-} from "lucide-react";
+import { ArrowUpRight, Moon, Sun, Menu, X, Plus, Check } from "lucide-react";
 import { useStore, modal, start, theme } from "./store";
-import { detail } from "./data";
-import { demos } from "./model";
+import { Palette } from "./finder";
 export function Logo() {
   return (
     <Link className="logo" href="/" aria-label="OneAlbum home">
@@ -192,96 +176,6 @@ export function Dialog({
 }
 import { AlbumForm } from "./editor";
 export { AlbumForm };
-function Palette() {
-  const [term, setTerm] = useState(""),
-    [pos, setPos] = useState(0),
-    r = useRouter(),
-    { albums, circles } = useStore();
-  function go(url: string) {
-    modal();
-    r.push(url);
-  }
-  const commands = [
-    { label: "Create an album", Icon: Plus, run: () => modal("create") },
-    { label: "My albums", Icon: Images, run: () => go("/library/") },
-    { label: "Circles", Icon: Users, run: () => go("/library/?view=circles") },
-    {
-      label: "Timeline",
-      Icon: CalendarDays,
-      run: () => go("/library/?view=timeline"),
-    },
-    {
-      label: "Settings",
-      Icon: Settings,
-      run: () => go("/library/?view=settings"),
-    },
-    {
-      label: "Switch theme",
-      Icon: Moon,
-      run: () => {
-        theme();
-        modal();
-      },
-    },
-    { label: "Help center", Icon: HelpCircle, run: () => go("/help/") },
-    ...circles.map((c) => ({
-      label: c.name,
-      Icon: Users,
-      run: () => go("/library/?circle=" + c.id),
-    })),
-    ...[...albums, ...demos].map((a) => ({
-      label: a.name + (a.sample ? " · Example" : ""),
-      Icon: Images,
-      run: () => go(detail(a.id)),
-    })),
-  ].filter((o) => o.label.toLowerCase().includes(term.trim().toLowerCase()));
-  return (
-    <Dialog title="Quick search">
-      <div className="search">
-        <Search />
-        <input
-          aria-label="Search commands"
-          data-focus
-          placeholder="Find albums, circles and actions"
-          value={term}
-          onChange={(e) => {
-            setTerm(e.target.value);
-            setPos(0);
-          }}
-          onKeyDown={(e) => {
-            if (!commands.length) return;
-            if (e.key === "Enter") commands[pos]?.run();
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault();
-              const n =
-                (pos + (e.key === "ArrowDown" ? 1 : -1) + commands.length) %
-                commands.length;
-              setPos(n);
-              document
-                .getElementById("cmd" + n)
-                ?.scrollIntoView({ block: "nearest" });
-            }
-          }}
-        />
-      </div>
-      <div className="commands">
-        {commands.map(({ label, Icon, run }, i) => (
-          <button
-            key={i}
-            id={"cmd" + i}
-            onClick={run}
-            onMouseMove={() => setPos(i)}
-            className={i === pos ? "active" : ""}
-          >
-            <Icon />
-            {label}
-          </button>
-        ))}
-        {!commands.length && <p>No matches. Try a shorter search.</p>}
-      </div>
-    </Dialog>
-  );
-}
 export function Controller() {
   const { toast, modal: active } = useStore(),
     path = usePathname();

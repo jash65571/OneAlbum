@@ -7,12 +7,14 @@ import {
   type ReactNode,
   type PointerEvent,
 } from "react";
+import { Panel } from "./panel";
+import { Swatches } from "./swatches";
+import { cloths, stops, nextColor, type Finish, partner, rgb } from "./colors";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   ImagePlus,
   SlidersHorizontal,
   Plus,
@@ -21,17 +23,7 @@ import {
   Users,
   Bookmark,
 } from "lucide-react";
-import {
-  Book,
-  Swatches,
-  tint,
-  cloths,
-  prints,
-  coverItem,
-  useSource,
-  font,
-  Roll,
-} from "./print";
+import { Book, tint, prints, coverItem, useSource, font, Roll } from "./print";
 import { Album, Media, types, validate } from "./model";
 import { useStore, modal, save, addFile, notify, refresh } from "./store";
 import { today, detail, base } from "./data";
@@ -43,7 +35,7 @@ type FrameProps = {
   busy: boolean;
   error: string;
   submit: () => Promise<void>;
-  color: number;
+  color: Finish;
   children: ReactNode;
   panel?: boolean;
   dismiss?: () => void;
@@ -60,6 +52,7 @@ export function Editor({
   panel,
   dismiss,
 }: FrameProps) {
+  const [start, end] = stops(color);
   const el = useRef<HTMLDialogElement>(null),
     [exit, leave] = useState("");
   useEffect(() => {
@@ -99,7 +92,14 @@ export function Editor({
       }}
     >
       <div className="ambience">
-        <Light index={cloths[color][3]} />
+        <Light
+          index={typeof color === "number" ? (cloths[color]?.[3] ?? 0) : 0}
+          custom={
+            typeof color === "number"
+              ? undefined
+              : [...rgb(start), ...rgb(end || partner(start))]
+          }
+        />
       </div>
       <form onSubmit={send} noValidate>
         <header className="editorHead">
@@ -130,60 +130,6 @@ export function Editor({
     </dialog>
   );
 }
-export function Panel({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: ReactNode;
-}) {
-  const el = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = el.current!;
-    d.showModal();
-    return () => d.close();
-  }, []);
-  function done() {
-    const d = el.current!;
-    if (d.classList.contains("shut")) return;
-    d.classList.add("shut");
-    setTimeout(
-      close,
-      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 170,
-    );
-  }
-  return (
-    <dialog
-      ref={el}
-      aria-label={title}
-      className="detailSheet"
-      onClick={(e) => {
-        if (e.target === el.current) done();
-      }}
-      onCancel={(e) => {
-        e.preventDefault();
-        done();
-      }}
-    >
-      <div>
-        <header>
-          <h3>{title}</h3>
-          <button
-            type="button"
-            aria-label="Done"
-            className="icon"
-            onClick={done}
-          >
-            <Check />
-          </button>
-        </header>
-        {children}
-      </div>
-    </dialog>
-  );
-}
 function Choice({ item }: { item: Media }) {
   const src = useSource(item.thumb);
   return src ? <img alt="" src={src} /> : null;
@@ -197,7 +143,7 @@ export function AlbumForm({
   circle?: string;
   close?: () => void;
 }) {
-  const { circles, media, ready, error, name } = useStore(),
+  const { albums, circles, media, ready, error, name } = useStore(),
     router = useRouter();
   const [a, set] = useState<Album>(
     () =>
@@ -207,9 +153,17 @@ export function AlbumForm({
         date: today(),
         type: "Everyday",
         circle,
-        cloth: 0,
+        cloth: ready ? nextColor(albums.map((a) => a.cloth)) : undefined,
       },
   );
+  useEffect(() => {
+    if (!album && ready)
+      set((current) =>
+        current.cloth === undefined
+          ? { ...current, cloth: nextColor(albums.map((a) => a.cloth)) }
+          : current,
+      );
+  }, [ready, albums, album]);
   const [busy, run] = useState(false),
     [err, fail] = useState(""),
     [panel, open] = useState(""),
@@ -379,6 +333,7 @@ export function AlbumForm({
         <div className="bookTools">
           <Swatches
             value={a.cloth ?? 0}
+            used={albums.map((x) => x.cloth)}
             update={(cloth) => update({ cloth })}
           />
           <div className="toolRow">

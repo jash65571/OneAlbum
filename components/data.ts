@@ -4,6 +4,7 @@ export const photos = base + "/photos/";
 export const samples = [
   {
     id: "como",
+    cloth: 3,
     name: "Summer in Como",
     label: "Lake Como, ’26",
     place: "Lake Como, Italy",
@@ -20,6 +21,7 @@ export const samples = [
   },
   {
     id: "vows",
+    cloth: 1,
     name: "Mia & Luca",
     label: "Mia & Luca",
     place: "Tuscany, Italy",
@@ -35,6 +37,7 @@ export const samples = [
   },
   {
     id: "coast",
+    cloth: 0,
     name: "Beach days",
     label: "Beach days",
     place: "Big Sur, California",

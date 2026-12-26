@@ -1,8 +1,11 @@
 "use client";
-import { useState, useRef, useEffect, type CSSProperties } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Check, Plus, ArrowUpRight, ArrowRight } from "lucide-react";
-import { Editor, Panel } from "./editor";
-import { Swatches, tint, Book, coverItem, Roll } from "./print";
+import { Editor } from "./editor";
+import { Panel } from "./panel";
+import { Swatches } from "./swatches";
+import { type Finish, nextColor, stops } from "./colors";
+import { tint, Book, coverItem, Roll } from "./print";
 import { type Circle, type Album } from "./model";
 import { useStore, saveCircle, notify } from "./store";
 import Link from "next/link";
@@ -12,10 +15,11 @@ export function Orbit({
   mini = false,
   letters = "",
 }: {
-  color?: number;
+  color?: Finish;
   mini?: boolean;
   letters?: string;
 }) {
+  const [top, bottom] = stops(color);
   const ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
     const el = ref.current!,
@@ -95,7 +99,17 @@ export function Orbit({
             fill="none"
             transform={"rotate(" + i * 7.5 + " 150 150)"}
             strokeWidth={mini ? 4 : 1.3}
-            stroke="currentColor"
+            stroke={
+              bottom
+                ? "color-mix(in srgb, " +
+                  top +
+                  " " +
+                  (50 + 50 * Math.sin((i * Math.PI) / 24)) +
+                  "%, " +
+                  bottom +
+                  ")"
+                : "currentColor"
+            }
             opacity={0.35 + 0.33 * Math.sin(i * 0.39 + 0.3)}
           />
         ))}
@@ -107,7 +121,9 @@ export function Orbit({
 export function CircleForm({ c, close }: { c?: Circle; close: () => void }) {
   const { circles, albums, media } = useStore();
   const [name, rename] = useState(c?.name || ""),
-    [color, dye] = useState(c?.color ?? 0),
+    [color, dye] = useState<Finish>(() =>
+      c ? (c.color ?? 0) : nextColor(circles.map((x) => x.color)),
+    ),
     [err, fail] = useState(""),
     [busy, run] = useState(false),
     [panel, open] = useState(false);
@@ -201,7 +217,12 @@ export function CircleForm({ c, close }: { c?: Circle; close: () => void }) {
             ? "Choose the albums you want to keep together."
             : "You can add albums to this circle later."}
         </p>
-        <Swatches title="Circle color" value={color} update={dye} />
+        <Swatches
+          title="Circle color"
+          used={circles.map((x) => x.color)}
+          value={color}
+          update={dye}
+        />
         {albums.length > 0 && (
           <button
             className="pill outline"

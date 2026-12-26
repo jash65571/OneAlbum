@@ -61,3 +61,89 @@ test("design a cover, reopen the original, group it and personalize the library"
   await expect(btn("Edit display name")).toContainText("LV");
   expect(errors).toEqual([]);
 });
+test("live color picker, keyboard and two-stop covers persist without changing existing presets", async ({
+  page: p,
+}) => {
+  const btn = (name: string) => p.getByRole("button", { name, exact: true });
+  const input = p.getByRole("textbox", { name: "Hex color" });
+  const cover = p.locator(".turntable .binding");
+  await p.goto("library/");
+  await btn("New album").click();
+  await p.getByLabel("Album name").fill("Dawn");
+  await expect(btn("Ultramarine")).toHaveAttribute("aria-pressed", "true");
+  await btn("More colors").click();
+  await p.locator(".mixPlane").click({ position: { x: 35, y: 36 } });
+  await expect(input).not.toHaveValue("#2847A2");
+  await p.getByRole("slider", { name: "Hue" }).press("Home");
+  await expect(p.getByRole("slider", { name: "Hue" })).toHaveValue("0");
+  await btn("Shuffle colors").click();
+  await btn("Reset").click();
+  await expect(input).toHaveValue("#2847A2");
+  await input.fill("#fc9c65");
+  await btn("Gradient").click();
+  await input.fill("372465");
+  await btn("Swap colors").click();
+  await btn("Top color").click();
+  await expect(input).toHaveValue("#372465");
+  await btn("Swap colors").click();
+  await btn("Done").click();
+  await expect(cover).toHaveAttribute("style", /#fc9c65.*#372465/i);
+  await btn("Create album").click();
+  await btn("Edit cover").waitFor();
+  await p.reload();
+  await btn("Edit cover").click();
+  await btn("More colors").click();
+  await expect(input).toHaveValue("#FC9C65");
+  await btn("Bottom color").click();
+  await expect(input).toHaveValue("#372465");
+  await btn("Solid").click();
+  await input.fill("#fff");
+  await input.press("Enter");
+  await expect(input).toHaveValue("#FFFFFF");
+  await p.keyboard.press("Escape");
+  await expect(p.locator(".colorSheet")).toHaveCount(0);
+  await expect(cover).toHaveAttribute("style", /#fc9c65.*#372465/i);
+  await btn("Cancel").click();
+  await btn("New album").click();
+  await p.getByLabel("Album name").fill("Morning");
+  await btn("Create album").click();
+  await p.getByRole("heading", { name: "Morning" }).waitFor();
+  await btn("New album").click();
+  await expect(btn("Poppy")).toHaveAttribute("aria-pressed", "true");
+});
+test("search previews the colored books and opens matching albums with keyboard or pointer", async ({
+  page: p,
+}) => {
+  const search = p.getByRole("combobox", {
+    name: "Find albums, circles and actions",
+  });
+  const btn = (name: string) => p.getByRole("button", { name, exact: true });
+  const preview = p.locator(".proof .binding");
+  await p.goto("library/?view=samples");
+  await btn("Quick search").click();
+  await expect(search).toBeFocused();
+  await expect(preview).toHaveAttribute("style", /#205748/i);
+  await search.press("ArrowDown");
+  await expect(preview).toHaveAttribute("style", /#ab3725/i);
+  await search.fill("beach");
+  await expect(p.getByRole("option")).toHaveCount(1);
+  await expect(preview).toHaveAttribute("style", /#2847a2/i);
+  await expect(preview.locator("img")).toHaveAttribute("src", /coast0.webp/);
+  await btn("Open Beach days").click();
+  await expect(p.getByRole("heading", { name: "Beach days" })).toBeVisible();
+  await expect(p.locator(".editBook .binding")).toHaveAttribute(
+    "style",
+    /#2847a2/i,
+  );
+  await p.keyboard.press("Control+k");
+  await search.fill("not an album");
+  await expect(p.getByText("No matches")).toBeVisible();
+  await btn("Clear search").click();
+  await search.fill("Tuscany");
+  await search.press("Enter");
+  await expect(p.getByRole("heading", { name: "Mia & Luca" })).toBeVisible();
+  await btn("Quick search").click();
+  await search.fill("create");
+  await search.press("Enter");
+  await expect(p.getByLabel("Album name")).toBeVisible();
+});

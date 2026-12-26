@@ -222,7 +222,7 @@
 .pigment {
   position: absolute;
   inset: 0;
-  background: var(--dye);
+  background: var(--cloth-fill);
   animation: spread 0.72s cubic-bezier(0.16, 0.8, 0.22, 1) both;
 }
 @keyframes spread {

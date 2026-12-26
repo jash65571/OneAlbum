@@ -7,6 +7,8 @@ import "./studio.css";
 import "./reading.css";
 import "./editor.css";
 import "./library.css";
+import "./colors.css";
+import "./finder.css";
 import { Controller } from "@/components/ui";
 import { site, base } from "@/components/data";
 export const metadata: Metadata = {
