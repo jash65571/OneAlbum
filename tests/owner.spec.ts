@@ -154,5 +154,13 @@ test.describe("motion on phones", () => {
     await gesture("touchMove", 170, 500);
     await gesture("touchEnd", 0, 0);
     await expect(p.locator(".viewer h2")).toHaveText("2 / 2");
+    await gesture("touchStart", 285, 320);
+    for (let x = 270; x >= 90; x -= 20) await gesture("touchMove", x, 320);
+    await gesture("touchEnd", 0, 0);
+    await expect(p.locator(".viewer h2")).toHaveText("1 / 2");
+    await button(p, "Close").tap();
+    await expect(p.locator(".viewer")).toHaveCount(0);
+    await button(p, "Add files").tap();
+    await expect(button(p, "Choose files")).toBeVisible();
   });
 });

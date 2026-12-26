@@ -132,6 +132,7 @@ export function Dialog({
 }) {
   const el = useRef<HTMLDialogElement>(null);
   const closing = useRef<number | undefined>(undefined);
+  const closeTouch = useRef<{ id: number; x: number; y: number } | null>(null);
   const viewer = type === "viewer";
   const [over, hover] = useState(false);
   useEffect(() => {
@@ -149,8 +150,10 @@ export function Dialog({
     const d = el.current!;
     if (d.classList.contains("exiting")) return;
     d.classList.add("exiting");
-    if (matchMedia("(prefers-reduced-motion:reduce)").matches) close();
-    else closing.current = window.setTimeout(close, 180);
+    closing.current = window.setTimeout(
+      close,
+      matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 180,
+    );
   }
   return (
     <dialog
@@ -209,7 +212,31 @@ export function Dialog({
           <>
             <div className="row between">
               <h2>{title}</h2>
-              <button className="icon ghost" onClick={exit} aria-label="Close">
+              <button
+                className="icon ghost"
+                aria-label="Close"
+                onClick={exit}
+                onPointerDown={(e) => {
+                  closeTouch.current =
+                    e.pointerType === "touch" && e.isPrimary
+                      ? { id: e.pointerId, x: e.clientX, y: e.clientY }
+                      : null;
+                }}
+                onPointerCancel={() => {
+                  closeTouch.current = null;
+                }}
+                onPointerUp={(e) => {
+                  // A browser can suppress the click immediately after a flick.
+                  // The dialog stays modal through its exit and ignores a second click.
+                  const start = closeTouch.current;
+                  closeTouch.current = null;
+                  if (
+                    start?.id === e.pointerId &&
+                    Math.hypot(e.clientX - start.x, e.clientY - start.y) < 12
+                  )
+                    exit();
+                }}
+              >
                 <X />
               </button>
             </div>
