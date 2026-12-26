@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { unzipSync } from "fflate";
+import sharp from "sharp";
 import { base, kitPath, site } from "../components/data";
 
 test("the brand page and ZIP contain every original without loading large PNGs on page view", async ({
@@ -62,9 +63,56 @@ test("shared pages use branded previews and private routes stay out of search", 
     expect(html).toContain(
       'property="og:url" content="' + site + "/" + route + '"',
     );
-    expect(html).toContain("/favicon/favicon-adaptive.svg");
+    expect(html.match(/<link rel="icon"/g)).toHaveLength(2);
+    expect(html).toContain(base + "/tab-icons/light.png");
+    expect(html).toContain(base + "/tab-icons/dark.png");
     expect(html.includes("noindex")).toBe(privatePage);
     expect(html.includes('rel="canonical"')).toBe(!privatePage);
+  }
+});
+
+test("the tab follows browser color changes independently of the page", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("./");
+  const active = () =>
+    page
+      .locator('head link[rel="icon"]')
+      .evaluateAll((links) =>
+        links
+          .filter(
+            (link) => matchMedia(link.getAttribute("media") || "all").matches,
+          )
+          .map((link) => link.getAttribute("href")),
+      );
+  const dark = base + "/tab-icons/dark.png";
+  const light = base + "/tab-icons/light.png";
+  await expect.poll(active).toEqual([dark]);
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(active).toEqual([dark]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(active).toEqual([light]);
+  await page.locator(".head").getByRole("link", { name: "Features" }).click();
+  await expect(page).toHaveURL(/features\/$/);
+  await expect.poll(active).toEqual([light]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(active).toEqual([dark]);
+  for (const url of [dark, light]) {
+    const response = await page.request.get(url);
+    expect(response.headers()["content-type"]).toContain("image/png");
+    const { data, info } = await sharp(await response.body())
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([96, 96]);
+    const surface = (5 * info.width + 48) * 4;
+    const symbol = (26 * info.width + 48) * 4;
+    expect(data[3]).toBe(0);
+    expect(data[surface + 3]).toBe(255);
+    const contrast = data[symbol] - data[surface];
+    expect(url === dark ? contrast : -contrast).toBeGreaterThan(200);
   }
 });
 

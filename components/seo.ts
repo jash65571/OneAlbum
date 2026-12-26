@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { site, kit, kitPath } from "./data";
+import { base, site, kit, kitPath } from "./data";
 
 export const name = "AlbumDays";
 export const description =
@@ -21,29 +21,22 @@ export function preview(dark = false) {
   };
 }
 
-const fav = kit + "/favicon/";
-const themes = ["light", "dark"].map((tone) => ({
+export const tabThemes = ["light", "dark"] as const;
+const themes = tabThemes.map((tone) => ({
+  tone,
   media: "(prefers-color-scheme: " + tone + ")",
-  root: fav + tone + "-theme/",
 }));
 export const icons: Metadata["icons"] = {
-  icon: [
-    { url: fav + "light-theme/favicon.ico", sizes: "16x16 32x32 48x48" },
-    ...themes.flatMap(({ root, media }) =>
-      [16, 32, 48, 64, 96].map((width) => {
-        const sizes = width + "x" + width;
-        return {
-          url: root + "favicon-" + sizes + ".png",
-          sizes,
-          media,
-          type: "image/png",
-        };
-      }),
-    ),
-    { url: fav + "favicon-adaptive.svg", sizes: "any", type: "image/svg+xml" },
-  ],
-  apple: themes.map(({ root, media }) => ({
-    url: root + "apple-touch-icon.png",
+  // Use distinct URLs so the browser can switch its cached tab icon independently
+  // of the in-page theme. An unconditional ICO competes with the matching icon.
+  icon: themes.map(({ tone, media }) => ({
+    url: base + "/tab-icons/" + tone + ".png",
+    sizes: "96x96",
+    type: "image/png",
+    media,
+  })),
+  apple: themes.map(({ tone, media }) => ({
+    url: kit + "/favicon/" + tone + "-theme/apple-touch-icon.png",
     sizes: "180x180",
     type: "image/png",
     media,
