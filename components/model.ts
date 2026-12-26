@@ -26,6 +26,7 @@ export type Media = {
   date: number;
   alt?: string;
   url?: string;
+  poster?: string;
   thumb?: Blob;
   favorite?: boolean;
 };
@@ -42,22 +43,61 @@ export const types = [
   "Other",
 ];
 export const demos: Album[] = samples.map((s) => ({ ...s, sample: true }));
-export const examples: Media[] = samples.flatMap((s) =>
-  s.alt.map((alt, i) => {
-    const id = i === 4 ? "lake" : s.id + i;
+export const examples: Media[] = samples.flatMap((s) => {
+  const lisbon = s.id === "lisbon";
+  const people = lisbon
+    ? ["Inês", "Noah", "Lia", "Daniel", "Rui", "Lua"]
+    : ["Alex", "Maya", "Sam", "Maya", "Alex"];
+  const frames = lisbon
+    ? ([
+        15,
+        17,
+        13,
+        "fireworks",
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        "confetti",
+        11,
+        12,
+        14,
+        16,
+      ] as const)
+    : s.alt.map((_, i) => i);
+  return frames.map((frame, i) => {
+    const clip = typeof frame === "string";
+    const id = clip
+      ? frame
+      : s.id === "como" && frame === 4
+        ? "lake"
+        : s.id + frame;
+    const name = id + (clip ? ".mp4" : ".webp");
     return {
       id,
-      name: id + ".webp",
-      type: "image/webp",
+      name,
+      type: clip ? "video/mp4" : "image/webp",
       album: s.id,
       size: 0,
-      alt,
-      by: ["Alex", "Maya", "Sam", "Maya", "Alex"][i],
+      alt: clip
+        ? frame === "fireworks"
+          ? "Fireworks over the river"
+          : "Golden confetti falling"
+        : s.alt[frame],
+      by: people[i % people.length],
       date: Date.parse(s.date + "T14:00:00") - i * 60000,
-      url: photos + id + ".webp",
+      url: photos + name,
+      poster: clip ? photos + id + ".webp" : undefined,
     };
-  }),
-);
+  });
+});
 export const limit = 1_000_000_000;
 export function bytes(n: number) {
   return n >= 1e9

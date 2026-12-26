@@ -132,8 +132,8 @@ export function Story() {
   }, []);
   return (
     <section ref={main}>
-      <div id="how" className="stepsWrap">
-        <div className="eyebrow">How it works</div>
+      <div className="stepsWrap">
+        <div className="eyebrow">Three steps</div>
         <h2>
           <span className="titleMask">
             <span>From every camera roll</span>

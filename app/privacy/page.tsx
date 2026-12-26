@@ -16,7 +16,7 @@ export default function Page() {
         ],
         [
           "Guest links",
-          "A QR code contains the guest link. For personal albums, it includes the album name and identifier. Anyone who receives that link can read the name. The link doesn’t transmit the host’s photos to another device. Public example galleries contain generated photography. Files you add to those galleries stay local.",
+          "A QR code contains the guest link. Anyone with the link can read the album title, identifier, cover colors, preset artwork number and optional host name. The link includes no private cover photo. Public example galleries contain generated photos and videos. Files you add to those galleries stay local.",
         ],
         [
           "File sharing",

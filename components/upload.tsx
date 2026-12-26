@@ -42,7 +42,7 @@ function Snapshot({ m, file }: { m?: Media; file?: File }) {
   const src = useSource(!file ? m?.thumb : undefined);
   if (file) return <Preview file={file} />;
   if (src || m?.url)
-    return <img alt="" draggable={false} src={src || m?.url} />;
+    return <img alt="" draggable={false} src={src || m?.poster || m?.url} />;
   return (
     <svg
       className="starterPrint"

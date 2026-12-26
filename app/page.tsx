@@ -1,4 +1,5 @@
 import { Hero } from "@/components/hero";
+import { Demo } from "@/components/demo";
 import { Story } from "@/components/story";
 import { Footer, Create } from "@/components/ui";
 import { questions, site } from "@/components/data";
@@ -9,6 +10,7 @@ export default function Home() {
     <>
       <main>
         <Hero />
+        <Demo />
         <Story />
         <section className="faq section" id="faq">
           <div>

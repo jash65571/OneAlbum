@@ -121,19 +121,19 @@
   display: block;
 }
 .centerpiece h1 > span > span {
-  animation: lift 0.86s var(--e) both;
+  animation: lift 0.52s var(--e) both;
 }
 .centerpiece h1 > span:nth-child(2) > span {
-  animation-delay: 0.09s;
+  animation-delay: 0.045s;
 }
 .centerpiece h1 > span:nth-child(3) > span {
-  animation-delay: 0.18s;
+  animation-delay: 0.09s;
   opacity: 0.58;
 }
 .centerpiece > .row {
   margin-top: clamp(28px, 5vh, 52px);
   pointer-events: auto;
-  animation: appear 0.68s 0.3s var(--e) both;
+  animation: appear 0.46s 0.09s var(--e) both;
 }
 .roll {
   display: grid;
@@ -203,7 +203,7 @@
   border-radius: clamp(5px, 0.56vw, 11px);
   box-shadow: 0 3px 8px #0001;
   overflow: hidden;
-  animation: slidein 0.86s calc(0.26s + var(--delay)) var(--e) backwards;
+  animation: slidein 0.72s calc(0.12s + var(--delay)) var(--e) backwards;
   transform: scale(var(--grow));
   transition:
     transform 0.58s var(--e),
@@ -232,7 +232,7 @@
   font-size: 14px;
   font-weight: 500;
   letter-spacing: -0.035em;
-  animation: appear 0.8s 0.4s var(--e) both;
+  animation: appear 0.55s 0.16s var(--e) both;
   pointer-events: none;
 }
 .filmFoot > * {

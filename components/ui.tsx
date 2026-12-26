@@ -47,6 +47,71 @@ export function ThemeButton() {
     </button>
   );
 }
+const sections = [
+  ["features", "Features"],
+  ["use-cases", "Use cases"],
+  ["pricing", "Pricing"],
+];
+function ProductLinks() {
+  const path = usePathname();
+  return sections.map(([href, label]) => (
+    <Link
+      key={href}
+      href={"/" + href + "/"}
+      aria-current={path.replace(/\/$/, "") === "/" + href ? "page" : undefined}
+    >
+      {label}
+    </Link>
+  ));
+}
+export function ProductMenu() {
+  const [open, set] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(e: Event) {
+      if (!root.current?.contains(e.target as Node)) set(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [open]);
+  return (
+    <div
+      className="productMenu"
+      ref={root}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          set(false);
+          root.current?.querySelector("button")?.focus();
+        }
+      }}
+    >
+      <button
+        className="icon"
+        aria-label="Menu"
+        aria-expanded={open}
+        aria-controls="productNav"
+        onClick={() => set(!open)}
+      >
+        {open ? <X /> : <Menu />}
+      </button>
+      <nav
+        id="productNav"
+        aria-label="Main"
+        className={open ? "expanded" : ""}
+        onClick={() => set(false)}
+      >
+        <ProductLinks />
+        <a href="#how">How it works</a>
+        <Link href="/help/">Help center</Link>
+      </nav>
+    </div>
+  );
+}
 export function Header() {
   const [menu, setMenu] = useState(false);
   const close = () => setMenu(false);
@@ -61,9 +126,10 @@ export function Header() {
     <header className="header">
       <Logo />
       <nav className={menu ? "opened" : ""} onClick={close} aria-label="Main">
-        <Link href="/#how">How it works</Link>
-        <Link href="/#occasions">Occasions</Link>
-        <Link href="/#faq">FAQs</Link>
+        <ProductLinks />
+        <Link className="mobileLink" href="/#how">
+          How it works
+        </Link>
         <Link className="mobileLink" href="/help/">
           Help center
         </Link>
@@ -90,6 +156,7 @@ export function Footer() {
     <footer className="footer">
       <Logo />
       <div className="row flex-wrap">
+        <ProductLinks />
         <Link href="/library/">My albums</Link>
         <Link href="/help/">Help</Link>
         <Link href="/privacy/">Privacy</Link>

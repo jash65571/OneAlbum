@@ -4,6 +4,9 @@ export const photos = base + "/photos/";
 export const samples = [
   {
     id: "como",
+    host: "Alex",
+    welcome:
+      "From the ferry to the last swim, we’d love to see Como through your eyes.",
     cloth: 3,
     name: "Summer in Como",
     label: "Lake Como, ’26",
@@ -21,6 +24,9 @@ export const samples = [
   },
   {
     id: "vows",
+    host: "Mia & Luca",
+    welcome:
+      "Thank you for celebrating with us. We’d love to see the little moments we missed.",
     cloth: 1,
     name: "Mia & Luca",
     label: "Mia & Luca",
@@ -37,6 +43,9 @@ export const samples = [
   },
   {
     id: "coast",
+    host: "Sam",
+    welcome:
+      "Did you catch the dog’s first swim? Share your favorite moments from the beach.",
     cloth: 0,
     name: "Beach days",
     label: "Beach days",
@@ -49,6 +58,39 @@ export const samples = [
       "Retriever playing in the surf",
       "A camper van with surfboards",
       "Afternoon light on the coast",
+    ],
+  },
+  {
+    id: "lisbon",
+    host: "Inês",
+    welcome:
+      "So glad we rang in the new year together. Show us your view of midnight.",
+    cloth: 2,
+    name: "Midnight in Lisbon",
+    label: "Lisbon, ’25",
+    place: "Lisbon, Portugal",
+    date: "2025-12-31",
+    type: "Friends",
+    bg: "lisbon8",
+    alt: [
+      "Friends laughing above the rooftops of Lisbon",
+      "A yellow tram in golden light",
+      "Espresso and pastéis de nata",
+      "Blue tiles in the afternoon sun",
+      "Sunset on the Tagus",
+      "Red ranunculus outside the florist",
+      "A friend behind the camera",
+      "Washing on a pink balcony",
+      "Lisbon at blue hour",
+      "A mirror ball above the dance floor",
+      "Dancing in silver",
+      "Red candles on the dinner table",
+      "A toast to the new year",
+      "A sparkler on the terrace",
+      "A black cat on the balcony",
+      "Friends under a shower of confetti",
+      "Cherries on a chocolate cake",
+      "Watching the sky from the balcony",
     ],
   },
 ];
@@ -72,7 +114,7 @@ export function invite(id: string, mode: "upload" | "view") {
 export const questions = [
   [
     "How do I collect photos from guests?",
-    "Create an album and open Share. Copy the guest link or print a QR sign. On this device, guests can add files directly. On another device, they can send originals back using their share menu or a ZIP. Add the files you receive to your album. There is no automatic sync.",
+    "Create an album and open Share. Enter a host name if you want it on the invitation, then copy the link or print a QR sign. Guests in this browser can add files directly. On another device they send originals back using their share menu or a ZIP. Add the files you receive to your album. There is no automatic sync.",
   ],
   [
     "Do guests need an account or an app?",

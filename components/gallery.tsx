@@ -27,6 +27,7 @@ import { Book, Roll, tint, coverItem } from "./print";
 import { Empty, Thumb, Viewer } from "./media";
 import { detail } from "./data";
 import { usePicking } from "./picking";
+import { Tiles, windowThreshold } from "./tiles";
 import {
   People,
   Avatar,
@@ -62,7 +63,7 @@ export function Gallery({
   const [id, open] = useState(""),
     [slide, setSlide] = useState(false),
     [more, tools] = useState(false);
-  const [dense, compact] = useState(false),
+  const [density, compact] = useState<"auto" | "tight" | "large">("auto"),
     [review, inspect] = useState<"review" | "confirm" | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const origin = useRef<CSSProperties | undefined>(undefined);
@@ -74,7 +75,8 @@ export function Gallery({
   );
   useEffect(() => {
     try {
-      compact(localStorage.getItem("oa-grid") === "tight");
+      const saved = localStorage.getItem("oa-grid");
+      if (saved === "tight" || saved === "large") compact(saved);
     } catch {}
   }, []);
   const { names, list, groups } = useMemo(() => {
@@ -145,6 +147,8 @@ export function Gallery({
   }
   const name = album?.name || "OneAlbum";
   const filtered = !!q || filter !== "All" || !!people.length;
+  const dense =
+    density === "auto" ? items.length >= windowThreshold : density === "tight";
   const sizeTitle = dense ? "Large thumbnails" : "Compact grid";
   const shown = more || !!q || filter !== "All";
   return (
@@ -238,7 +242,7 @@ export function Gallery({
                       aria-label={sizeTitle}
                       title={sizeTitle}
                       onClick={() => {
-                        compact(!dense);
+                        compact(dense ? "large" : "tight");
                         try {
                           localStorage.setItem(
                             "oa-grid",
@@ -248,6 +252,9 @@ export function Gallery({
                       }}
                     >
                       {dense ? <Grid2X2 /> : <Grid3X3 />}
+                      <span className="toolCaption">
+                        {dense ? "Larger" : "Smaller"}
+                      </span>
                     </button>
                     {!trash && (
                       <button
@@ -257,6 +264,7 @@ export function Gallery({
                         onClick={() => show(list[0], true)}
                       >
                         <Play />
+                        <span className="toolCaption">Slideshow</span>
                       </button>
                     )}
                     <DownloadFiles
@@ -397,12 +405,11 @@ export function Gallery({
                     {groupButton}
                   </header>
                 ) : null}
-                <div
-                  className={
-                    "tiles" + (album && !filtered && !dense ? " featured" : "")
-                  }
+                <Tiles
+                  items={entries}
+                  featured={!!album && !filtered && !dense}
                 >
-                  {entries.map((m) => {
+                  {(m) => {
                     const checked = picked.has(m.id),
                       label = m.alt || m.name;
                     return (
@@ -486,8 +493,8 @@ export function Gallery({
                         )}
                       </div>
                     );
-                  })}
-                </div>
+                  }}
+                </Tiles>
               </section>
             );
           })}

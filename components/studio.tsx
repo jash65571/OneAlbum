@@ -60,7 +60,7 @@ import { Book, Roll, coverItem, tint } from "./print";
 function SampleFan() {
   return (
     <div className="fan" aria-hidden="true">
-      {demos.map((a) => (
+      {demos.slice(0, 3).map((a) => (
         <span key={a.id}>
           <Book a={a} item={coverItem(a, examples)} />
         </span>
@@ -165,6 +165,9 @@ function AlbumGrid({ albums, media }: { albums: Album[]; media: Media[] }) {
             <div className="bookLabel">
               <span>
                 {set.length} {set.length === 1 ? "file" : "files"}
+                {a.sample &&
+                  set.some((m) => m.type.startsWith("video/")) &&
+                  " · Includes videos"}
               </span>
               <ArrowUpRight />
             </div>
@@ -743,7 +746,31 @@ export default function Studio() {
                   title="Keep your favorites close"
                   desc="Tap the heart on any photo or video to find it here."
                   icon={<Heart />}
-                />
+                >
+                  <Link
+                    href={local.length ? url("timeline") : url("samples")}
+                    className="pill outline"
+                  >
+                    {local.length ? "Browse timeline" : "Explore sample albums"}{" "}
+                    <ArrowRight />
+                  </Link>
+                </Empty>
+              ) : key === "timeline" && !local.length ? (
+                <Empty
+                  title="Your timeline starts with a photo"
+                  desc="Add files to an album to see them here, grouped by the day you added them."
+                  icon={<CalendarDays />}
+                >
+                  {albums.length ? (
+                    <Link className="pill solid" href={url("albums")}>
+                      Choose an album <ArrowRight />
+                    </Link>
+                  ) : (
+                    <button className="pill solid" onClick={newAlbum}>
+                      <Plus /> Create an album
+                    </button>
+                  )}
+                </Empty>
               ) : (
                 <Gallery
                   items={

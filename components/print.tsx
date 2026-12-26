@@ -59,6 +59,7 @@ export function Book({
   const thumb = useSource(item?.thumb);
   const image =
     source ||
+    item?.poster ||
     item?.url ||
     thumb ||
     base + "/prints/" + (a.print ?? 0) + ".webp";
@@ -103,8 +104,10 @@ export function Book({
             <button type="button" className="bookDate" onClick={date}>
               {label}
             </button>
-          ) : (
+          ) : a.date ? (
             <span className="bookDate">{label}</span>
+          ) : (
+            <span className="bookDate">OneAlbum</span>
           )}
         </div>
       </div>

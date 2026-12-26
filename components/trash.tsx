@@ -160,9 +160,13 @@ export function Trash({ from }: { from: string | null }) {
           }
           icon={<Trash2 />}
         >
-          {source && (
+          {source ? (
             <Link className="pill solid" href={detail(source.id)}>
               Back to album
+            </Link>
+          ) : (
+            <Link className="pill outline" href="/library/">
+              Back to my albums
             </Link>
           )}
         </Empty>

@@ -13,6 +13,8 @@ import "./sharing.css";
 import "./gallery.css";
 import "./sheets.css";
 import "./owner.css";
+import "./product.css";
+import "./invitation.css";
 import { Controller } from "@/components/ui";
 import { site, base } from "@/components/data";
 export const metadata: Metadata = {
@@ -21,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s · OneAlbum",
   },
   description:
-    "Bring the photos and videos from trips, weddings and everyday life into one album. Organize and export original files from your browser.",
+    "Share a QR invitation to collect guest photos and videos from weddings, trips and parties. Organize and export the originals from your browser.",
   alternates: { canonical: site + "/" },
   icons: { icon: base + "/mark.svg" },
   openGraph: {

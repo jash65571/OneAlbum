@@ -45,7 +45,7 @@ test("create, import, reject renamed duplicate, reopen, export, share and remove
     .getAttribute("href");
   const other = await browser.newPage();
   await other.goto(new URL(guest!, p.url()).href);
-  await expect(other.getByText("Road trip")).toBeVisible();
+  await expect(other.getByRole("heading", { name: "Road trip" })).toBeVisible();
   await expect(other.getByText(/Files aren’t sent/)).toBeVisible();
   await other
     .locator("input[type=file]")

@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { Logo, ThemeButton } from "./ui";
+import { Logo, ThemeButton, ProductMenu } from "./ui";
 import { samples, detail } from "./data";
 import { examples } from "./model";
 import { modal } from "./store";
@@ -63,7 +63,10 @@ export function Hero() {
         <Light index={examples.indexOf(m)} />
       </div>
       <header className="head">
-        <ThemeButton />
+        <div className="headStart">
+          <ThemeButton />
+          <ProductMenu />
+        </div>
         <Logo />
         <Link className="pill outline" href="/library/">
           <Roll text="My albums" />
@@ -73,13 +76,13 @@ export function Hero() {
       <div className="centerpiece">
         <h1>
           <span>
-            <span>All the photos and videos</span>
+            <span>Collect photos and videos</span>
           </span>{" "}
           <span>
-            <span>from everyone who was there.</span>
+            <span>from guests with a QR code.</span>
           </span>{" "}
           <span>
-            <span>In one album.</span>
+            <span>All in one album.</span>
           </span>
         </h1>
         <div className="row justify-center">

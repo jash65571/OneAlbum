@@ -9,7 +9,9 @@ import {
 } from "../components/model";
 import { invite } from "../components/data";
 test("sample media never repeats a photo", () => {
-  expect(new Set(examples.map((m) => m.url)).size).toBe(13);
+  expect(new Set(examples.map((m) => m.url)).size).toBe(examples.length);
+  expect(new Set(examples.map((m) => m.id)).size).toBe(examples.length);
+  expect(select(examples, "Video", "").filter((m) => m.poster)).toHaveLength(2);
 });
 test("filters by author or description", () => {
   expect(select(examples, "Photo", "Dock")).toHaveLength(1);

@@ -1250,3 +1250,165 @@ body:has(.picking) .toast {
     gap: 7px;
   }
 }
+.tileWindow {
+  --columns: 4;
+  --gutter: 9px;
+  display: grid;
+  gap: var(--gutter);
+  overflow-anchor: none;
+}
+.tight .tileWindow {
+  --columns: 6;
+  --gutter: 6px;
+}
+.photoLibrary .tiles.tileBatch {
+  grid-auto-flow: row;
+  gap: var(--gutter);
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+/* The same dimensions for mounted and resting rows keep the scrollbar stable. */
+.tileBatch:not(:last-child),
+.tileBatch:has(.batchPlaceholder) {
+  height: calc(
+    (100cqw + var(--gutter)) * 36 / var(--columns) / var(--columns) -
+      var(--gutter)
+  );
+}
+.batchPlaceholder {
+  grid-column: 1/-1;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--tint);
+}
+@container (min-width:1200px) {
+  .tight .tileWindow {
+    --columns: 9;
+  }
+}
+@container (min-width:1650px) {
+  .tileWindow {
+    --columns: 6;
+  }
+  .tight .tileWindow {
+    --columns: 12;
+  }
+}
+@container (max-width:760px) {
+  .tileWindow {
+    --columns: 3;
+    --gutter: 5px;
+  }
+  .tight .tileWindow {
+    --columns: 4;
+    --gutter: 4px;
+  }
+}
+@container (max-width:490px) {
+  .tileWindow {
+    --columns: 2;
+  }
+  .tight .tileWindow {
+    --columns: 3;
+  }
+}
+.toolCaption {
+  display: none;
+}
+@media (max-width: 630px) {
+  .viewerBar .row {
+    gap: 3px;
+  }
+  .viewerBar .row .icon {
+    width: clamp(51px, 16vw, 67px);
+    height: 51px;
+    background: none;
+    border-radius: 13px;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .viewerBar .row .toolCaption {
+    display: block;
+    font-size: 11px;
+    color: inherit;
+    font-weight: 450;
+  }
+  .studioTop #albumStart .wordRoll {
+    display: inline-grid;
+  }
+  .studioTop #albumStart .wordRoll span {
+    display: block;
+  }
+}
+@container (max-width:780px) {
+  .toolRail:not(.editing) .photoTools button {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+    height: 50px;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-size: clamp(10px, 3.1cqw, 12px);
+  }
+  .toolRail:not(.editing) .photoTools .findFiles:after {
+    display: none;
+  }
+  .toolRail:not(.editing) .photoTools :is(.toolCaption, .savePicks span) {
+    display: block;
+  }
+  .toolRail:not(.editing) .photoTools .wordRoll {
+    line-height: 1;
+  }
+}
+@container (max-width:800px) {
+  .floatPicks .pickBar .batchActions button {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 51px;
+    width: auto;
+    font-size: 10.5px;
+    letter-spacing: -0.025em;
+    padding: 3px 4px;
+  }
+  .floatPicks .pickBar .batchActions span {
+    display: inline;
+  }
+}
+@media (max-width: 410px) {
+  .photoLibrary.picking:has(.batchActions) {
+    padding-bottom: 128px;
+  }
+  .pickBar:has(.batchActions) {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    padding: 5px 10px 8px;
+    border-radius: 22px;
+    width: min(300px, 93vw);
+  }
+  .pickBar:has(.batchActions) .pickSummary {
+    justify-content: flex-start;
+  }
+  .pickBar:has(.batchActions) .pickAll {
+    padding-inline: 11px;
+    margin-right: 4px;
+  }
+  .pickBar:has(.batchActions) .endPicks,
+  .pickBar:has(.batchActions) .pickAll {
+    min-height: 36px;
+  }
+  .pickBar .batchActions {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: space-evenly;
+    border-left: 0;
+    border-top: 1px solid #fff2;
+    padding: 6px 0 0;
+  }
+  .floatPicks .pickBar .batchActions button {
+    font-size: 11.5px;
+    flex: 1;
+  }
+}

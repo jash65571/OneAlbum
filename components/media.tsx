@@ -1,5 +1,12 @@
 "use client";
-import { memo, useState, useRef, useEffect, ReactNode } from "react";
+import {
+  memo,
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  ReactNode,
+} from "react";
 import { type CSSProperties } from "react";
 import {
   Play,
@@ -37,7 +44,7 @@ export const Thumb = memo(function Thumb({ m }: { m: Media }) {
           draggable={false}
           loading="lazy"
           decoding="async"
-          src={m.url || url}
+          src={m.poster || m.url || url}
           alt={m.alt || m.name}
         />
       )}{" "}
@@ -49,13 +56,37 @@ export const Thumb = memo(function Thumb({ m }: { m: Media }) {
     </>
   );
 });
-function Full({ m: file }: { m: Media }) {
+function Full({
+  m: file,
+  play,
+  advance,
+  stop,
+}: {
+  m: Media;
+  play: boolean;
+  advance: () => void;
+  stop: () => void;
+}) {
   // The parent keys each frame by immutable ID. Liking it shouldn't reload a video.
   const m = useRef(file).current;
   const [url, set] = useState(m.url),
     [ready, reveal] = useState(false),
     [error, setError] = useState(false);
   const thumb = useSource(!ready ? m.thumb : undefined);
+  const clip = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = clip.current;
+    if (!el || !play) return;
+    let active = true;
+    el.muted = true;
+    el.play().catch(() => {
+      if (active) stop();
+    });
+    return () => {
+      active = false;
+      el.pause();
+    };
+  }, [url, play, stop]);
   useEffect(() => {
     if (m.url) return;
     let src = "",
@@ -67,12 +98,17 @@ function Full({ m: file }: { m: Media }) {
           set(src);
         }
       })
-      .catch(() => setError(true));
+      .catch(() => {
+        if (live) {
+          setError(true);
+          stop();
+        }
+      });
     return () => {
       live = false;
       if (src) URL.revokeObjectURL(src);
     };
-  }, [m]);
+  }, [m, stop]);
   if (error)
     return <p>Can’t display this file. Download it to open on your device.</p>;
   return (
@@ -81,12 +117,20 @@ function Full({ m: file }: { m: Media }) {
       {url &&
         (kind(m) === "Video" ? (
           <video
+            ref={clip}
             controls
             playsInline
-            poster={thumb}
+            poster={m.poster || thumb}
+            aria-label={m.alt || m.name}
             src={url}
+            onEnded={() => {
+              if (play) advance();
+            }}
             onLoadedData={() => reveal(true)}
-            onError={() => setError(true)}
+            onError={() => {
+              setError(true);
+              stop();
+            }}
           />
         ) : (
           <img
@@ -194,6 +238,7 @@ export function Viewer({
       items.findIndex((x) => x.id === current),
     ),
     m = items[i];
+  const stopSlides = useCallback(() => playing(false), []);
   function move(n: number) {
     turn(n);
     if (items.length) set(items[(i + n + items.length) % items.length].id);
@@ -206,12 +251,15 @@ export function Viewer({
       if (e.key === "ArrowLeft") move(-1);
     }
     window.addEventListener("keydown", key);
-    const t = play && !confirm ? setTimeout(() => move(1), 5000) : undefined;
+    const t =
+      play && !confirm && m && kind(m) !== "Video"
+        ? setTimeout(() => move(1), 5000)
+        : undefined;
     return () => {
       window.removeEventListener("keydown", key);
       clearTimeout(t);
     };
-  });
+  }, [play, confirm, current, items]);
   if (!m) return null;
   return (
     <Dialog
@@ -273,7 +321,13 @@ export function Viewer({
             move(d > 0 ? 1 : -1);
         }}
       >
-        <Full m={m} key={m.id} />
+        <Full
+          m={m}
+          key={m.id}
+          play={play && !confirm}
+          stop={stopSlides}
+          advance={() => move(1)}
+        />
       </div>
       {items.length > 1 && (
         <>
@@ -319,6 +373,7 @@ export function Viewer({
               onClick={() => playing(!play)}
             >
               {play ? <Pause /> : <Play />}
+              <span className="toolCaption">{play ? "Pause" : "Slides"}</span>
             </button>
           )}
           {canEdit && (
@@ -329,6 +384,9 @@ export function Viewer({
               onClick={() => like(m)}
             >
               <Heart fill={m.favorite ? "currentColor" : "none"} />
+              <span className="toolCaption">
+                {m.favorite ? "Saved" : "Favorite"}
+              </span>
             </button>
           )}
           {canEdit && album && !album.sample && (
@@ -346,6 +404,7 @@ export function Viewer({
               }}
             >
               <Picture />
+              <span className="toolCaption">Cover</span>
             </button>
           )}
           <button
@@ -360,6 +419,7 @@ export function Viewer({
             }}
           >
             <Download />
+            <span className="toolCaption">Save</span>
           </button>
           {canEdit && !m.url && (
             <button
@@ -368,6 +428,7 @@ export function Viewer({
               onClick={() => ask(m)}
             >
               <Trash2 />
+              <span className="toolCaption">Trash</span>
             </button>
           )}
         </div>

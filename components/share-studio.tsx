@@ -14,7 +14,8 @@ import {
   FileCode2,
 } from "lucide-react";
 import Link from "next/link";
-import { invite, site, base } from "./data";
+import { site, base } from "./data";
+import { guestHref } from "./invitation";
 import { type Album, type Media } from "./model";
 import { Book, tint, Roll, coverItem } from "./print";
 import { download } from "./store";
@@ -62,9 +63,8 @@ export function Share({
     image = useRef<SVGSVGElement>(null),
     fileMenu = useRef<HTMLDivElement>(null),
     menuButton = useRef<HTMLButtonElement>(null);
-  const href =
-    invite(a.id, view ? "view" : "upload") +
-    (a.sample ? "" : "#" + encodeURIComponent(a.name));
+  const [host, sign] = useState("");
+  const href = guestHref(a, view, host);
   const url =
     (typeof location === "undefined" ? site : location.origin + base) + href;
   const canScan = !view || !!a.sample;
@@ -256,12 +256,29 @@ export function Share({
                   </button>
                 ))}
               </div>
+              {!a.sample && (
+                <label className="inviteSignature">
+                  <span>Hosted by</span>
+                  <input
+                    value={host}
+                    maxLength={36}
+                    aria-label="Host name"
+                    placeholder="Name on invite (optional)"
+                    onChange={(e) => {
+                      sign(e.target.value);
+                      announce("");
+                    }}
+                  />
+                </label>
+              )}
               <p className="shareInfo" key={String(view)}>
                 {view
                   ? "Guests can see the public sample photos. Files you added stay in this browser."
                   : a.uploadsPaused
                     ? "Guest uploads are paused in this browser. Reopen them in Manage uploads. Other devices can still send files manually."
-                    : "Guests on other devices send files to you manually. The link includes the album name."}
+                    : a.sample
+                      ? "Try an upload in your browser. Files you add stay on this device."
+                      : "Guests on other devices send files manually. The link includes the album title, cover style and optional host name."}
               </p>
               <div className="sendRow">
                 <button className="pill solid" onClick={copy}>

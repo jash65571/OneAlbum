@@ -7,9 +7,12 @@ import { Gallery } from "./gallery";
 import { Export, UploadForm, formats, Empty } from "./media";
 
 import { useStore } from "./store";
-import { Share2, ImagePlus, X, UserRoundPlus, PauseCircle } from "lucide-react";
+import { Share2, ImagePlus, X, ArrowRight, PauseCircle } from "lucide-react";
+import { Book, tint, coverItem } from "./print";
+import { readInvite } from "./invitation";
+import { samples, detail } from "./data";
 import { useSearchParams } from "next/navigation";
-import { demos } from "./model";
+import { demos, examples } from "./model";
 import Link from "next/link";
 export { Share } from "./share-studio";
 function SendBack({ title }: { title: string }) {
@@ -55,11 +58,6 @@ function SendBack({ title }: { title: string }) {
   const share = files.length && navigator.canShare?.({ files });
   return (
     <div className="form">
-      <h1>{title}</h1>
-      <p>
-        Pick your photos and videos, then send them to the host. Files aren’t
-        sent automatically.
-      </p>
       <input
         hidden
         type="file"
@@ -72,13 +70,17 @@ function SendBack({ title }: { title: string }) {
         }}
       />
       <button
-        className="drop"
+        className="pill solid"
         disabled={busy}
         onClick={() => input.current?.click()}
       >
         <ImagePlus />
         {busy ? "Checking…" : "Choose photos & videos"}
       </button>
+      <small>
+        Send the files to your host by share menu or ZIP. Files aren’t sent
+        automatically.
+      </small>
       {err && <p role="alert">{err}</p>}
       {!!files.length && (
         <>
@@ -133,17 +135,39 @@ export function Guest() {
     view = params.get("mode") === "view";
   const { albums, media, ready } = useStore();
   const album = [...albums, ...demos].find((a) => a.id === id);
-  const [name, setName] = useState(""),
+  const [hash, setHash] = useState<string | null>(null),
     [add, open] = useState(false);
   useEffect(() => {
-    try {
-      setName(decodeURIComponent(location.hash.slice(1)).slice(0, 80));
-    } catch {}
-  }, []);
+    const read = () => {
+      setHash(location.hash);
+      open(false);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [params]);
+  const invitation = readInvite(hash || "", params.get("book"));
+  const sample = samples.find((a) => a.id === id);
+  const host = sample?.host || invitation.host;
+  const book =
+    album ??
+    (id && /^[\da-f-]{36}$/.test(id) && invitation.name
+      ? {
+          id,
+          name: invitation.name,
+          cloth: invitation.cloth,
+          print: invitation.print,
+          date: "",
+          type: "Everyday",
+        }
+      : undefined);
   return (
-    <main className="guest">
+    <main
+      className={"guest" + (book && !view ? " invited" : "")}
+      style={tint(book?.cloth)}
+    >
       <Logo />
-      {!ready ? (
+      {!ready || hash === null ? (
         <p>Opening…</p>
       ) : view && album?.sample ? (
         <div className="guestGallery">
@@ -154,44 +178,77 @@ export function Guest() {
             album={album}
           />
         </div>
-      ) : (
-        <section className="guestBox">
-          {!view && album?.uploadsPaused ? (
-            <>
-              <PauseCircle />
-              <h1>{album.name}</h1>
+      ) : book && !view ? (
+        <section className="welcomeSpread" key={book.id}>
+          <div className="welcomeBook" aria-hidden="true">
+            <Book
+              a={book}
+              item={sample ? coverItem(book, examples) : undefined}
+            />
+          </div>
+          <div className="welcomeText">
+            <div className="welcomeBy">
+              {host ? (
+                <>
+                  Hosted by <bdi>{host}</bdi>
+                </>
+              ) : (
+                "You’re invited"
+              )}
+            </div>
+            <h1>{book.name}</h1>
+            {album?.uploadsPaused ? (
               <p role="status">
+                <PauseCircle />
                 Guest uploads are paused. Ask the album owner to reopen them.
               </p>
-            </>
-          ) : !view && album ? (
-            <>
-              <UserRoundPlus />
-              <h1>{album.name}</h1>
-              <p>
-                Add your favorite moments to this album. Only the files you
-                choose will be saved in this browser.
-              </p>
-              <button className="pill solid" onClick={() => open(true)}>
-                <ImagePlus />
-                Add photos & videos
-              </button>
-              {add && (
-                <UploadForm guest album={album} close={() => open(false)} />
-              )}
-            </>
-          ) : !view && name && id && /^[\da-f-]{36}$/.test(id) ? (
-            <SendBack title={name} />
-          ) : (
-            <Empty
-              title="Album unavailable"
-              desc="Check the link with your host or open this album in the browser that created it."
-            >
-              <Link href="/" className="pill solid">
-                Home
-              </Link>
-            </Empty>
-          )}
+            ) : (
+              <>
+                <p>
+                  {sample?.welcome ||
+                    "Thanks for being here. We’d love to see the day through your eyes."}
+                </p>
+                {album ? (
+                  <>
+                    <button className="pill solid" onClick={() => open(true)}>
+                      <ImagePlus />
+                      Add photos & videos
+                    </button>
+                    <small>
+                      {sample
+                        ? "Sample album · Your additions stay in this browser."
+                        : "Only files you choose are added to this browser."}
+                    </small>
+                    {sample && (
+                      <Link className="row" href={detail(album.id)}>
+                        Open sample album <ArrowRight />
+                      </Link>
+                    )}
+                    {add && (
+                      <UploadForm
+                        guest
+                        album={album}
+                        close={() => open(false)}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <SendBack key={hash} title={book.name} />
+                )}
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <section className="guestBox">
+          <Empty
+            title="Album unavailable"
+            desc="Check the link with your host or open this album in the browser that created it."
+          >
+            <Link href="/" className="pill solid">
+              Home
+            </Link>
+          </Empty>
         </section>
       )}
     </main>

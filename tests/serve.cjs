@@ -29,6 +29,7 @@ http
         ".woff2": "font/woff2",
         ".svg": "image/svg+xml",
         ".webp": "image/webp",
+        ".mp4": "video/mp4",
       }[path.extname(file)] || "application/octet-stream",
     );
     fs.createReadStream(file).pipe(res);
