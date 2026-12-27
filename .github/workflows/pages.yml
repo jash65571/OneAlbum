@@ -22,6 +22,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          NEXT_PUBLIC_UPGRADE_ORIGIN: https://albumdays.jash65571.workers.dev
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

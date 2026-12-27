@@ -1,6 +1,10 @@
 // Public URL of the original installation. Bookmarks and printed invites use it.
 export const base = "/OneAlbum";
-export const site = "https://jash65571.github.io" + base;
+export const archiveSite = "https://jash65571.github.io" + base;
+export const cloudOrigin = process.env.NEXT_PUBLIC_CLOUD_ORIGIN || "";
+export const cloud = !!cloudOrigin;
+export const upgradeOrigin = process.env.NEXT_PUBLIC_UPGRADE_ORIGIN || "";
+export const site = cloud ? cloudOrigin + base : archiveSite;
 export const brand = "AlbumDays";
 export const kitPath = "/brand/AlbumDays-Ultra-HD";
 export const kit = base + kitPath;
@@ -116,9 +120,23 @@ export function invite(id: string, mode: "upload" | "view") {
   return "/guest/?album=" + encodeURIComponent(id) + "&mode=" + mode;
 }
 export const questions = [
+  ...(cloud
+    ? [
+        [
+          "How do I sign in on a new device?",
+          "Choose Sign in with a passkey. Use your synced passkey or approve with a nearby device. Save a single-use recovery code in Settings before losing access. Using it replaces old passkeys and closes other sessions. Save a new code afterwards. Without a passkey or code we cannot recover a library.",
+        ],
+        [
+          "Can I import a library from my browser?",
+          "In the browser where you created your albums, open Settings and choose Export library. Sign in here, open Settings and choose that backup. After the import, check your photos, videos, favorites and Trash. Create fresh QR invitations for cloud albums. Old guest links only work with the original browser library.",
+        ],
+      ]
+    : []),
   [
     "How do I collect photos from guests?",
-    "Create an album and open Share. Enter a host name if you want it on the invitation, then copy the link or print a QR sign. Guests in this browser can add files directly. On another device they send originals back using their share menu or a ZIP. Add the files you receive to your album. There is no automatic sync.",
+    cloud
+      ? "Open an album and choose Share. Send a Collect photos link or print its QR sign. Guests upload originals directly. The library checks for updates while it’s open. View only links allow browsing and downloads. Both expire in 90 days. Use Reset guest links to revoke them sooner."
+      : "Create an album and open Share. Enter a host name if you want it on the invitation, then copy the link or print a QR sign. Guests in this browser can add files directly. On another device they send originals back using their share menu or a ZIP. Add the files you receive to your album. There is no automatic sync.",
   ],
   [
     "Do guests need an account or an app?",
@@ -126,7 +144,9 @@ export const questions = [
   ],
   [
     "Where are my photos saved?",
-    "AlbumDays stores originals in your browser on this device. Clearing site data, leaving private browsing, or running out of browser storage can remove them. Keep your own backup and use Download all to export a ZIP.",
+    cloud
+      ? "Private Backblaze B2 storage holds your originals. Cloudflare stores smaller previews and album details. Sign in with your passkey on another device. Keep your own backup of important files."
+      : "AlbumDays stores originals in your browser on this device. Clearing site data, leaving private browsing, or running out of browser storage can remove them. Keep your own backup and use Download all to export a ZIP.",
   ],
   [
     "Are photos compressed?",
@@ -134,11 +154,15 @@ export const questions = [
   ],
   [
     "Can I group albums together?",
-    "Yes. Open Circles in My albums to create a group, then choose that circle when creating or editing an album. Circles organize albums locally for now.",
+    cloud
+      ? "Yes. Create a circle, then select the albums it should contain. Circles organize your private library across devices. They do not grant access to anyone."
+      : "Yes. Open Circles in My albums to create a group, then choose that circle when creating or editing an album. Circles organize albums locally for now.",
   ],
   [
     "Which files can I add?",
-    "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV files. Playback depends on your browser and the video codec. AlbumDays allows up to 1 GB per album, subject to available device space.",
+    cloud
+      ? "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV. Playback depends on the browser and codec. Up to 1 GB per album and 2 GB per account, including Trash and pending transfers. If interrupted, reselect the same file on this device within 24 hours to resume."
+      : "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV files. Playback depends on your browser and the video codec. AlbumDays allows up to 1 GB per album, subject to available device space.",
   ],
   [
     "How can I select several photos at once?",
@@ -146,7 +170,9 @@ export const questions = [
   ],
   [
     "What can an album owner do?",
-    "Open your album and choose Manage uploads. Select a contributor’s files or expand their row to choose individual photos and videos. You can download your selection or review it before moving it to Trash. Turn off Guest uploads to pause contributions in this browser. Other devices can still send files manually. Anyone with access to this browser profile can open the owner library.",
+    cloud
+      ? "In Manage uploads you can download, review or remove any contribution, and pause uploads for everyone. Use Share to revoke guest links. Upload names are chosen by guests, so they do not verify identity."
+      : "Open your album and choose Manage uploads. Select a contributor’s files or expand their row to choose individual photos and videos. You can download your selection or review it before moving it to Trash. Turn off Guest uploads to pause contributions in this browser. Other devices can still send files manually. Anyone with access to this browser profile can open the owner library.",
   ],
   [
     "How do I find one person’s uploads?",
@@ -154,7 +180,9 @@ export const questions = [
   ],
   [
     "Can I get a deleted photo back?",
-    "Open Trash in your library or follow the Trash link in an album. Restore one file, a selection or a whole group. Restoring a deleted album leaves earlier individual deletions in Trash. Originals there count toward the album limit. Delete forever and Empty Trash permanently remove files from this browser.",
+    cloud
+      ? "Open Trash to restore files or whole albums. Earlier individual deletions remain in Trash. Permanent deletion removes access immediately and queues cleanup from private storage."
+      : "Open Trash in your library or follow the Trash link in an album. Restore one file, a selection or a whole group. Restoring a deleted album leaves earlier individual deletions in Trash. Originals there count toward the album limit. Delete forever and Empty Trash permanently remove files from this browser.",
   ],
   [
     "How do I find keyboard shortcuts?",

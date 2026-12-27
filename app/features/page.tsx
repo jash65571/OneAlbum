@@ -1,3 +1,4 @@
+import { cloud } from "@/components/data";
 import { Edition } from "@/components/edition";
 import { meta } from "@/components/reading";
 import { photos } from "@/components/data";
@@ -12,7 +13,9 @@ export const metadata = meta(
 const features = [
   [
     "Invite with a QR code",
-    "Pick a shape, then print a sign for the tables or send the link in a message. Guests in your browser can add files directly. On another device, they choose their files and send them back to you.",
+    cloud
+      ? "Pick a shape, then print your QR code or send the link. Friends can add original photos and videos straight from their phones."
+      : "Pick a shape, then print a sign for the tables or send the link in a message. Guests in your browser can add files directly. On another device, they choose their files and send them back to you.",
     "vows3",
     "Try an invitation",
     "/#how",
@@ -33,7 +36,7 @@ const features = [
   ],
   [
     "Save the originals",
-    "Pick a few favorites to download or save an entire album as a ZIP. The full files keep their original quality. Back them up before clearing your browser storage.",
+    "Pick a few favorites to download or save an entire album as a ZIP. The full files keep their original quality. Keep your own backup of important memories.",
     "como1",
     "Browse a sample album",
     "/library/?album=como",

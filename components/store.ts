@@ -1,4 +1,15 @@
 "use client";
+import { cloud } from "./data";
+import {
+  api,
+  ownerApi,
+  guestPath,
+  snapshot,
+  upload,
+  resetGuest,
+  CloudError,
+  type Profile,
+} from "./cloud";
 import { create } from "zustand";
 import { openDB } from "idb";
 import {
@@ -14,7 +25,7 @@ import {
   safe,
 } from "./model";
 // Persisted database name. Renaming it would strand existing libraries.
-const db = () =>
+export const legacyDb = () =>
   openDB("onealbum-v1", 1, {
     upgrade(db) {
       for (const n of ["albums", "media", "files", "circles", "likes"])
@@ -22,6 +33,9 @@ const db = () =>
     },
   });
 type State = {
+  profile?: Profile;
+  revision?: string;
+  syncIssue?: string;
   albums: Album[];
   media: Media[];
   circles: Circle[];
@@ -49,8 +63,7 @@ export const useStore = create<State>(() => ({
   dark: false,
 }));
 export const change = useStore.setState;
-// This is a UI boundary for a local library. Accounts and remote access
-// require an authenticated backend. An upload name never grants privileges.
+// Owner permissions are enforced again on every cloud request.
 const onGuestPage = () => /\/guest(?:\/|$)/.test(location.pathname);
 function requireLibrary() {
   if (onGuestPage()) throw Error("Open the owner library to manage uploads.");
@@ -72,7 +85,7 @@ let channel: BroadcastChannel | undefined;
 // Use the same object stores and keys, including for Trash and recovery.
 type StoredBytes = { bytes: ArrayBuffer; type: string };
 let useBuffers = false;
-function asBlob(value: Blob | StoredBytes) {
+export function asBlob(value: Blob | StoredBytes) {
   return value instanceof Blob
     ? value
     : new Blob([value.bytes], { type: value.type });
@@ -80,9 +93,91 @@ function asBlob(value: Blob | StoredBytes) {
 async function asBytes(blob: Blob): Promise<StoredBytes> {
   return { bytes: await readBytes(blob), type: blob.type };
 }
-export async function refresh(broadcast = false) {
+let requestId = 0,
+  loading = false;
+const cleared = {
+  profile: undefined,
+  revision: undefined,
+  name: "",
+  albums: [],
+  removedAlbums: [],
+  media: examples,
+  trash: [],
+  circles: [],
+  undo: undefined,
+  toast: "",
+  syncIssue: "",
+};
+async function cloudRefresh(broadcast = false, passive = false): Promise<void> {
+  if (passive && loading) return;
+  const req = ++requestId,
+    current = useStore.getState(),
+    href = location.href;
+  loading = true;
   try {
-    const d = await db();
+    if (onGuestPage() && !guestPath()) {
+      change({ ...cleared, ready: true, error: "" });
+      return;
+    }
+    const result = await snapshot((passive && current.revision) || "");
+    if (req !== requestId) return;
+    if (href !== location.href && guestPath()) {
+      resetGuest();
+      return void cloudRefresh();
+    }
+    if (result) {
+      const p = result.profile;
+      if (p?.theme && p.theme !== current.profile?.theme) {
+        document.documentElement.dataset.theme = p.theme;
+        change({ dark: p.theme === "dark" });
+        try {
+          localStorage.setItem("oa-theme", p.theme);
+        } catch {}
+      }
+      change({ ...result, ready: true, error: "", syncIssue: "" });
+    } else if (current.syncIssue) change({ syncIssue: "" });
+    if (broadcast) channel?.postMessage("reload");
+  } catch (e) {
+    if (req !== requestId) return;
+    const denied = e instanceof CloudError && [401, 403].includes(e.status);
+    if (denied && passive && guestPath() && current.revision) {
+      resetGuest();
+      return void cloudRefresh();
+    }
+    const reason =
+      e instanceof CloudError
+        ? e.message
+        : "Can’t connect to AlbumDays. Check your connection.";
+    if (!denied && passive && current.ready && current.revision) {
+      change({ syncIssue: reason });
+      return;
+    }
+    change({
+      ...cleared,
+      ready: true,
+      error: denied && !onGuestPage() ? "" : reason,
+    });
+  } finally {
+    if (req === requestId) loading = false;
+  }
+}
+export async function preference(
+  patch: Partial<Pick<Profile, "name" | "theme" | "grid">>,
+) {
+  if (!cloud || !useStore.getState().profile) return;
+  await ownerApi("preferences", patch);
+  await refresh(true);
+}
+export async function signOut() {
+  await api("auth/sign-out", {});
+  change({ ...cleared, modal: "", error: "" });
+  channel?.postMessage("logout");
+  location.assign("/OneAlbum/");
+}
+export async function refresh(broadcast = false) {
+  if (cloud) return cloudRefresh(broadcast);
+  try {
+    const d = await legacyDb();
     const [albums, media, circles, likes] = await Promise.all(
       ["albums", "media", "circles", "likes"].map((t) => d.getAll(t)),
     );
@@ -132,6 +227,53 @@ export async function refresh(broadcast = false) {
   }
 }
 export function start() {
+  if (cloud) {
+    const reset = () => {
+      resetGuest();
+      change({ ...cleared, ready: false, error: "" });
+      void cloudRefresh();
+    };
+    try {
+      if ("BroadcastChannel" in window) {
+        channel = new BroadcastChannel("albumdays-cloud");
+        channel.onmessage = (e) => {
+          if (!onGuestPage()) {
+            if (e.data === "logout") reset();
+            else void cloudRefresh(false, true);
+          }
+        };
+      }
+    } catch {}
+    change({ dark: document.documentElement.dataset.theme === "dark" });
+    reset();
+    const poll = () => {
+      if (
+        !document.hidden &&
+        (onGuestPage() || location.pathname.includes("/library/")) &&
+        (useStore.getState().revision ||
+          (!onGuestPage() && useStore.getState().error))
+      )
+        void cloudRefresh(false, true);
+    };
+    const timer = setInterval(poll, 12000);
+    document.addEventListener("visibilitychange", poll);
+    window.addEventListener("online", poll);
+    window.addEventListener("pageshow", poll);
+    const onHash = () => {
+      if (onGuestPage()) reset();
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      ++requestId;
+      loading = false;
+      channel?.close();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+      window.removeEventListener("online", poll);
+      window.removeEventListener("pageshow", poll);
+      window.removeEventListener("hashchange", onHash);
+    };
+  }
   try {
     change({
       dark: document.documentElement.dataset.theme === "dark",
@@ -175,6 +317,10 @@ function applyTheme() {
   const dark = !useStore.getState().dark;
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   change({ dark });
+  if (cloud)
+    void preference({ theme: dark ? "dark" : "light" }).catch(() =>
+      notify("Theme sync failed. Try again."),
+    );
   try {
     localStorage.setItem("oa-theme", dark ? "dark" : "light");
   } catch {
@@ -183,7 +329,13 @@ function applyTheme() {
 }
 export async function save(kind: "albums" | "circles", item: Album | Circle) {
   requireLibrary();
-  const d = await db();
+  if (cloud) {
+    if (kind === "circles")
+      return saveCircle(item as Circle, new Set(), new Set());
+    await ownerApi("album", item);
+    return refresh(true);
+  }
+  const d = await legacyDb();
   try {
     const tx = d.transaction(kind, "readwrite");
     const stored = await tx.store.get(item.id);
@@ -202,7 +354,11 @@ export async function save(kind: "albums" | "circles", item: Album | Circle) {
 }
 export async function setGuestUploads(album: string, enabled: boolean) {
   requireLibrary();
-  const d = await db();
+  if (cloud) {
+    await ownerApi("guest-access", { id: album, enabled });
+    return refresh(true);
+  }
+  const d = await legacyDb();
   try {
     const tx = d.transaction("albums", "readwrite");
     const current = await tx.store.get(album);
@@ -220,7 +376,35 @@ async function updateFiles(
   books: Album[],
 ) {
   requireLibrary();
-  const d = await db();
+  if (cloud) {
+    const ref = ({ id, trashedAt }: Album | Media) => ({ id, trashedAt });
+    const { when } = await ownerApi<{ when: number }>("files", {
+      action,
+      files: files.map(ref),
+      books: books.map(ref),
+    });
+    await refresh(true);
+    if (action === "trash") {
+      const mark = <T extends Media | Album>(m: T) => ({
+        ...m,
+        trashedAt: when,
+      });
+      notify(
+        (books.length
+          ? "Album"
+          : files.length + (files.length === 1 ? " file" : " files")) +
+          " moved to Trash",
+        () => updateFiles("restore", files.map(mark), books.map(mark)),
+      );
+    } else
+      notify(
+        action === "restore"
+          ? "Restored to your library"
+          : "Removed from your library. Storage cleanup queued.",
+      );
+    return;
+  }
+  const d = await legacyDb();
   const when = Date.now();
   try {
     const tx = d.transaction(
@@ -306,7 +490,12 @@ export const purge = (items: Media[], books: Album[] = []) =>
   updateFiles("purge", items, books);
 export const trashAlbum = (a: Album) => updateFiles("trash", [], [a]);
 export async function removeCircle(id: string) {
-  const d = await db();
+  requireLibrary();
+  if (cloud) {
+    await ownerApi("remove-circle", { id });
+    return refresh(true);
+  }
+  const d = await legacyDb();
   try {
     const tx = d.transaction(["albums", "circles"], "readwrite");
     for (const a of await tx.objectStore("albums").getAll())
@@ -321,7 +510,19 @@ export async function removeCircle(id: string) {
 }
 export async function favorites(items: Media[], value: boolean) {
   requireLibrary();
-  const d = await db();
+  if (cloud) {
+    if (!useStore.getState().profile) {
+      modal("signin");
+      return;
+    }
+    await ownerApi("favorites", {
+      ids: items.filter((m) => !m.url).map((m) => m.id),
+      samples: items.filter((m) => m.url).map((m) => m.id),
+      value,
+    });
+    return refresh(true);
+  }
+  const d = await legacyDb();
   try {
     const tx = d.transaction(["likes", "media"], "readwrite");
     const likes = tx.objectStore("likes");
@@ -400,6 +601,7 @@ export async function addFile(
   by: string,
   draft?: Album,
   guest = false,
+  progress?: (percent: number) => void,
 ) {
   const params = new URLSearchParams(location.search);
   if (
@@ -408,8 +610,9 @@ export async function addFile(
       (draft || params.get("mode") === "view" || params.get("album") !== album))
   )
     throw Error("Uploads are unavailable here.");
+  if (cloud) return upload(file, album, by, draft, guest, progress);
   const task = async () => {
-    const d = await db();
+    const d = await legacyDb();
     try {
       const items: Media[] = (await d.getAll("media")).filter(
         (m) => m.album === album,
@@ -514,7 +717,16 @@ export async function saveCircle(
   previous: Set<string>,
   chosen: Set<string>,
 ) {
-  const d = await db();
+  requireLibrary();
+  if (cloud) {
+    await ownerApi("circle", {
+      circle,
+      previous: [...previous],
+      chosen: [...chosen],
+    });
+    return refresh(true);
+  }
+  const d = await legacyDb();
   try {
     const tx = d.transaction(["circles", "albums"], "readwrite");
     const albums = tx.objectStore("albums");
@@ -534,12 +746,23 @@ export async function saveCircle(
   await refresh(true);
 }
 export async function original(m: Media): Promise<Blob> {
+  if (m.remote) {
+    const r = await fetch(m.remote + "/original", {
+      cache: "no-store",
+      redirect: "error",
+    });
+    if (!r.ok) throw Error("Original unavailable. Try again.");
+    const blob = await r.blob();
+    if (blob.size !== m.size)
+      throw Error("Incomplete original. Download again.");
+    return blob;
+  }
   if (m.url) {
     const r = await fetch(m.url);
     if (!r.ok) throw Error("File unavailable");
     return r.blob();
   }
-  const d = await db(),
+  const d = await legacyDb(),
     file = await d.get("files", m.id);
   d.close();
   if (!file) throw Error("File unavailable");
@@ -564,22 +787,56 @@ export async function archive(
   progress: (n: number) => void,
 ) {
   const { Zip, ZipPassThrough } = await import("fflate");
-  const chunks: BlobPart[] = [];
+  // Keep small chunks off the JS heap as the archive grows. Large remote
+  // originals stream straight into ZIP without another full in-memory copy.
+  const chunks: Blob[] = [],
+    batch: BlobPart[] = [];
+  let buffered = 0;
+  function flush() {
+    if (batch.length) chunks.push(new Blob(batch));
+    batch.length = 0;
+    buffered = 0;
+  }
   const zip = new Zip((err, chunk) => {
     if (err) throw err;
-    chunks.push(chunk as Uint8Array<ArrayBuffer>);
+    batch.push(chunk as Uint8Array<ArrayBuffer>);
+    buffered += chunk.byteLength;
+    if (buffered >= 4194304) flush();
   });
   for (const [i, m] of items.entries()) {
     const file = new ZipPassThrough(
       String(i + 1).padStart(3, "0") + "-" + safe(m.name),
     );
     zip.add(file);
-    const blob = await original(m);
-    for (let j = 0; j < blob.size; j += 1048576)
-      file.push(new Uint8Array(await readBytes(blob.slice(j, j + 1048576))));
+    if (m.remote) {
+      const r = await fetch(m.remote + "/original", {
+        cache: "no-store",
+        redirect: "error",
+      });
+      if (!r.ok || !r.body) throw Error("Original unavailable. Try again.");
+      const reader = r.body.getReader();
+      let count = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          count += value.byteLength;
+          if (count > m.size) throw Error("Unexpected file size.");
+          file.push(value);
+        }
+        if (count !== m.size) throw Error("Incomplete original. Try again.");
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+    } else {
+      const blob = await original(m);
+      for (let j = 0; j < blob.size; j += 1048576)
+        file.push(new Uint8Array(await readBytes(blob.slice(j, j + 1048576))));
+    }
     file.push(new Uint8Array(), true);
     progress(i + 1);
   }
   zip.end();
+  flush();
   download(new Blob(chunks, { type: "application/zip" }), safe(name) + ".zip");
 }

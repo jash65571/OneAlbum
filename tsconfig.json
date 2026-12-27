@@ -29,5 +29,12 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "out", "docs"]
+  "exclude": [
+    "node_modules",
+    "out",
+    "docs",
+    "worker",
+    "cloudflare.config.ts",
+    ".cloudflare"
+  ]
 }

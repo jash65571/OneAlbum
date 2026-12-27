@@ -20,7 +20,7 @@ const occasions = [
   [
     "como",
     "Group trips",
-    "Send one link in the trip chat. Add the originals you receive under each friend’s name so you can find their photos later.",
+    "Send one link in the trip chat. Find everyone’s photos later by filtering the album by contributor.",
   ],
   [
     "coast",

@@ -7,3 +7,17 @@ next-env.d.ts
 test-results/
 playwright-report/
 .DS_Store
+.cloudflare/
+.dev.vars*
+.secrets*
+.wrangler/
+*.sqlite*
+*.pem
+*.key
+*.albumdays
+*.dpapi*
+secrets.json
+*.secrets.json
+*.tfstate*
+*.pfx
+*.p12

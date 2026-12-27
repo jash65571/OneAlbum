@@ -1,4 +1,5 @@
 "use client";
+import { cloud } from "./data";
 import {
   useEffect,
   useRef,
@@ -123,7 +124,9 @@ export function Editor({
           {error ? (
             <span role="alert">{error}</span>
           ) : (
-            <span>Saved in this browser only</span>
+            <span>
+              {cloud ? "Saved to your account" : "Saved in this browser only"}
+            </span>
           )}
         </footer>
       </form>
@@ -264,6 +267,15 @@ export function AlbumForm({
     );
     try {
       if (file) {
+        // The cloud needs an album before reserving space for its cover.
+        // Keep its version in this editor so retrying never creates a second book.
+        if (cloud && !clean.version) {
+          const { ownerApi } = await import("./cloud");
+          const saved = await ownerApi<{ version: number }>("album", clean);
+          clean.version = saved.version;
+          update({ version: saved.version });
+          await refresh(true);
+        }
         await addFile(file, a.id, name || "Me", clean);
         await refresh(true);
       } else await save("albums", clean);
@@ -274,7 +286,7 @@ export function AlbumForm({
     } catch (e) {
       run(false);
       fail(
-        e instanceof Error && e.message.includes("limit")
+        e instanceof Error && (cloud || e.message.includes("limit"))
           ? e.message
           : "Could not save. Check your browser storage and try again.",
       );

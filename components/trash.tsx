@@ -120,8 +120,7 @@ export function Trash({ from }: { from: string | null }) {
           </h1>
           {hasItems && (
             <div className="meta">
-              {fileSize(trash)} on this device · Kept until you restore or
-              delete forever
+              {fileSize(trash)} · Kept until you restore or delete forever
             </div>
           )}
         </div>
@@ -244,7 +243,7 @@ export function Trash({ from }: { from: string | null }) {
                 "” and all " +
                 deleting.count +
                 " files, including previous deletions") +
-            ", will be permanently removed from this browser. This can’t be undone."
+            ", will be permanently removed from your library. This can’t be undone."
           }
           action="Delete forever"
           close={() => ask(null)}

@@ -1,4 +1,5 @@
 "use client";
+import { cloud } from "./data";
 import { useState, useRef, useEffect } from "react";
 
 import { type Media, bytes, typedFile, validate, same } from "./model";
@@ -133,7 +134,7 @@ export function Guest() {
   const params = useSearchParams(),
     id = params.get("album"),
     view = params.get("mode") === "view";
-  const { albums, media, ready } = useStore();
+  const { albums, media, ready, error } = useStore();
   const album = [...albums, ...demos].find((a) => a.id === id);
   const [hash, setHash] = useState<string | null>(null),
     [add, open] = useState(false);
@@ -148,10 +149,10 @@ export function Guest() {
   }, [params]);
   const invitation = readInvite(hash || "", params.get("book"));
   const sample = samples.find((a) => a.id === id);
-  const host = sample?.host || invitation.host;
+  const host = sample?.host || album?.host || (!cloud ? invitation.host : "");
   const book =
     album ??
-    (id && /^[\da-f-]{36}$/.test(id) && invitation.name
+    (!cloud && id && /^[\da-f-]{36}$/.test(id) && invitation.name
       ? {
           id,
           name: invitation.name,
@@ -169,12 +170,12 @@ export function Guest() {
       <Logo />
       {!ready || hash === null ? (
         <p>Opening…</p>
-      ) : view && album?.sample ? (
+      ) : view && album && (cloud || album.sample) ? (
         <div className="guestGallery">
           <h1>{album.name}</h1>
           <Gallery
             readOnly
-            items={media.filter((m) => m.album === id && !!m.url)}
+            items={media.filter((m) => m.album === id && (cloud || !!m.url))}
             album={album}
           />
         </div>
@@ -183,7 +184,13 @@ export function Guest() {
           <div className="welcomeBook" aria-hidden="true">
             <Book
               a={book}
-              item={sample ? coverItem(book, examples) : undefined}
+              item={
+                sample
+                  ? coverItem(book, examples)
+                  : cloud
+                    ? coverItem(book, media)
+                    : undefined
+              }
             />
           </div>
           <div className="welcomeText">
@@ -208,16 +215,18 @@ export function Guest() {
                   {sample?.welcome ||
                     "Thanks for being here. We’d love to see the day through your eyes."}
                 </p>
-                {album ? (
+                {album && !(cloud && sample) ? (
                   <>
                     <button className="pill solid" onClick={() => open(true)}>
                       <ImagePlus />
                       Add photos & videos
                     </button>
                     <small>
-                      {sample
-                        ? "Sample album · Your additions stay in this browser."
-                        : "Only files you choose are added to this browser."}
+                      {cloud
+                        ? "The host will receive your original files, including embedded location data."
+                        : sample
+                          ? "Sample album · Your additions stay in this browser."
+                          : "Only files you choose are added to this browser."}
                     </small>
                     {sample && (
                       <Link className="row" href={detail(album.id)}>
@@ -232,6 +241,10 @@ export function Guest() {
                       />
                     )}
                   </>
+                ) : cloud ? (
+                  <Link className="pill solid" href={detail(book.id)}>
+                    Open sample album <ArrowRight />
+                  </Link>
                 ) : (
                   <SendBack key={hash} title={book.name} />
                 )}
@@ -244,7 +257,11 @@ export function Guest() {
           <Empty
             heading="h1"
             title="Album unavailable"
-            desc="Check the link with your host or open this album in the browser that created it."
+            desc={
+              cloud
+                ? error || "Ask your host for a new invitation."
+                : "Check the link with your host or open this album in the browser that created it."
+            }
           >
             <Link href="/" className="pill solid">
               Home

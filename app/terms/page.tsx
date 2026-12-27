@@ -1,3 +1,4 @@
+import { cloud } from "@/components/data";
 import { Reading, meta } from "@/components/reading";
 export const metadata = meta(
   "Terms of use",
@@ -20,11 +21,15 @@ export default function Page() {
         ],
         [
           "Storage and exports",
-          "AlbumDays stores up to 1 GB of added originals per album, subject to browser limits. It provides no cloud backup or recovery service. Keep a separate copy of anything you want to preserve. Export your files before changing browsers or clearing data.",
+          cloud
+            ? "Accounts are limited to 2 GB, with up to 1 GB per album including Trash. Storage and transfer availability are subject to shared service limits. Maintain separate copies of important files and protect your passkeys and recovery code."
+            : "AlbumDays stores up to 1 GB of added originals per album, subject to browser limits. It provides no cloud backup or recovery service. Keep a separate copy of anything you want to preserve. Export your files before changing browsers or clearing data.",
         ],
         [
           "Availability",
-          "This version is free to use. Features may change, and file playback and device sharing depend on your browser. Opening an invitation on another device does not automatically transfer files.",
+          cloud
+            ? "Hosts and guests can use the service free of charge. We may restrict abusive uploads or pause access when storage or traffic limits are reached. Public links should only be shared with trusted recipients."
+            : "This version is free to use. Features may change, and file playback and device sharing depend on your browser. Opening an invitation on another device does not automatically transfer files.",
         ],
       ]}
     />

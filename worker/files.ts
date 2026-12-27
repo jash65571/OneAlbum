@@ -1,0 +1,499 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import {
+  sql,
+  body,
+  changed,
+  check,
+  rate,
+  hash,
+  random,
+  uid,
+  label,
+  stale,
+  type Bindings,
+  type Ctx,
+  Fault,
+} from "./common";
+import { b2, erase, finishParts, head, startParts, storageOk } from "./b2";
+const chunk = 8 * 1024 * 1024;
+const hex = z.string().regex(/^[0-9a-f]{64}$/);
+const mime = z.enum([
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "video/quicktime",
+  "video/mp4",
+  "video/webm",
+]);
+const draft = z.object({
+  album: uid,
+  name: label(255),
+  type: mime,
+  size: z.int().positive().max(1000000000),
+  by: label(80),
+  digest: hex,
+  secret: uid,
+  previewSize: z.int().positive().max(2500000),
+  legacy: z
+    .object({
+      id: uid,
+      date: z.int().positive(),
+      by: label(80),
+      source: z.enum(["library", "guest"]),
+      favorite: z.boolean(),
+      trashedAt: z.int().positive().optional(),
+    })
+    .optional(),
+});
+type FileRow = {
+  id: string;
+  by: string;
+  owner: string;
+  album: string;
+  type: string;
+  name: string;
+  size: number;
+  previewSize: number;
+  source: string;
+  epoch: string | null;
+  secret: string;
+  digest: string;
+  upload: string | null;
+  parts: string;
+  versionId: string | null;
+  state: string;
+  lease: number;
+  expiry: number;
+  trashedAt: number | null;
+  imported: string | null;
+};
+type Part = { hash: string; etag: string };
+const now = () => Date.now();
+const expiry = () => now() + 86400000;
+const invalid = "This upload has expired or was canceled.";
+function uploading(c: Ctx, album: string) {
+  const g = c.var.guest;
+  if (g)
+    check(
+      g.role === "upload" && g.id === album && !g.uploadsPaused,
+      "Guest uploads are unavailable.",
+      403,
+    );
+}
+const existing = (c: Ctx, id: string) =>
+  sql(
+    c.env,
+    "SELECT * FROM media WHERE id=? AND owner=?",
+    id,
+    c.var.owner,
+  ).first<FileRow>();
+function matches(type: string, bytes: ArrayBuffer) {
+  const h = new Uint8Array(bytes, 0, Math.min(36, bytes.byteLength));
+  const s = String.fromCharCode(...h);
+  switch (type) {
+    case "image/jpeg":
+      return h[0] === 255 && h[1] === 216 && h[2] === 255;
+    case "image/png":
+      return s.startsWith("\x89PNG\r\n\x1a\n");
+    case "image/gif":
+      return /^GIF8[79]a/.test(s);
+    case "image/webp":
+      return s.startsWith("RIFF") && s.slice(8, 12) === "WEBP";
+    case "video/webm":
+      return s.startsWith("\x1a\x45\xdf\xa3");
+    case "image/avif":
+      return s.slice(4, 8) === "ftyp" && /avi[fs]/.test(s);
+    case "video/quicktime":
+      return ["ftyp", "wide", "moov", "mdat", "free"].includes(s.slice(4, 8));
+    case "video/mp4":
+      return s.slice(4, 8) === "ftyp" && !/avi[fs]|heic|mif1/.test(s);
+    default:
+      return false;
+  }
+}
+export const transfers = new Hono<Bindings>();
+transfers.post("/cancel", async (c) => {
+  check(!c.var.guest, "Only the album owner can cancel transfers.", 403);
+  const { id } = await body(c, z.object({ id: uid }));
+  changed(
+    await sql(
+      c.env,
+      "UPDATE media SET state='purge',expiry=0 WHERE id=? AND owner=? AND state='pending'",
+      id,
+      c.var.owner,
+    ).run(),
+  );
+  c.executionCtx.waitUntil(collect(c.env, c.var.owner));
+  return c.json({ ok: true });
+});
+transfers.post("/uploads", async (c) => {
+  const a = await body(c, draft);
+  const g = c.var.guest,
+    owner = c.var.owner,
+    env = c.env;
+  uploading(c, a.album);
+  check(!g || !a.legacy, "Import requires an owner.", 403);
+  await rate(c, "files", 120, 60);
+  const parent = await sql(
+    env,
+    "SELECT imported,sampleRef FROM albums WHERE owner=? AND id=? AND trashedAt IS NULL",
+    owner,
+    a.album,
+  ).first();
+  check(parent, "Album unavailable.", 404);
+  check(
+    !a.legacy || parent.imported === 1 || parent.sampleRef,
+    "Not an imported album.",
+    403,
+  );
+  const secret = await hash(a.secret);
+  const prior = await sql(
+    env,
+    "SELECT * FROM media WHERE album=? AND owner=? AND digest=?",
+    a.album,
+    owner,
+    a.digest,
+  ).first<FileRow>();
+  if (prior) {
+    const same = prior.secret === secret && prior.epoch === (g?.epoch ?? null);
+    if (
+      prior.state === "ready" &&
+      (same || (a.legacy && prior.imported === a.legacy.id))
+    )
+      return c.json({ id: prior.id, done: true });
+    if (
+      prior.state === "pending" &&
+      same &&
+      prior.expiry > now() &&
+      prior.size === a.size &&
+      prior.type === a.type &&
+      prior.previewSize === a.previewSize
+    )
+      return c.json({ id: prior.id, next: JSON.parse(prior.parts).length });
+    if (!g && prior.state === "pending")
+      throw new Fault(
+        409,
+        "A transfer is incomplete. Retry on the original device or cancel it in Settings.",
+      );
+    if (!g && prior.state === "ready")
+      return c.json({
+        id: prior.id,
+        duplicate: true,
+        trashed: !!prior.trashedAt,
+      });
+    throw new Fault(409, "Duplicate or pending upload. Try another file.");
+  }
+  const id = random(),
+    m = a.legacy;
+  await sql(
+    env,
+    `INSERT INTO media (id,owner,album,name,type,size,previewSize,by,source,date,favorite,trashedAt,digest,epoch,secret,expiry,imported)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    id,
+    owner,
+    a.album,
+    a.name,
+    a.type,
+    a.size,
+    a.previewSize,
+    m?.by || a.by,
+    g ? "guest" : m?.source || "library",
+    m?.date || now(),
+    m?.favorite ? 1 : 0,
+    m?.trashedAt ?? null,
+    a.digest,
+    g?.epoch ?? null,
+    secret,
+    expiry(),
+    m?.id ?? null,
+  ).run();
+  return c.json({ id, next: 0 });
+});
+async function lock(c: Ctx, action: (f: FileRow) => Promise<Response>) {
+  const id = uid.parse(c.req.param("id")),
+    f = await existing(c, id),
+    env = c.env;
+  check(
+    f &&
+      f.secret === (await hash(uid.parse(c.req.header("X-Upload-Key")))) &&
+      f.epoch === (c.var.guest?.epoch ?? null),
+    invalid,
+    403,
+  );
+  uploading(c, f.album);
+  if (f.state === "ready") return c.json({ done: true, id });
+  const lease = now() + 300000;
+  const locked = await sql(
+    env,
+    `UPDATE media SET lease=? WHERE id=? AND owner=? AND state='pending' AND expiry>? AND lease<? AND EXISTS
+ (SELECT 1 FROM albums WHERE id=media.album AND owner=media.owner AND trashedAt IS NULL AND (media.epoch IS NULL OR (uploadsPaused=0 AND epoch=media.epoch))) RETURNING *`,
+    lease,
+    id,
+    c.var.owner,
+    now(),
+    now(),
+  ).first<FileRow>();
+  check(locked, "This upload is busy, expired or paused. Retry shortly.", 409);
+  try {
+    return await action(locked);
+  } finally {
+    await sql(
+      env,
+      "UPDATE media SET lease=0 WHERE id=? AND lease=?",
+      id,
+      lease,
+    ).run();
+  }
+}
+async function data(c: Ctx, size: number) {
+  check(
+    c.req.header("Content-Type") === "application/octet-stream" &&
+      Number(c.req.header("Content-Length")) === size,
+    "Incomplete upload.",
+    400,
+  );
+  const bytes = await c.req.arrayBuffer();
+  check(bytes.byteLength === size, "Incomplete upload.");
+  return bytes;
+}
+transfers.put("/uploads/:id/part/:part", async (c) =>
+  lock(c, async (f) => {
+    const env = c.env,
+      index = Number(c.req.param("part")),
+      parts: Part[] = JSON.parse(f.parts);
+    check(
+      Number.isInteger(index) &&
+        index >= 0 &&
+        index * chunk < f.size &&
+        index <= parts.length,
+      "Unexpected upload part.",
+    );
+    const digest = hex.parse(c.req.header("X-Part-Hash"));
+    if (index < parts.length) {
+      check(parts[index].hash === digest, "Part changed.", 409);
+      return c.json({ next: parts.length });
+    }
+    const bytes = await data(c, Math.min(f.size - index * chunk, chunk));
+    check((await hash(bytes)) === digest, "File changed. Select it again.");
+    check(
+      index > 0 || matches(f.type, bytes),
+      "File type does not match its contents.",
+      415,
+    );
+    const multi = f.size > chunk;
+    if (multi && !f.upload) {
+      f.upload = await startParts(env, f, f.type);
+      await sql(
+        env,
+        "UPDATE media SET upload=? WHERE id=?",
+        f.upload,
+        f.id,
+      ).run();
+    }
+    const query: Record<string, string> = multi
+      ? { uploadId: f.upload!, partNumber: String(index + 1) }
+      : {};
+    const r = await b2(env, f, "PUT", query, bytes, {
+      "Content-Type": f.type,
+      "x-amz-content-sha256": digest,
+    });
+    storageOk(r);
+    const etag = r.headers.get("etag") || "";
+    await r.body?.cancel();
+    check(
+      /^"?[A-Za-z0-9._-]{8,130}"?$/.test(etag),
+      "Missing storage receipt.",
+      503,
+    );
+    parts.push({ etag, hash: digest });
+    await sql(
+      env,
+      "UPDATE media SET parts=?,expiry=? WHERE id=?",
+      JSON.stringify(parts),
+      expiry(),
+      f.id,
+    ).run();
+    return c.json({ next: parts.length });
+  }),
+);
+transfers.put("/uploads/:id/finish", async (c) =>
+  lock(c, async (f) => {
+    const env = c.env,
+      parts: Part[] = JSON.parse(f.parts);
+    check(
+      parts.length === Math.ceil(f.size / chunk) &&
+        (await hash(parts.map((p) => p.hash).join(""))) === f.digest,
+      "Some parts are missing. Select the original and retry.",
+    );
+    const bytes = await data(c, f.previewSize),
+      cut = Number(c.req.header("X-Thumb-Length"));
+    check(
+      Number.isInteger(cut) &&
+        cut > 0 &&
+        cut < bytes.byteLength &&
+        cut <= 500000,
+      "Invalid preview.",
+    );
+    const thumb = bytes.slice(0, cut),
+      preview = bytes.slice(cut);
+    check(
+      [thumb, preview].every((b) => matches("image/jpeg", b)),
+      "Invalid preview.",
+      415,
+    );
+    let stored = await head(env, f);
+    if (f.upload && !stored) {
+      await finishParts(
+        env,
+        f,
+        parts.map((p) => p.etag),
+      );
+      stored = await head(env, f);
+    }
+    check(
+      stored && stored.size === f.size,
+      "Could not verify the original. Retry shortly.",
+      503,
+    );
+    await rate(c, "preview-writes", 5000, 86400, "project");
+    const opts = { httpMetadata: { contentType: "image/jpeg" } };
+    await Promise.all([
+      env.PREVIEWS.put(f.id + "/thumb", thumb, opts),
+      env.PREVIEWS.put(f.id + "/preview", preview, opts),
+    ]);
+    const r = await sql(
+      env,
+      "UPDATE media SET state='ready',versionId=?,upload=NULL,parts='[]',expiry=0 WHERE id=? AND lease=? AND state='pending'",
+      stored.version,
+      f.id,
+      f.lease,
+    ).run();
+    check(r.meta.changes, invalid, 409);
+    return c.json({ done: true, id: f.id });
+  }),
+);
+transfers.get("/files/:id/:size", async (c) => {
+  const id = uid.parse(c.req.param("id")),
+    size = z.enum(["original", "thumb", "preview"]).parse(c.req.param("size"));
+  const f = await existing(c, id),
+    g = c.var.guest;
+  check(f && f.state === "ready", "File unavailable.", 404);
+  if (g)
+    check(
+      g.id === f.album &&
+        !f.trashedAt &&
+        (g.role === "view" || (g.cover === id && size === "thumb")),
+      "File unavailable.",
+      404,
+    );
+  const headers = new Headers({
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Cross-Origin-Resource-Policy": "same-origin",
+  });
+  if (size !== "original") {
+    await rate(c, "preview-reads", 60000, 86400, "project");
+    const item = await c.env.PREVIEWS.get(id + "/" + size);
+    check(item, "Preview unavailable.", 404);
+    headers.set("Content-Type", "image/jpeg");
+    return new Response(item.body, { headers });
+  }
+  await rate(c, "originals", 240);
+  const range = c.req.header("Range");
+  if (range) check(/^bytes=\d{1,12}-\d{0,12}$/.test(range), "Invalid range.");
+  const r = await b2(
+    c.env,
+    f,
+    "GET",
+    { versionId: f.versionId! },
+    undefined,
+    range ? { Range: range } : {},
+  );
+  if (r.status === 416)
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": "bytes */" + f.size },
+    });
+  storageOk(r);
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Content-Type", f.type);
+  headers.set(
+    "Content-Disposition",
+    "attachment; filename*=UTF-8''" +
+      encodeURIComponent(f.name).replace(/'/g, "%27"),
+  );
+  for (const h of ["Content-Length", "Content-Range"])
+    if (r.headers.has(h)) headers.set(h, r.headers.get(h)!);
+  if (!range)
+    check(
+      Number(r.headers.get("Content-Length")) === f.size,
+      "Incomplete original.",
+      503,
+    );
+  return new Response(r.body, { headers, status: r.status });
+});
+export async function collect(env: Env, owner?: string) {
+  const time = now();
+  if (!owner)
+    await env.DB.batch([
+      sql(
+        env,
+        "UPDATE media SET state='purge' WHERE id IN (SELECT id FROM media WHERE state='pending' AND expiry<? AND lease<? LIMIT 50)",
+        time,
+        time,
+      ),
+      ...["limits", "session", "verification"].map((t) =>
+        sql(
+          env,
+          "DELETE FROM " +
+            t +
+            " WHERE id IN (SELECT id FROM " +
+            t +
+            " WHERE " +
+            (t === "limits" ? "ends" : "expiresAt") +
+            "<? LIMIT 500)",
+          time,
+        ),
+      ),
+    ]);
+  const jobs = await sql(
+    env,
+    "SELECT id FROM media WHERE state='purge' AND lease<? AND expiry<=?" +
+      (owner ? " AND owner=?" : "") +
+      " LIMIT 6",
+    time,
+    time,
+    ...(owner ? [owner] : []),
+  ).all<{ id: string }>();
+  for (const { id } of jobs.results) {
+    const f = await sql(
+      env,
+      "UPDATE media SET lease=? WHERE id=? AND state='purge' AND lease<? RETURNING *",
+      now() + 300000,
+      id,
+      now(),
+    ).first<FileRow>();
+    if (!f) continue;
+    try {
+      await erase(env, f);
+      await env.PREVIEWS.delete([id + "/thumb", id + "/preview"]);
+      await sql(
+        env,
+        "DELETE FROM media WHERE id=? AND state='purge'",
+        id,
+      ).run();
+    } catch {
+      await sql(
+        env,
+        "UPDATE media SET expiry=? WHERE id=?",
+        now() + 1800000,
+        id,
+      ).run();
+      console.warn({ event: "cleanup_retry" });
+    }
+  }
+}

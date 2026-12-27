@@ -69,7 +69,14 @@ function Full({
 }) {
   // The parent keys each frame by immutable ID. Liking it shouldn't reload a video.
   const m = useRef(file).current;
-  const [url, set] = useState(m.url),
+  const [url, set] = useState(
+      m.url ||
+        (m.remote &&
+          m.remote +
+            (kind(m) === "Video" || m.type === "image/gif"
+              ? "/original"
+              : "/preview")),
+    ),
     [ready, reveal] = useState(false),
     [error, setError] = useState(false);
   const thumb = useSource(!ready ? m.thumb : undefined);
@@ -88,7 +95,7 @@ function Full({
     };
   }, [url, play, stop]);
   useEffect(() => {
-    if (m.url) return;
+    if (m.url || m.remote) return;
     let src = "",
       live = true;
     original(m)
@@ -181,7 +188,7 @@ export function Confirm({
       <div className="decisionBody">
         <p>{body}</p>
         {error && (
-          <p role="alert">Couldn’t delete this. Check your browser storage.</p>
+          <p role="alert">Couldn’t delete this. Refresh and try again.</p>
         )}
         <div className="sheetActions">
           <button className="quietAction" data-dismiss-sheet disabled={busy}>

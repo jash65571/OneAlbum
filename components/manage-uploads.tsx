@@ -1,4 +1,5 @@
 "use client";
+import { cloud } from "./data";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
@@ -129,7 +130,13 @@ export function ManageUploads({
           <span>
             Guest uploads
             <small aria-live="polite">
-              {paused ? "Paused in this browser" : "Open in this browser"}
+              {cloud
+                ? paused
+                  ? "Paused for everyone"
+                  : "Open to guests with the link"
+                : paused
+                  ? "Paused in this browser"
+                  : "Open in this browser"}
             </small>
           </span>
           <i aria-hidden="true" />

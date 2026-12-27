@@ -1,5 +1,8 @@
 "use client";
-import { useState, useRef } from "react";
+import { cloud } from "./data";
+import { AccountSettings } from "./account";
+import { preference } from "./store";
+import { useState, useRef, useEffect } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -13,14 +16,24 @@ import { useStore, theme, change, notify } from "./store";
 import { Roll } from "./print";
 import { initials } from "./circle";
 import { bytes } from "./model";
-export function Portrait({ name }: { name: string }) {
+export function Portrait({
+  name,
+  compact = false,
+}: {
+  name: string;
+  compact?: boolean;
+}) {
   const hue =
     Array.from(name.trim()).reduce((sum, v) => sum + v.codePointAt(0)!, 0) %
     360;
   return (
-    <span className="portrait" aria-hidden="true">
+    <span
+      className="portrait"
+      data-initials={compact ? initials(name) : undefined}
+      aria-hidden="true"
+    >
       <span style={{ filter: "hue-rotate(" + hue + "deg)" }} />
-      {initials(name)}
+      {!compact && initials(name)}
     </span>
   );
 }
@@ -29,13 +42,17 @@ export function Preferences({ tour }: { tour: () => void }) {
     [value, set] = useState(name),
     [editing, edit] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!editing) set(name);
+  }, [name, editing]);
   const local = [...media, ...trash].filter((m) => !m.url);
   const storage = local.reduce((n, m) => n + m.size, 0);
   const videos = local.filter((m) => m.type.startsWith("video")).length;
-  function save() {
+  async function save() {
     try {
       const clean = value.trim();
-      localStorage.setItem("oa-name", clean);
+      if (cloud) await preference({ name: clean });
+      else localStorage.setItem("oa-name", clean);
       change({ name: clean });
       set(clean);
       edit(false);
@@ -128,13 +145,13 @@ export function Preferences({ tour }: { tour: () => void }) {
         </section>
         <section>
           <div>
-            <h2>On this device</h2>
+            <h2>{cloud ? "In your library" : "On this device"}</h2>
             <p>
               Includes files in{" "}
               <Link className="underline" href="/library/?view=trash">
                 Trash
               </Link>
-              . Keep backups before clearing browser data.
+              . Keep a separate backup of important originals.
             </p>
           </div>
           <div className="dataUnits">
@@ -151,6 +168,7 @@ export function Preferences({ tour }: { tour: () => void }) {
             ))}
           </div>
         </section>
+        <AccountSettings />
         <div className="settingsLinks">
           <button onClick={tour}>
             <Roll text="Start tour" />

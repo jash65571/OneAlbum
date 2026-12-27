@@ -1,4 +1,7 @@
 "use client";
+import { cloud } from "./data";
+import { SignIn } from "./account";
+import { refresh } from "./store";
 import { memo, useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -186,6 +189,7 @@ const Collection = memo(function Collection({
     show("");
     files([]);
   };
+  const useProfile = useStore((s) => s.profile);
   const trashed = useStore(
     (s) => s.trash.filter((m) => m.album === a.id).length,
   );
@@ -229,8 +233,12 @@ const Collection = memo(function Collection({
               {a.sample ? (
                 <Book a={a} item={coverItem(a, items)} />
               ) : (
-                <button aria-label="Edit cover" onClick={() => show("edit")}>
-                  <Book a={a} item={coverItem(a, items)} />
+                <button
+                  aria-label="Edit cover"
+                  aria-description={a.name}
+                  onClick={() => show("edit")}
+                >
+                  <Book decorative a={a} item={coverItem(a, items)} />
                 </button>
               )}
             </motion.div>
@@ -280,7 +288,11 @@ const Collection = memo(function Collection({
       ) : (
         <Empty
           title="Add the first photo"
-          desc="Choose photos and videos or drop them here. Your originals stay in this browser."
+          desc={
+            cloud
+              ? "Choose photos and videos or drop them here. Share an invitation to collect more."
+              : "Choose photos and videos or drop them here. Your originals stay in this browser."
+          }
           icon={<Upload />}
         >
           <button className="pill outline" onClick={() => show("add")}>
@@ -288,8 +300,12 @@ const Collection = memo(function Collection({
           </button>
         </Empty>
       )}
-      {pop === "add" && (
-        <UploadForm album={a} close={close} initial={initial} />
+      {pop === "add" && cloud && !useProfile ? (
+        <SignIn close={close} />
+      ) : (
+        pop === "add" && (
+          <UploadForm album={a} close={close} initial={initial} />
+        )
       )}
       {pop === "edit" && <AlbumForm album={a} close={close} />}
       {pop === "share" && <Share a={a} items={items} close={close} />}
@@ -466,8 +482,18 @@ function Browse({
 export default function Studio() {
   const params = useSearchParams(),
     router = useRouter();
-  const { albums, media, circles, ready, error, name, trash, removedAlbums } =
-    useStore();
+  const {
+    albums,
+    media,
+    circles,
+    ready,
+    error,
+    name,
+    trash,
+    removedAlbums,
+    profile,
+    syncIssue,
+  } = useStore();
   const [pop, show] = useState(""),
     [small, collapse] = useState(false),
     [menu, toggle] = useState(false);
@@ -587,6 +613,11 @@ export default function Studio() {
                 href={url(k)}
                 id={k === "circles" ? "circleTab" : undefined}
                 title={label}
+                aria-description={
+                  k === "trash" && trashCount
+                    ? `${trashCount} in Trash`
+                    : undefined
+                }
                 aria-label={label}
                 aria-current={key === k ? "page" : undefined}
                 className={key === k ? "active" : ""}
@@ -604,7 +635,11 @@ export default function Studio() {
                 <Icon />
                 <Roll text={label} />
                 {k === "trash" && !!trashCount && (
-                  <span className="trashCounter">{trashCount}</span>
+                  <span
+                    className="trashCounter"
+                    aria-hidden="true"
+                    data-count={trashCount}
+                  />
                 )}
                 {key === k && (
                   <motion.span
@@ -647,22 +682,37 @@ export default function Studio() {
               className={"identityLink " + (key === "settings" ? "active" : "")}
               aria-current={key === "settings" ? "page" : undefined}
             >
-              <Portrait name={name} />
+              <Portrait compact name={name} />
               <Roll text="Settings" />
               <Settings />
             </Link>
           </div>
         </aside>
         <main className="desk" key={params.toString()}>
+          {syncIssue && (
+            <p className="syncIssue" role="alert">
+              {syncIssue}{" "}
+              <button className="underline" onClick={() => refresh()}>
+                Retry
+              </button>
+            </p>
+          )}
           {!ready ? (
             <p role="status">Opening library…</p>
           ) : error ? (
-            <p role="alert">{error}</p>
+            <p role="alert">
+              {error}{" "}
+              <button className="underline" onClick={() => refresh()}>
+                Retry
+              </button>
+            </p>
+          ) : cloud && !profile && key !== "samples" ? (
+            <SignIn inline />
           ) : !title || (aid && !a) || (cid && !circle) ? (
             <Empty
               heading="h1"
               title="Unavailable here"
-              desc="Check the link or open it in the browser where you created the album or circle."
+              desc="Check the link or open the library where you created the album or circle."
             >
               <Link className="pill solid" href="/library/">
                 My albums

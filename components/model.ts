@@ -1,6 +1,12 @@
 import type { Finish } from "./colors";
 import { brand, photos, samples } from "./data";
 export type Album = {
+  version?: number;
+  host?: string;
+  shape?: string;
+  reserved?: number;
+  imported?: number;
+  sampleRef?: string;
   trashedAt?: number;
   uploadsPaused?: boolean;
   id: string;
@@ -27,10 +33,16 @@ export type Media = {
   alt?: string;
   url?: string;
   poster?: string;
-  thumb?: Blob;
+  thumb?: Blob | string;
+  remote?: string;
   favorite?: boolean;
 };
-export type Circle = { id: string; name: string; color?: Finish };
+export type Circle = {
+  version?: number;
+  id: string;
+  name: string;
+  color?: Finish;
+};
 export const types = [
   "Trip",
   "Wedding",

@@ -1,0 +1,46 @@
+# AlbumDays operations
+
+The Worker serves static pages under `/OneAlbum/`, redirects the root there, and handles `/api/` on the same origin. No third-party session cookies, public storage buckets, cross-origin API permissions or image transformation subscription are required.
+
+## Storage and permissions
+
+- Hono checks the request origin and protects changes with an origin check and a custom header. Better Auth uses resident passkeys, mandatory user verification and a session cookie. The email column contains a server-generated internal identifier. There is no email or password sign-in. Session lifetime is 30 days. Reauthenticate within 15 minutes of sensitive account actions.
+- Drizzle maps Better Auth and library records. D1 binds owners on every query. Atomic batches and SQL triggers enforce limits, stale selections and grant validity. The SQL files in `migrations/` are authoritative. Apply new numbered files in order. Keep deployed migrations immutable.
+- A signed invitation grants only its album and role for at most 90 days. The client exchanges the URL fragment for a scoped, HttpOnly cookie. Collection links allow sending files and fetching the selected cover thumbnail. View links allow original downloads. Never log or share invitation tokens, session cookies, authentication payloads or recovery codes. A paused album blocks guest writes. Revocation and moving an album to Trash invalidate existing invitations.
+- Browsers generate JPEG previews and compute SHA-256 part checksums. The Worker checks length, signatures and hashes, proxies bounded 8 MiB parts to private B2, verifies the stored size and version, then publishes private R2 thumbnails and previews. Originals are delivered by version, with byte ranges. Keep the B2 key restricted to the originals bucket. Files are private but the service processes them. Container signature checks are limited and do not constitute malware scanning.
+- Visible libraries and invitations check revisions at 12-second intervals. Changed snapshots page through 300 media records at a time. Guest URLs are access grants. Do not publish test URLs in logs or issue trackers.
+- Incomplete transfers resume on the original browser and expire after 24 hours of inactivity. The owner can cancel in Settings. Trash has no automatic expiration. Permanent removal revokes access and queues deletion of exact original versions, unfinished parts and both preview sizes. Cleanup runs after purge and every ten minutes. Failed cleanup retains the reservation and retries later. Watch for repeated `cleanup_retry` or `storage_response` events, storage growth without ready files and abandoned multipart uploads in B2. Never blindly empty a bucket to fix a failed job.
+
+## Release
+
+Use Node 24 with the lockfile and the repository's `cf` CLI. Authenticate a least-privilege Cloudflare account, verify the Workers subscription and shared usage, and check the existing D1 database and private R2 Standard bucket. Grant only the required deployment permissions. A dry run does not create resources.
+
+| Variable | Source |
+| --- | --- |
+| `NEXT_PUBLIC_CLOUD_ORIGIN` | Exact HTTPS origin without a trailing slash. Currently https://albumdays.jash65571.workers.dev |
+| `ALBUMDAYS_D1_ID` | The ID of the existing albumdays D1 database from the authorized account |
+| `ALBUMDAYS_PREVIEWS` | Optional override for the existing albumdays-previews bucket |
+| `ALBUMDAYS_CUSTOM_HOST`, `ALBUMDAYS_PREVIOUS_ORIGIN` | Set together during the domain move |
+| `ALBUMDAYS_SECRETS_FILE` | Optional absolute path to a private, short-lived JSON file outside the checkout for secret provisioning or rotation |
+
+The Worker secrets are `BETTER_AUTH_SECRET`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET` and `B2_REGION`. Provision all five together on the first deployment. Use a strong random authentication secret of at least 32 bytes. Preserve it across deployments and domain changes. Rotation invalidates sessions and guest grants. Secure backups of credentials separately. Never place private values in the public build, workflow output, source tree or shell history.
+
+1. From the reviewed revision, run `npm ci`. On Linux install Playwright Chromium. Set the deployment environment in the authorized shell.
+2. Use `npm run cloud:release` for a release. This runs tests, generates binding types, typechecks the Worker, builds and checks static content, validates resource bindings, dry-runs the package, applies D1 migrations, deploys without provisioning and probes the live routes. `npm run cloud:deploy` uses the existing build and checks it against the environment.
+3. Verify sign-in, an isolated guest upload, a view-only session, an exact-byte original download, link revocation and permanent cleanup with disposable media. Confirm no private asset can be retrieved anonymously.
+4. The cloud GitHub workflow uses read-only repository access and disposable test storage. Production publishing remains in the authenticated release environment. The Pages workflow publishes the compatibility site with `NEXT_PUBLIC_UPGRADE_ORIGIN`. Visitors with local records retain access. The `legacy=1` parameter forces the export route.
+
+If a deployment fails, inspect the failing step. For an application regression, restore a known compatible Worker version and its matching assets through Cloudflare. Check migration compatibility first. A Worker rollback does not restore D1 or deleted media. For data incidents, pause writes and reconcile D1 recovery points with actual private storage versions before reopening access. Maintain separate backups of important originals.
+
+## Capacity and costs
+
+The database reserves up to 1 GB per album, 2 GB and 10,000 files per account, 1,000 albums and 500 circles. Shared limits are 8 GB of originals and 4 GB of previews. Preview access is capped at 60,000 reads and 5,000 pairs of writes daily for the project. Authentication, file creation, owner writes and original downloads have additional rate limits. Providers can stop requests earlier. A failed transfer may temporarily count toward quota.
+
+Keep the [Backblaze data caps](https://www.backblaze.com/docs/cloud-storage-data-caps-and-alerts) at zero dollars. Monitor [Workers](https://developers.cloudflare.com/workers/platform/limits/), [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [R2](https://developers.cloudflare.com/r2/pricing/) usage across the entire account. The application cannot reserve an account-wide free allowance. Check remaining storage, operations and egress before onboarding a large event. Never enable billing or raise a limit without authorization.
+
+## Move to an owned domain
+
+1. Validate the hostname, zone access and DNS records with the owner. Keep the current Worker, D1 ID, buckets and secrets. Preserve `/OneAlbum/` for links. See [Cloudflare custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
+2. Set `ALBUMDAYS_CUSTOM_HOST` to the bare host, `NEXT_PUBLIC_CLOUD_ORIGIN` to its HTTPS origin and `ALBUMDAYS_PREVIOUS_ORIGIN` to the current Workers origin. Keep all three in future releases. The configuration keeps workers.dev enabled and the API restricts origins to this pair. Build and deploy. Verify DNS, TLS, static routing, generated canonical tags, sitemap, both origins and old QR links.
+3. Because [WebAuthn credentials are scoped to a relying party](https://www.w3.org/TR/webauthn-3/), sign in on the previous address, save a fresh recovery code, then use it on the new address. This creates a new passkey for the same library, removes old passkeys and signs out previous sessions. Save another recovery code and enroll any additional passkeys. Do not create a second account to migrate.
+4. Update the public links, both GitHub workflow origins and the Pages handoff after verification. New QR codes use the primary origin. Existing cloud invitations can be opened on the previous host until expiration or revocation. Keep the old site available for account access and browser exports.

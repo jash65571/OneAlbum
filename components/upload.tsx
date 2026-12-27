@@ -1,4 +1,5 @@
 "use client";
+import { cloud } from "./data";
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -89,6 +90,7 @@ export function UploadForm({
     initial.map((file, id) => ({ file: typedFile(file), id })),
   );
   const serial = useRef(initial.length);
+  const [percent, progress] = useState(0);
   const [results, mark] = useState<string[]>([]);
   const [phase, stage] = useState<"choose" | "adding" | "done">("choose");
   const input = useRef<HTMLInputElement>(null);
@@ -123,12 +125,14 @@ export function UploadForm({
     const out: string[] = [];
     for (const { file } of queue) {
       try {
+        progress(0);
         await addFile(
           file,
           album.id,
           by.trim() || (guest ? "Guest" : "Me"),
           undefined,
           guest,
+          progress,
         );
         out.push("Added");
       } catch (e) {
@@ -141,6 +145,7 @@ export function UploadForm({
         );
       }
       mark([...out]);
+      progress(0);
     }
     await refresh(true);
     stage("done");
@@ -149,7 +154,7 @@ export function UploadForm({
     ? "Added " + succeeded + " of " + count
     : "Add photos & videos";
   const canChoose = !busy && !done;
-  const remaining = Math.max(0, limit - used);
+  const remaining = Math.max(0, limit - (album.reserved ?? used));
   return (
     <Dialog
       title={title}
@@ -280,7 +285,14 @@ export function UploadForm({
                   </span>
                   <span className="queueFile">
                     <b title={file.name}>{file.name}</b>
-                    <small>{result || bytes(file.size)}</small>
+                    <small>
+                      {result ||
+                        (cloud && busy && i === results.length
+                          ? percent
+                            ? percent + "%"
+                            : "Preparing…"
+                          : bytes(file.size))}
+                    </small>
                   </span>
                   {canChoose ? (
                     <button
@@ -307,8 +319,20 @@ export function UploadForm({
             <progress
               aria-label="Files processed"
               max={count}
-              value={results.length}
+              value={results.length + percent / 100}
             />
+          )}
+          {cloud && done && succeeded !== count && (
+            <button
+              className="underline"
+              onClick={() => {
+                set(queue.filter((_, i) => results[i] !== "Added"));
+                mark([]);
+                stage("choose");
+              }}
+            >
+              Retry skipped files
+            </button>
           )}
           {canChoose && total > remaining && (
             <p className="capacityWarning" role="alert">
@@ -342,8 +366,14 @@ export function UploadForm({
         {!count && <small>JPG, PNG, WebP, AVIF, GIF, MP4, MOV, WebM</small>}
         <span title="Files in Trash count toward the 1 GB album limit">
           <Monitor />
-          This browser only <i />{" "}
-          {remaining === limit ? "1 GB" : bytes(remaining)} left in album
+          {cloud && guest ? (
+            "Sends originals to the host"
+          ) : (
+            <>
+              {cloud ? "Private storage" : "This browser only"} <i />{" "}
+              {remaining === limit ? "1 GB" : bytes(remaining)} left in album
+            </>
+          )}
         </span>
       </footer>
     </Dialog>

@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runtime } from "./runtime.mjs";
+import { launch, device, enroll, request } from "./support.mjs";
+import { randomUUID } from "node:crypto";
+test("Isolated passkey accounts, album permissions and guest invitations", async (t) => {
+  const { mf, db } = await runtime({ port: 8787 });
+  t.after(() => mf.dispose());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const owner = (await device(browser)).page,
+    other = (await device(browser)).page;
+  assert.equal(await enroll(owner), 200);
+  assert.equal(await enroll(other), 200);
+  const call = (url, data) => request(owner, "me/" + url, data);
+  const id = randomUUID(),
+    album = {
+      id,
+      name: "First album",
+      date: "2026-09-24",
+      type: "Trip",
+      cloth: ["#990000", "#770055"],
+    };
+  assert.equal((await call("album", album)).status, 200);
+  const first = await call("library");
+  assert.equal(first.body.albums.length, 1);
+  assert.equal(first.body.albums[0].epoch, undefined);
+  assert.deepEqual((await request(other, "me/library")).body.albums, []);
+  assert.equal(
+    (await request(other, "me/album", { ...album, version: 1 })).status,
+    409,
+  );
+  assert.equal((await request(other, "me/invite", { id })).status, 409);
+  const circle = { id: randomUUID(), name: "Family", color: "#445566" };
+  assert.equal(
+    (await call("circle", { circle, previous: [], chosen: [id] })).status,
+    200,
+  );
+  assert.equal((await call("library")).body.albums[0].circle, circle.id);
+  const link = (await call("invite", { id })).body;
+  const guest = await browser.newPage();
+  await guest.goto("http://localhost:8787/api/test");
+  const route = "g/" + id + "/upload/";
+  assert.equal((await request(guest, "me/library")).status, 401);
+  assert.equal(
+    (await request(guest, route + "enter", { token: link.view })).status,
+    403,
+  );
+  assert.equal(
+    (await request(guest, route + "enter", { token: link.upload })).status,
+    200,
+  );
+  assert.deepEqual((await request(guest, route + "library")).body.media, []);
+  assert.equal(
+    (await call("guest-access", { id, enabled: false })).status,
+    200,
+  );
+  assert.equal(
+    (await request(guest, route + "library")).body.albums[0].uploadsPaused,
+    true,
+  );
+  assert.equal((await call("invite", { id, reset: true })).status, 200);
+  assert.equal((await request(guest, route + "library")).status, 403);
+  const books = [{ id }],
+    del = { action: "trash", books, files: [] };
+  const moved = await call("files", del);
+  assert.equal(moved.status, 200);
+  assert.equal((await call("files", del)).status, 409);
+  assert.equal(
+    (
+      await call("files", {
+        ...del,
+        action: "restore",
+        books: [{ id, trashedAt: moved.body.when }],
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await call("remove-circle", { id: circle.id })).status, 200);
+  const recovery = await call("recovery", {});
+  assert.equal(recovery.status, 200);
+  const transfer = (await device(browser)).page;
+  assert.equal(await enroll(transfer, recovery.body.code), 200);
+  assert.equal((await request(transfer, "me/library")).body.albums[0].id, id);
+  assert.equal((await call("library")).status, 401);
+  assert.equal(
+    (
+      await db
+        .prepare("SELECT count(*) AS n FROM passkey WHERE userId=?")
+        .bind(first.body.profile.id)
+        .first()
+    ).n,
+    1,
+  );
+  const retry = (await device(browser)).page;
+  assert.notEqual(await enroll(retry, recovery.body.code), 200);
+  assert.equal((await db.prepare("SELECT count(*) n FROM user").first()).n, 2);
+});

@@ -344,12 +344,47 @@ export function Dialog({
     </dialog>
   );
 }
+import { cloud, upgradeOrigin, base } from "./data";
+import { SignIn } from "./account";
 import { AlbumForm } from "./editor";
 export { AlbumForm };
 export function Controller() {
-  const { toast, undo, modal: active } = useStore(),
+  const {
+      toast,
+      undo,
+      modal: active,
+      profile,
+      ready,
+      error,
+      albums,
+      removedAlbums,
+      media,
+      circles,
+      trash,
+    } = useStore(),
     path = usePathname();
-  useEffect(start, []);
+  useEffect(start, [cloud && path.includes("guest")]);
+  const legacy = Boolean(
+    !cloud && upgradeOrigin && ready && !error && !path.includes("guest"),
+  );
+  const hasData = !!(
+    albums.length ||
+    removedAlbums.length ||
+    circles.length ||
+    trash.length ||
+    media.some((m) => !m.url || m.favorite)
+  );
+  useEffect(() => {
+    if (!legacy || hasData || location.hostname !== "jash65571.github.io")
+      return;
+    const params = new URLSearchParams(location.search);
+    if (params.has("legacy") || params.has("album") || params.has("circle"))
+      return;
+    const safe = new URL(upgradeOrigin);
+    safe.pathname = location.pathname;
+    if (params.get("view")) safe.searchParams.set("view", params.get("view")!);
+    location.replace(safe);
+  }, [legacy, hasData, path]);
   useEffect(() => {
     modal();
     function key(e: KeyboardEvent) {
@@ -367,7 +402,25 @@ export function Controller() {
   }, [path]);
   return (
     <>
-      {active === "create" && <AlbumForm />}
+      {legacy && hasData && (
+        <aside className="moveLibrary">
+          This copy is saved in this browser.{" "}
+          <Link href="/library/?view=settings&legacy=1#transfer">
+            Export library
+          </Link>{" "}
+          <a href={upgradeOrigin + base + "/library/"}>
+            Open cloud library <ArrowUpRight size={16} />
+          </a>
+        </aside>
+      )}
+      {cloud &&
+      ready &&
+      !profile &&
+      (active === "signin" || active === "create") ? (
+        <SignIn close={() => modal()} />
+      ) : (
+        active === "create" && (!cloud || profile) && <AlbumForm />
+      )}
       {active === "search" && <Palette />}
       <div aria-live="polite" className={"toast " + (toast ? "shown" : "")}>
         {toast && <Check />}

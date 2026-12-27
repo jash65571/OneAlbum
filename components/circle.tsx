@@ -155,7 +155,12 @@ export function CircleForm({ c, close }: { c?: Circle; close: () => void }) {
     try {
       await Promise.all([
         saveCircle(
-          { id: c?.id || crypto.randomUUID(), name: name.trim(), color },
+          {
+            version: c?.version,
+            id: c?.id || crypto.randomUUID(),
+            name: name.trim(),
+            color,
+          },
           previous,
           selected,
         ),
@@ -170,7 +175,7 @@ export function CircleForm({ c, close }: { c?: Circle; close: () => void }) {
       notify(c ? "Circle updated" : "Circle created");
     } catch {
       run(false);
-      fail("Could not save this circle. Check browser storage.");
+      fail("Could not save this circle. Refresh and try again.");
     }
   }
   return (

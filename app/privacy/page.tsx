@@ -1,3 +1,4 @@
+import { cloud } from "@/components/data";
 import { Reading, meta } from "@/components/reading";
 export const metadata = meta(
   "Privacy",
@@ -8,29 +9,58 @@ export default function Page() {
   return (
     <Reading
       name="Privacy"
-      lead="AlbumDays keeps your library in the browser you use to create it."
-      sections={[
-        [
-          "Your library",
-          "Original files, previews, favorites, contributor names, circles and album details are saved in IndexedDB on this device. Your theme, grid preference, QR choices and optional display name use local storage. Anyone using the same browser profile can open this library. Use your own device and keep separate backups.",
-        ],
-        [
-          "Guest links",
-          "A QR code contains the guest link. Anyone with the link can read the album title, identifier, cover colors, preset artwork number and optional host name. The link includes no private cover photo. Public example galleries contain generated photos and videos. Files you add to those galleries stay local.",
-        ],
-        [
-          "File sharing",
-          "When you share files, you choose the recipient and app. Original files may contain location, time and device details. The app you choose handles the transfer under its own privacy settings. AlbumDays cannot remove copies you have already sent.",
-        ],
-        [
-          "Site requests",
-          "GitHub Pages hosts this site and receives standard web requests including the page address and network information. AlbumDays uses no advertising trackers or third-party analytics. The site serves its own fonts, examples and scripts.",
-        ],
-        [
-          "Removing data",
-          "Moving files or albums to Trash keeps them in this browser until you restore them, choose Delete forever or empty Trash. Clearing site data removes the local library and preferences. It does not remove copies you downloaded or sent to others.",
-        ],
-      ]}
+      lead={
+        cloud
+          ? "You choose what to share. Your library is private by default."
+          : "AlbumDays keeps your library in the browser you use to create it."
+      }
+      sections={
+        cloud
+          ? [
+              [
+                "Your library",
+                "AlbumDays uses Cloudflare Workers, D1 and R2 for your account, album details, contributor names, favorites and previews. Original files are held in private Backblaze B2 storage in the United States. The service can process files to provide access and downloads. Keep your own backups.",
+              ],
+              [
+                "Sign-in and preferences",
+                "We store your passkey public credentials and a digest of your recovery code. Your device keeps the private key. Session cookies expire within 30 days. Guest access cookies last up to one day. Theme, layout and temporary resume information use browser storage. Sign out on shared devices.",
+              ],
+              [
+                "Guest links",
+                "Anyone with a collection link can see the album title, optional host and selected cover and send originals to the host. A view link lets anyone with it browse and download originals, including embedded camera or location details. Links expire in 90 days. Hosts can revoke all links or pause uploads. Contributor names are self-reported.",
+              ],
+              [
+                "Service requests",
+                "Cloudflare processes connection information and sampled operational diagnostics. Short-lived traffic counters help prevent abuse. We do not sell your photos or use advertising trackers. Information may be processed outside your country.",
+              ],
+              [
+                "Removing data",
+                "Trash is kept until restored or permanently deleted. Permanent deletion immediately removes library access and queues storage cleanup. Incomplete uploads expire after 24 hours. Provider backups can retain data for their recovery window. You can delete your account in Settings after removing your files. Previously exported or shared copies are unaffected.",
+              ],
+            ]
+          : [
+              [
+                "Your library",
+                "Original files, previews, favorites, contributor names, circles and album details are saved in IndexedDB on this device. Your theme, grid preference, QR choices and optional display name use local storage. Anyone using the same browser profile can open this library. Use your own device and keep separate backups.",
+              ],
+              [
+                "Guest links",
+                "A QR code contains the guest link. Anyone with the link can read the album title, identifier, cover colors, preset artwork number and optional host name. The link includes no private cover photo. Public example galleries contain generated photos and videos. Files you add to those galleries stay local.",
+              ],
+              [
+                "File sharing",
+                "When you share files, you choose the recipient and app. Original files may contain location, time and device details. The app you choose handles the transfer under its own privacy settings. AlbumDays cannot remove copies you have already sent.",
+              ],
+              [
+                "Site requests",
+                "GitHub Pages hosts this site and receives standard web requests including the page address and network information. AlbumDays uses no advertising trackers or third-party analytics. The site serves its own fonts, examples and scripts.",
+              ],
+              [
+                "Removing data",
+                "Moving files or albums to Trash keeps them in this browser until you restore them, choose Delete forever or empty Trash. Clearing site data removes the local library and preferences. It does not remove copies you downloaded or sent to others.",
+              ],
+            ]
+      }
     />
   );
 }

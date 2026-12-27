@@ -39,9 +39,12 @@ export function Avatar({ name }: { name: string }) {
     0,
   );
   return (
-    <span style={tint(color)} className="personMark" aria-hidden="true">
-      {initials(name)}
-    </span>
+    <span
+      style={tint(color)}
+      className="personMark"
+      data-initials={initials(name)}
+      aria-hidden="true"
+    />
   );
 }
 function Prints({
@@ -475,7 +478,7 @@ export function Review({
         {local.length === files.length ? " · " + fileSize(files) : ""}
         {confirm
           ? trash
-            ? ". This will permanently delete the selected originals from this browser."
+            ? ". This will permanently delete the selected originals from your library."
             : ". You can restore " +
               (files.length === 1 ? "this file" : "these files") +
               " to " +

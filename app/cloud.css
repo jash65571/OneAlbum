@@ -1,0 +1,220 @@
+.portrait[data-initials]::before,
+.personMark[data-initials]::after {
+  content: attr(data-initials);
+}
+.trashCounter[data-count]::after {
+  content: attr(data-count);
+}
+.binding [data-print]::after {
+  content: attr(data-print);
+}
+body:has(.accountTools) .moveLibrary {
+  display: none;
+}
+.moveLibrary {
+  position: fixed;
+  z-index: 20;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink);
+  background: var(--surface);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 36px #0002;
+}
+.moveLibrary a {
+  display: flex;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.studio:has(.accountTools) .desk {
+  padding-bottom: 145px;
+}
+.accountStart {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(270px, 370px);
+  align-items: center;
+  gap: clamp(20px, 6vw, 95px);
+  max-width: 980px;
+  margin: clamp(40px, 10vh, 150px) auto;
+}
+.accountStart h1 {
+  font-size: clamp(38px, 4.5vw, 74px);
+  line-height: 1;
+  letter-spacing: -0.07em;
+  margin-bottom: 18px;
+}
+.accountArt {
+  position: relative;
+  width: 100%;
+  height: clamp(210px, 34vw, 390px);
+  pointer-events: none;
+}
+.accountArt .binding {
+  position: absolute;
+  width: 54%;
+  max-width: 230px;
+  top: 50%;
+  left: 24%;
+  transform: translateY(-50%) rotate(-13deg) translateX(-19%);
+  transition: transform 0.8s var(--e);
+}
+.accountArt .binding:last-child {
+  transform: translateY(-45%) rotate(10deg) translateX(18%);
+}
+.accountStart:hover .binding:last-child {
+  transform: translateY(-49%) rotate(6deg) translateX(22%);
+}
+.accountKeys,
+.accountKeys form,
+.accountTools {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.accountKeys p,
+.accountTools p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.accountKeys [role="alert"] {
+  color: var(--alert);
+}
+.accountKeys .pill {
+  width: 100%;
+  min-height: 48px;
+}
+.accountKeys input {
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+}
+.accountKeys .accountText {
+  font-size: 14px;
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.accountSheet .folioBody {
+  align-content: center;
+  justify-content: center;
+}
+.accountTools {
+  padding: 26px 0;
+  border-top: 1px solid var(--line);
+}
+.incomplete summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+.incomplete p {
+  overflow-wrap: anywhere;
+}
+.incomplete > .row {
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.incomplete > .row > .row {
+  gap: 15px;
+}
+.accountTools h2 {
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.accountTools .pill {
+  width: fit-content;
+  max-width: 100%;
+}
+.accountTools .row {
+  flex-wrap: wrap;
+}
+.accountLinks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px 24px;
+}
+.accountLinks button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  text-align: left;
+  transition: transform 0.25s var(--e);
+}
+.accountLinks button:hover {
+  transform: translateX(3px);
+}
+.accountConfirm {
+  min-width: 0;
+  background: var(--tint);
+  border-radius: 14px;
+  padding: 18px;
+}
+.accountConfirm .pill {
+  margin: 12px 8px 0 0;
+}
+.accountConfirm code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 14px 0;
+  user-select: all;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.syncIssue {
+  padding: 14px 0;
+  color: var(--alert);
+}
+.shareTools .newInvite {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 32px;
+}
+@media (max-width: 950px) {
+  .accountStart {
+    grid-template-columns: minmax(0, 370px);
+    justify-content: center;
+    gap: 16px;
+    margin: 10px auto;
+  }
+  .accountStart .accountArt {
+    height: 210px;
+    max-width: 255px;
+    margin: 0 auto;
+  }
+  .accountStart h1 {
+    font-size: 40px;
+  }
+}
+@media (max-width: 570px) {
+  .accountLinks {
+    grid-template-columns: 1fr;
+  }
+  .accountSheet .accountArt {
+    height: 175px;
+    max-width: 210px;
+    margin: auto;
+  }
+  .accountTools .row {
+    gap: 12px;
+  }
+}

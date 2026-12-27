@@ -5,7 +5,7 @@ import { Plus, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 export const metadata = meta(
   "Help center",
-  "Answers about guest links, local storage, albums, supported files and downloads.",
+  "Answers about guest links, storage, albums, supported files and downloads.",
   "help",
 );
 export default function Page() {

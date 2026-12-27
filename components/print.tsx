@@ -21,10 +21,10 @@ export function tint(n: Finish = 0) {
       : top,
   } as CSSProperties;
 }
-export function useSource(blob?: Blob) {
+export function useSource(blob?: Blob | string) {
   const [src, set] = useState("");
   useEffect(() => {
-    if (!blob) {
+    if (!blob || typeof blob === "string") {
       set("");
       return;
     }
@@ -32,7 +32,7 @@ export function useSource(blob?: Blob) {
     set(local);
     return () => URL.revokeObjectURL(local);
   }, [blob]);
-  return blob ? src : "";
+  return typeof blob === "string" ? blob : blob ? src : "";
 }
 export function coverItem(a: Album, media: Media[]) {
   const list = media.filter((m) => m.album === a.id);
@@ -42,6 +42,7 @@ export function coverItem(a: Album, media: Media[]) {
   );
 }
 export function Book({
+  decorative = false,
   a,
   item,
   source,
@@ -49,6 +50,7 @@ export function Book({
   pick,
   date,
 }: {
+  decorative?: boolean;
   a: Album;
   item?: Media;
   source?: string;
@@ -72,7 +74,11 @@ export function Book({
     <img key={image} src={image} alt="" draggable={false} decoding="async" />
   );
   return (
-    <div className="binding" style={tint(a.cloth)}>
+    <div
+      className="binding"
+      style={tint(a.cloth)}
+      aria-hidden={decorative || undefined}
+    >
       <div className="edges" />
       <div className="linen">
         <div
@@ -97,8 +103,12 @@ export function Book({
           )}
           <div className="emboss">
             {children || (
-              <span className="bookTitle" style={{ fontSize: font(a.name) }}>
-                {a.name}
+              <span
+                className="bookTitle"
+                data-print={decorative ? a.name : undefined}
+                style={{ fontSize: font(a.name) }}
+              >
+                {!decorative && a.name}
               </span>
             )}
           </div>
@@ -107,7 +117,12 @@ export function Book({
               {label}
             </button>
           ) : a.date ? (
-            <span className="bookDate">{label}</span>
+            <span
+              className="bookDate"
+              data-print={decorative ? label : undefined}
+            >
+              {!decorative && label}
+            </span>
           ) : (
             <svg
               className="bookDate bookImprint"

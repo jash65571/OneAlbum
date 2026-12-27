@@ -1,4 +1,5 @@
 "use client";
+import { preference } from "./store";
 import {
   useState,
   useEffect,
@@ -68,6 +69,7 @@ export function Gallery({
   const input = useRef<HTMLInputElement>(null);
   const origin = useRef<CSSProperties | undefined>(undefined);
   const albums = useStore((s) => s.albums);
+  const grid = useStore((s) => s.profile?.grid);
   const media = useStore((s) => s.media);
   const books = useMemo(
     () => new Map([...albums, ...demos].map((a) => [a.id, a])),
@@ -75,10 +77,10 @@ export function Gallery({
   );
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("oa-grid");
+      const saved = grid || localStorage.getItem("oa-grid");
       if (saved === "tight" || saved === "large") compact(saved);
     } catch {}
-  }, []);
+  }, [grid]);
   const { names, list, groups } = useMemo(() => {
     const names = new Map<string, number>();
     for (const m of items) names.set(m.by, (names.get(m.by) || 0) + 1);
@@ -243,6 +245,9 @@ export function Gallery({
                       title={sizeTitle}
                       onClick={() => {
                         compact(dense ? "large" : "tight");
+                        void preference({
+                          grid: dense ? "large" : "tight",
+                        }).catch(() => notify("Grid sync failed."));
                         try {
                           localStorage.setItem(
                             "oa-grid",
@@ -479,12 +484,13 @@ export function Gallery({
                           <button
                             className="byline"
                             disabled={active}
-                            aria-label={"Show files by " + m.by}
                             onClick={() => from(m.by)}
                           >
+                            <span className="sr-only">Show files by </span>
                             <Avatar name={m.by} />
                             <span>
                               {m.by}
+                              {trash ? " " : null}
                               {trash && (
                                 <small>Deleted {dateLabel(m.trashedAt!)}</small>
                               )}

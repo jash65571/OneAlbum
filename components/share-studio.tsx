@@ -1,4 +1,6 @@
 "use client";
+import { cloud, invite } from "./data";
+import { ownerApi } from "./cloud";
 import { useRef, useState, useEffect, type CSSProperties } from "react";
 import {
   Check,
@@ -98,11 +100,73 @@ export function Share({
     image = useRef<SVGSVGElement>(null),
     fileMenu = useRef<HTMLDivElement>(null),
     menuButton = useRef<HTMLButtonElement>(null);
-  const [host, sign] = useState("");
-  const href = guestHref(a, view, host);
+  const remote = cloud && !a.sample;
+  type Invite = {
+    upload: string;
+    view: string;
+    expires: number;
+    host: string;
+    shape?: Shape;
+  };
+  const [host, sign] = useState(a.host || ""),
+    [link, setLink] = useState<Invite>(),
+    [error, fail] = useState(""),
+    [reset, ask] = useState(false);
+  const [changed, dirty] = useState(0);
+  const signatures = useRef(Promise.resolve()),
+    last = useRef(0);
+  function persist() {
+    if (!remote || changed <= last.current) return signatures.current;
+    last.current = changed;
+    const next = signatures.current
+      .then(async () => {
+        await ownerApi("signature", { id: a.id, host, shape });
+      })
+      .catch(() => {
+        if (last.current === changed) last.current--;
+        announce("Could not sync the invitation. Try again.");
+      });
+    signatures.current = next;
+    return next;
+  }
+  async function issue(replace = false) {
+    fail("");
+    ask(false);
+    setLink(undefined);
+    try {
+      const next = await ownerApi<Invite>("invite", {
+        id: a.id,
+        reset: replace,
+      });
+      setLink(next);
+      if (!replace) {
+        sign(next.host);
+        if (next.shape) choose(next.shape);
+      }
+    } catch {
+      fail("Could not prepare the invitation.");
+    }
+  }
+  useEffect(() => {
+    if (remote) void issue();
+  }, [a.id, remote]);
+  useEffect(() => {
+    if (!remote || !changed) return;
+    const t = setTimeout(() => {
+      void persist();
+    }, 300);
+    return () => clearTimeout(t);
+  }, [changed, host, shape, remote, a.id]);
+  const href = remote
+    ? invite(a.id, view ? "view" : "upload") +
+      "#access=" +
+      (link?.[view ? "view" : "upload"] || "")
+    : guestHref(a, view, host);
   const url =
-    (typeof location === "undefined" ? site : location.origin + base) + href;
-  const canScan = !view || !!a.sample;
+    (remote || typeof location === "undefined"
+      ? site
+      : location.origin + base) + href;
+  const canScan = remote ? !!link : !view || !!a.sample;
   const action = view
     ? "Scan to view the gallery"
     : "Scan to share your photos";
@@ -125,6 +189,7 @@ export function Share({
     return () => clearTimeout(timer);
   }, [msg]);
   function dismiss() {
+    void persist();
     if (menu) {
       options(false);
       menuButton.current?.focus();
@@ -142,11 +207,13 @@ export function Share({
   }
   function select(value: Shape) {
     choose(value);
+    dirty((n) => n + 1);
     try {
       localStorage.setItem("oa-qr-" + a.id, value);
     } catch {}
   }
   async function copy() {
+    void persist();
     try {
       await navigator.clipboard.writeText(url);
       announce("Link copied");
@@ -156,6 +223,7 @@ export function Share({
   }
   async function exportCode(format: "svg" | "png") {
     if (!image.current || saving) return;
+    void persist();
     const name =
       brand + "-" + shape + (view ? "-gallery" : "-collect") + "." + format;
     options(false);
@@ -253,10 +321,15 @@ export function Share({
               Collect photos
             </button>
             <button aria-pressed={view} onClick={() => selectMode(true)}>
-              {a.sample ? "View only" : "Send originals"}
+              {a.sample || remote ? "View only" : "Send originals"}
             </button>
           </div>
-          {canScan ? (
+          {remote && !link ? (
+            <div className="qrChoices" role="status">
+              {error || "Preparing invitation…"}
+              {error && <button onClick={() => issue()}>Retry</button>}
+            </div>
+          ) : canScan ? (
             <div className="qrChoices">
               <div className="qrLabel">
                 <h3>QR shape</h3>
@@ -302,20 +375,48 @@ export function Share({
                     placeholder="Name on invite (optional)"
                     onChange={(e) => {
                       sign(e.target.value);
+                      dirty((n) => n + 1);
                       announce("");
                     }}
                   />
                 </label>
               )}
               <p className="shareInfo" key={String(view)}>
-                {view
-                  ? "Guests can see the public sample photos. Files you added stay in this browser."
-                  : a.uploadsPaused
-                    ? "Guest uploads are paused in this browser. Reopen them in Manage uploads. Other devices can still send files manually."
-                    : a.sample
-                      ? "Try an upload in your browser. Files you add stay on this device."
-                      : "Guests on other devices send files manually. The link includes the album title, cover style and optional host name."}
+                {remote
+                  ? view
+                    ? "Anyone with this link can view and download originals, including location data."
+                    : "Guests can see your cover and send originals directly. They cannot browse the album."
+                  : cloud
+                    ? "Sample invitation. Open a personal album to collect uploads."
+                    : view
+                      ? "Guests can see the public sample photos. Files you added stay in this browser."
+                      : a.uploadsPaused
+                        ? "Guest uploads are paused in this browser. Reopen them in Manage uploads. Other devices can still send files manually."
+                        : a.sample
+                          ? "Try an upload in your browser. Files you add stay on this device."
+                          : "Guests on other devices send files manually. The link includes the album title, cover style and optional host name."}
               </p>
+              {remote && link && (
+                <div className="row between flex-wrap">
+                  <small>
+                    Expires {new Date(link.expires).toLocaleDateString()}
+                  </small>
+                  {reset ? (
+                    <>
+                      <button className="newInvite" onClick={() => ask(false)}>
+                        Cancel
+                      </button>
+                      <button className="newInvite" onClick={() => issue(true)}>
+                        Revoke all links
+                      </button>
+                    </>
+                  ) : (
+                    <button className="newInvite" onClick={() => ask(true)}>
+                      Reset guest links
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="sendRow">
                 <button className="pill solid" onClick={copy}>
                   {msg === "Link copied" ? (
@@ -381,10 +482,16 @@ export function Share({
                 />
               ) : null}
               <footer>
-                <Link href={href} onClick={close}>
+                <a
+                  href={base + href}
+                  onClick={() => {
+                    void persist();
+                    close();
+                  }}
+                >
                   <Roll text="Open guest page" />
                   <ArrowUpRight />
-                </Link>
+                </a>
                 <span role="status">
                   {msg === "manual" ? "Select and copy the link" : msg}
                 </span>
