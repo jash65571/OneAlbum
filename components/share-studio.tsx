@@ -334,7 +334,10 @@ export function Share({
               <div className="qrLabel">
                 <h3>QR shape</h3>
                 <button
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    void persist();
+                    window.print();
+                  }}
                   className="printQR"
                   aria-label="Print sign"
                 >

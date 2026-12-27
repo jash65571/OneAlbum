@@ -77,6 +77,32 @@ test("Isolated passkey accounts, album permissions and guest invitations", async
     200,
   );
   assert.equal((await call("remove-circle", { id: circle.id })).status, 200);
+  const spare = await device(browser);
+  await spare.context.addCookies(await owner.context().cookies());
+  await spare.page.goto("http://localhost:8787/api/test");
+  const opts = await request(
+    spare.page,
+    "auth/passkey/generate-register-options",
+  );
+  assert.equal(
+    opts.body.user.name,
+    "AlbumDays " + first.body.profile.id.slice(0, 6),
+  );
+  assert.equal(opts.body.user.displayName, opts.body.user.name);
+  assert.equal(await enroll(spare.page), 200);
+  assert.equal(
+    (await request(spare.page, "me/library")).body.profile.id,
+    first.body.profile.id,
+  );
+  assert.equal(
+    (
+      await db
+        .prepare("SELECT count(*) AS n FROM passkey WHERE userId=?")
+        .bind(first.body.profile.id)
+        .first()
+    ).n,
+    2,
+  );
   const recovery = await call("recovery", {});
   assert.equal(recovery.status, 200);
   const transfer = (await device(browser)).page;

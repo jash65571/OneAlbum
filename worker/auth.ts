@@ -119,16 +119,14 @@ function auth(c: Ctx) {
                   message: "Expired recovery code",
                 });
               const now = new Date();
-              await db
-                .insert(schema.user)
-                .values({
-                  id: user.id,
-                  name: "",
-                  email: user.id + "@passkey.invalid",
-                  emailVerified: false,
-                  createdAt: now,
-                  updatedAt: now,
-                });
+              await db.insert(schema.user).values({
+                id: user.id,
+                name: "",
+                email: user.id + "@passkey.invalid",
+                emailVerified: false,
+                createdAt: now,
+                updatedAt: now,
+              });
             }
           },
         },
@@ -183,6 +181,19 @@ accounts.on(["GET", "POST"], "/auth/*", async (c) => {
       },
       400,
     );
+  if (path === "passkey/generate-register-options" && c.var.owner) {
+    // Better Auth defaults to the database email when adding a second key.
+    // Keep the same recognizable account label on every authenticator.
+    const data = (await r.json()) as {
+      user: { name: string; displayName: string };
+    };
+    const label = "AlbumDays " + c.var.owner.slice(0, 6);
+    data.user = { ...data.user, name: label, displayName: label };
+    const reply = new Headers({ "Content-Type": "application/json" });
+    for (const value of r.headers.getSetCookie())
+      reply.append("set-cookie", value);
+    return new Response(JSON.stringify(data), { headers: reply });
+  }
   if (options.includes(path)) return r;
   const recovered = c.var.recovered;
   if (recovered) {

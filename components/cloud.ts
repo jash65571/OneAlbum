@@ -182,6 +182,18 @@ export async function passkey(
         undefined,
         headers,
       ),
+    }).catch((e: unknown) => {
+      if (
+        e instanceof Error &&
+        (("code" in e &&
+          e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED") ||
+          e.name === "InvalidStateError")
+      ) {
+        throw Error(
+          "This device already has a passkey for this account. Choose a different device or security key.",
+        );
+      }
+      throw e;
     });
     await api(
       path + "verify-registration",
