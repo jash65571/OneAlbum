@@ -138,13 +138,17 @@ test("a signed invitation carries only the cover style to a different browser", 
 
 test("large albums mount nearby rows and keep selections, searches and ordering across the entire set", async ({
   page: p,
+  browserName,
 }) => {
+  // WebKit on Windows can take over a minute to seed 4,000 IndexedDB
+  // records. Keep the same interaction and rendering deadlines below.
+  if (browserName === "webkit") test.setTimeout(120000);
   await p.goto("library/");
   await p.getByRole("button", { name: "New album", exact: true }).click();
   await p.getByLabel("Album name").fill("Long weekend");
   await p.getByRole("button", { name: "Create album", exact: true }).click();
   await p.getByRole("button", { name: "Manage uploads" }).waitFor();
-  await p.evaluate(async () => {
+  await p.evaluate(async (useBuffers) => {
     const id = new URL(location.href).searchParams.get("album");
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open("onealbum-v1");
@@ -154,6 +158,11 @@ test("large albums mount nearby rows and keep selections, searches and ordering 
     const c = document.createElement("canvas");
     c.width = c.height = 10;
     const thumb = await new Promise<Blob>((res) => c.toBlob((b) => res(b!)));
+    // Seed both storage representations. WebKit's private profile does not
+    // accept Blob values in IndexedDB.
+    const stored = useBuffers
+      ? { type: thumb.type, bytes: await thumb.arrayBuffer() }
+      : thumb;
     const tx = db.transaction(["media", "files"], "readwrite");
     for (let i = 0; i < 2000; i++) {
       const key = "item" + i;
@@ -161,7 +170,7 @@ test("large albums mount nearby rows and keep selections, searches and ordering 
         {
           id: key,
           album: id,
-          thumb,
+          thumb: stored,
           name: "file" + i + ".png",
           type: "image/png",
           date: 20000 - i,
@@ -170,14 +179,14 @@ test("large albums mount nearby rows and keep selections, searches and ordering 
         },
         key,
       );
-      tx.objectStore("files").put(thumb, key);
+      tx.objectStore("files").put(stored, key);
     }
     await new Promise<void>((res, rej) => {
       tx.oncomplete = () => res();
       tx.onabort = () => rej(tx.error);
     });
     db.close();
-  });
+  }, browserName === "webkit");
   await p.reload();
   const grid = p.locator(".tileWindow");
   await expect(grid).toBeVisible();

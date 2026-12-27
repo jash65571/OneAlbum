@@ -1,6 +1,6 @@
 "use client";
 import { type ReactNode, type CSSProperties, useState, useEffect } from "react";
-import { base, kit } from "./data";
+import { base, brand } from "./data";
 import { Album, Media } from "./model";
 
 import { cloths, lettering, stops, type Finish } from "./colors";
@@ -68,7 +68,9 @@ export function Book({
     month: "long",
     year: "numeric",
   });
-  const picture = <img key={image} src={image} alt="" draggable={false} />;
+  const picture = (
+    <img key={image} src={image} alt="" draggable={false} decoding="async" />
+  );
   return (
     <div className="binding" style={tint(a.cloth)}>
       <div className="edges" />
@@ -107,49 +109,17 @@ export function Book({
           ) : a.date ? (
             <span className="bookDate">{label}</span>
           ) : (
-            <span
+            <svg
               className="bookDate bookImprint"
+              viewBox="0 0 460 104"
               role="img"
-              aria-label="AlbumDays"
-              style={{
-                maskImage:
-                  "url(" + kit + "/svg/albumdays-wordmark-currentColor.svg)",
-              }}
-            />
+              aria-label={brand}
+            >
+              <use href="#albumdays-wordmark" />
+            </svg>
           )}
         </div>
       </div>
-    </div>
-  );
-}
-export function Lockup({
-  primary = false,
-  paper = false,
-}: {
-  primary?: boolean;
-  paper?: boolean;
-}) {
-  return (
-    <div className={primary ? "lockup primary" : "lockup"}>
-      <span
-        className="brandSymbol"
-        aria-hidden
-        style={{
-          maskImage: "url(" + kit + "/svg/albumdays-mark-currentColor.svg)",
-        }}
-      />
-      {(paper ? ["light"] : ["light", "dark"]).map((tone) => (
-        <img
-          key={tone}
-          data-tone={tone}
-          loading={primary ? "lazy" : "eager"}
-          src={kit + "/svg/albumdays-wordmark-" + tone + "-theme.svg"}
-          width={460}
-          height={104}
-          alt="AlbumDays"
-          draggable={false}
-        />
-      ))}
     </div>
   );
 }

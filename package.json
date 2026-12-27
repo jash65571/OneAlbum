@@ -1,5 +1,7 @@
 {
-  "name": "onealbum",
+  "name": "albumdays",
+  "description": "AlbumDays collects and organizes guest photos and videos with QR invitations.",
+  "homepage": "https://jash65571.github.io/OneAlbum/",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,7 +9,7 @@
     "build": "next build --webpack",
     "test": "vitest run tests/model.test.ts",
     "e2e": "playwright test",
-    "postbuild": "node scripts/pages.mjs"
+    "postbuild": "node scripts/pages.mjs && node scripts/verify-brand.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",

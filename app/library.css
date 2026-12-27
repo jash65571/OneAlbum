@@ -13,7 +13,7 @@
 .studioSky span {
   position: absolute;
   inset: -5%;
-  background-image: url("/OneAlbum/prints/0.webp");
+  background-image: var(--library-sky);
   background-size: cover;
   background-position: center 38%;
   mask-image: linear-gradient(155deg, black, transparent 54%);
@@ -45,7 +45,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: url("/OneAlbum/fibre.svg");
+  background: var(--fibre);
   opacity: 0.022;
   pointer-events: none;
 }
@@ -315,7 +315,7 @@
   gap: 16px;
   animation: appear 0.55s 0.08s var(--e) both;
 }
-.desk .empty h3 {
+.desk .emptyTitle {
   font-size: clamp(26px, 2.6vw, 40px);
   letter-spacing: -0.055em;
 }
@@ -1056,7 +1056,7 @@
   border-top: 1px solid var(--line);
   animation: appear 0.58s 0.1s var(--e) backwards;
 }
-.settingRows h3 {
+.settingRows h2 {
   font-size: clamp(22px, 1.85vw, 30px);
   letter-spacing: -0.05em;
   margin-bottom: 7px;
@@ -1285,7 +1285,7 @@
   .themes button {
     width: 46%;
   }
-  .settingRows h3 {
+  .settingRows h2 {
     font-size: 21px;
   }
   .dataUnits {

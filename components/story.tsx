@@ -177,6 +177,7 @@ export function Story() {
         </div>
         <div
           className="storyTrack"
+          role="region"
           tabIndex={0}
           aria-label="Occasions"
           onKeyDown={(e) => {

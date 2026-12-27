@@ -1,4 +1,4 @@
-name: OneAlbum Pages
+name: AlbumDays Pages
 on:
   push:
     branches: [main]

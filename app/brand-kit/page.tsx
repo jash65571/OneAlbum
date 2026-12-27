@@ -18,8 +18,26 @@ const variants = [
 ] as const;
 
 function Asset({ path, children }: { path: string; children: string }) {
+  const tone = path.includes("dark-theme")
+    ? "dark"
+    : path.includes("light-theme")
+      ? "light"
+      : "";
+  const variant = variants.find(([id]) =>
+    path.includes("albumdays-" + id + "-"),
+  );
+  const kind =
+    variant?.[1] ||
+    (path.includes("/favicon-") && children.endsWith("px") ? "Favicon" : "");
+  const label = [
+    children,
+    kind && children !== kind ? kind : "",
+    tone && "for " + tone + " backgrounds",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <a download href={kit + "/" + path}>
+    <a download href={kit + "/" + path} aria-label={label}>
       {children} <Download aria-hidden />
     </a>
   );

@@ -153,12 +153,7 @@ function AlbumGrid({ albums, media }: { albums: Album[]; media: Media[] }) {
         const set = media.filter((m) => m.album === a.id),
           cover = coverItem(a, set);
         return (
-          <Link
-            key={a.id}
-            href={detail(a.id)}
-            className="albumCard"
-            aria-label={a.name}
-          >
+          <Link key={a.id} href={detail(a.id)} className="albumCard">
             <motion.div layoutId={"cover-" + a.id} className="displayBook">
               <Book a={a} item={cover} />
             </motion.div>
@@ -554,11 +549,12 @@ export default function Studio() {
               id="searchTab"
               className="quick"
               aria-label="Quick search"
+              aria-keyshortcuts="Control+k Meta+k"
               onClick={() => modal("search")}
             >
               <Search />
               <span>Search</span>
-              <kbd>Ctrl K</kbd>
+              <kbd aria-hidden="true" data-shortcut="Ctrl K" />
             </button>
             <ThemeButton />
             <button
@@ -664,6 +660,7 @@ export default function Studio() {
             <p role="alert">{error}</p>
           ) : !title || (aid && !a) || (cid && !circle) ? (
             <Empty
+              heading="h1"
               title="Unavailable here"
               desc="Check the link or open it in the browser where you created the album or circle."
             >

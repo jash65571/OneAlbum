@@ -4,7 +4,8 @@ import Link from "next/link";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
 import { detail, invite, site } from "./data";
 import { demos, examples } from "./model";
-import { Book, coverItem, tint, Roll, Lockup } from "./print";
+import { Book, coverItem, tint, Roll } from "./print";
+import { Lockup } from "./brand";
 import { QRArt } from "./qr-art";
 
 const occasions = [
@@ -47,23 +48,15 @@ export function Demo() {
         </div>
       </div>
       <div className="demoSpread" key={id}>
-        <Link
-          className="demoCover"
-          href={detail(id)}
-          aria-label={"Open " + album.name}
-        >
+        <Link className="demoCover" href={detail(id)}>
           <Book a={album} item={coverItem(album, examples)} />
         </Link>
-        <Link
-          className="demoInvite"
-          href={guest}
-          aria-label={"Try " + album.name + " invitation"}
-        >
+        <Link className="demoInvite" href={guest}>
           <div className="sign">
             <span>{album.name}</span>
             <QRArt value={site + guest} shape={shape} cloth={album.cloth} />
             <b>Scan to share your photos</b>
-            <Lockup paper />
+            <Lockup />
           </div>
         </Link>
       </div>

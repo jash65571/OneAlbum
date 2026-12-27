@@ -8,6 +8,13 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4218/OneAlbum/",
     channel: process.env.CI ? undefined : "msedge",
+    launchOptions: {
+      // Capture the actual file for byte comparisons even when Firefox on
+      // Windows would open the saved WebP in a separate preview tab.
+      firefoxUserPrefs: {
+        "browser.download.viewableInternally.enabledTypes": "",
+      },
+    },
     reducedMotion: "reduce",
   },
   webServer: {

@@ -5,7 +5,7 @@ import { useEffect, useState, useRef, ReactNode, CSSProperties } from "react";
 import { ArrowUpRight, Moon, Sun, Menu, X, Plus, Check } from "lucide-react";
 import { useStore, modal, start, theme, notify } from "./store";
 import { Palette } from "./finder";
-import { Lockup } from "./print";
+import { Lockup } from "./brand";
 export function Logo({ primary = false }: { primary?: boolean }) {
   return (
     <Link className="logo" href="/" aria-label="AlbumDays home">
@@ -95,17 +95,42 @@ export function ProductMenu() {
 export function Header() {
   const [menu, setMenu] = useState(false);
   const close = () => setMenu(false);
+  const header = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (e.key === "Escape") close();
+    if (!menu) return;
+    function outside(e: Event) {
+      if (!header.current?.contains(e.target as Node)) close();
     }
+    function key(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        close();
+        toggle.current?.focus();
+      }
+    }
+    header.current?.querySelector<HTMLElement>("nav a")?.focus();
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      window.removeEventListener("keydown", key);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [menu]);
   return (
-    <header className="header">
+    <header className="header" ref={header}>
       <Logo />
-      <nav className={menu ? "opened" : ""} onClick={close} aria-label="Main">
+      <nav
+        id="siteNav"
+        className={menu ? "opened" : ""}
+        onClick={(event) => {
+          if ((event.target as Element).closest("button"))
+            toggle.current?.focus();
+          close();
+        }}
+        aria-label="Main"
+      >
         <ProductLinks />
         <Link className="mobileLink" href="/#how">
           How it works
@@ -113,6 +138,7 @@ export function Header() {
         <Link className="mobileLink" href="/help/">
           Help center
         </Link>
+        <ThemeButton />
       </nav>
       <div className="row">
         <ThemeButton />
@@ -120,7 +146,9 @@ export function Header() {
           My albums <ArrowUpRight size={17} />
         </Link>
         <button
+          ref={toggle}
           className="icon hamburger"
+          aria-controls="siteNav"
           aria-expanded={menu}
           aria-label="Menu"
           onClick={() => setMenu(!menu)}

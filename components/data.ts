@@ -1,5 +1,7 @@
+// Public URL of the original installation. Bookmarks and printed invites use it.
 export const base = "/OneAlbum";
 export const site = "https://jash65571.github.io" + base;
+export const brand = "AlbumDays";
 export const kitPath = "/brand/AlbumDays-Ultra-HD";
 export const kit = base + kitPath;
 export const photos = base + "/photos/";

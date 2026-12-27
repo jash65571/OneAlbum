@@ -105,7 +105,7 @@ export function Preferences({ tour }: { tour: () => void }) {
       <div className="settingRows">
         <section>
           <div>
-            <h3>Appearance</h3>
+            <h2>Appearance</h2>
             <p>Choose how AlbumDays looks.</p>
           </div>
           <div className="themes">
@@ -128,7 +128,7 @@ export function Preferences({ tour }: { tour: () => void }) {
         </section>
         <section>
           <div>
-            <h3>On this device</h3>
+            <h2>On this device</h2>
             <p>
               Includes files in{" "}
               <Link className="underline" href="/library/?view=trash">

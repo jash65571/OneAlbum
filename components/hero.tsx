@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
@@ -43,15 +43,20 @@ export function Hero() {
     setIdx(k);
     center(strip.current!.children[k] as HTMLElement);
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     const rail = strip.current!;
+    // Keep the server-rendered strip centered until it can scroll to the
+    // selected frame. Otherwise narrow screens briefly show the first photo.
+    rail.dataset.ready = "true";
     let width = 0;
-    const observer = new ResizeObserver(() => {
+    const align = () => {
       if (!rail.isConnected || rail.clientWidth === width) return;
       width = rail.clientWidth;
       const selected = rail.querySelector<HTMLElement>('[aria-pressed="true"]');
       if (selected) center(selected, true);
-    });
+    };
+    align();
+    const observer = new ResizeObserver(align);
     observer.observe(rail, { box: "border-box" });
     return () => observer.disconnect();
   }, []);
@@ -62,7 +67,15 @@ export function Hero() {
       onKeyDown={(e) => {
         if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
           e.preventDefault();
-          pick(n + (e.key === "ArrowRight" ? 1 : -1));
+          const next =
+            (n + (e.key === "ArrowRight" ? 1 : -1) + order.length) %
+            order.length;
+          if (strip.current?.contains(e.target as Node)) {
+            (strip.current.children[next] as HTMLElement).focus({
+              preventScroll: true,
+            });
+          }
+          pick(next);
         }
       }}
     >
@@ -93,7 +106,7 @@ export function Hero() {
             <span>from guests with a QR code.</span>
           </span>{" "}
           <span>
-            <span>All in one album.</span>
+            <span>One shared album.</span>
           </span>
         </h1>
         <div className="row justify-center">
@@ -105,7 +118,7 @@ export function Hero() {
           </a>
         </div>
       </div>
-      <div className="film" aria-label="Explore sample photos">
+      <div className="film" role="group" aria-label="Explore sample photos">
         <div
           ref={strip}
           className="strip"
@@ -144,7 +157,12 @@ export function Hero() {
                 }
               >
                 <span>
-                  <img src={item.url} alt="" draggable="false" />
+                  <img
+                    src={item.url}
+                    alt=""
+                    draggable="false"
+                    fetchPriority={i === 6 ? "high" : "auto"}
+                  />
                 </span>
               </button>
             );

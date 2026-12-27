@@ -1,9 +1,12 @@
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 import {
   examples,
   select,
   safe,
   validate,
+  typedFile,
+  readBytes,
+  copyPhoto,
   same,
   limit,
 } from "../components/model";
@@ -32,10 +35,42 @@ test("reject unsupported, empty or over-limit media", () => {
     validate(new File(["x"], "x", { type: "video/mp4" }), limit),
   ).toThrow();
 });
+test("a transient picker failure keeps the exact original, but missing bytes and denied reads fail", async () => {
+  const photo = new File(["sample"], "view.webp", {
+    type: "image/webp",
+    lastModified: 1200,
+  });
+  const read = vi.spyOn(photo, "arrayBuffer");
+  read.mockRejectedValueOnce(new DOMException("", "NotFoundError"));
+  const recovered = await copyPhoto(photo);
+  expect(await recovered.text()).toBe("sample");
+  expect(recovered.lastModified).toBe(photo.lastModified);
+  expect(recovered.type).toBe(photo.type);
+  expect(recovered.name).toBe(photo.name);
+  read.mockResolvedValueOnce(new ArrayBuffer(1));
+  await expect(readBytes(photo)).rejects.toThrow("Incomplete file");
+  read.mockRejectedValueOnce(
+    new DOMException("Access denied", "NotAllowedError"),
+  );
+  await expect(readBytes(photo)).rejects.toThrow("Access denied");
+  expect(read).toHaveBeenCalledTimes(4);
+});
 test("archive names never contain path separators", () =>
   expect(safe("../x/y")).not.toContain("/"));
 test("guest query value is encoded", () =>
   expect(invite("a&b", "view")).toBe("/guest/?album=a%26b&mode=view"));
+
+test("typeless browser uploads retain the exact original and explicit types stay authoritative", async () => {
+  const a = new File(["camera"], "image.WeBP", { lastModified: 123 });
+  const f = typedFile(a);
+  expect(f.type).toBe("image/webp");
+  expect(f.lastModified).toBe(a.lastModified);
+  expect(await same(a, f)).toBe(true);
+  expect(() =>
+    validate(typedFile(new File(["x"], "fake.jpg", { type: "text/plain" })), 0),
+  ).toThrow();
+  expect(() => validate(typedFile(new File(["x"], "bad.svg")), 0)).toThrow();
+});
 
 import {
   nextColor,

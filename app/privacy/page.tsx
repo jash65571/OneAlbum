@@ -20,7 +20,7 @@ export default function Page() {
         ],
         [
           "File sharing",
-          "When you share files, you choose the recipient and app. Original files may contain location, time and device details. The app you choose handles the transfer under its own privacy settings. Once sent, copies are outside AlbumDays’s control.",
+          "When you share files, you choose the recipient and app. Original files may contain location, time and device details. The app you choose handles the transfer under its own privacy settings. AlbumDays cannot remove copies you have already sent.",
         ],
         [
           "Site requests",

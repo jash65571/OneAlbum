@@ -253,7 +253,7 @@ export function Gallery({
                     >
                       {dense ? <Grid2X2 /> : <Grid3X3 />}
                       <span className="toolCaption">
-                        {dense ? "Larger" : "Smaller"}
+                        {dense ? "Large" : "Compact"}
                       </span>
                     </button>
                     {!trash && (
@@ -401,7 +401,7 @@ export function Gallery({
                   </header>
                 ) : group ? (
                   <header className="dateGroup">
-                    <h3>{key}</h3>
+                    <h2>{key}</h2>
                     {groupButton}
                   </header>
                 ) : null}

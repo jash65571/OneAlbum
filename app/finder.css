@@ -290,7 +290,7 @@
   opacity: 0.32;
 }
 .proof:after {
-  background: url("/OneAlbum/fibre.svg");
+  background: var(--fibre);
   opacity: 0.055;
 }
 .proofArt {

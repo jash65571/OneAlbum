@@ -49,11 +49,7 @@ export default function Page() {
         const a = demos.find((a) => a.id === id)!;
         return (
           <section className="editionRow" key={id}>
-            <Link
-              className="displayBook"
-              href={detail(id)}
-              aria-label={"Open " + a.name}
-            >
+            <Link className="displayBook" href={detail(id)}>
               <Book a={a} item={examples.find((m) => m.album === a.id)} />
             </Link>
             <div>

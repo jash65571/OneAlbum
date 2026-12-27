@@ -302,6 +302,7 @@ export function QRArt({
         </>
       )}
       <QRCodeSVG
+        aria-hidden="true"
         size={size}
         marginSize={4}
         level="M"

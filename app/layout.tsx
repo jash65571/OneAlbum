@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
 import "./base.css";
 import "./home.css";
@@ -16,21 +16,32 @@ import "./owner.css";
 import "./product.css";
 import "./invitation.css";
 import { Controller } from "@/components/ui";
-import { name, icons, description } from "@/components/seo";
+import { name, icons, description, themes } from "@/components/seo";
+import { Artwork } from "./artwork";
+import { base } from "@/components/data";
+export const viewport: Viewport = {
+  themeColor: themes.map(({ media, tone }) => ({
+    media,
+    color: tone === "dark" ? "#111212" : "#f7f7f5",
+  })),
+};
 export const metadata: Metadata = {
   applicationName: name,
   appleWebApp: { title: name, capable: true },
   title: {
-    default: "AlbumDays — Shared photo albums",
-    template: "%s · AlbumDays",
+    default: name + " · Shared photo albums",
+    template: "%s · " + name,
   },
   description,
-  icons,
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Keep the icon links mounted across route and browser theme changes. */}
+        {icons.map(({ url, rel, ...attributes }) => (
+          <link key={url} rel={rel} href={url} {...attributes} />
+        ))}
         <script
           dangerouslySetInnerHTML={{
             __html:
@@ -38,7 +49,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           }}
         />
       </head>
-      <body>
+      <body
+        style={
+          {
+            "--fibre": "url(" + base + "/fibre.svg)",
+            "--library-sky": "url(" + base + "/prints/0.webp)",
+          } as React.CSSProperties
+        }
+      >
+        <Artwork />
         {children}
         <Controller />
       </body>

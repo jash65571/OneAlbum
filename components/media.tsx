@@ -465,11 +465,13 @@ export function Viewer({
   );
 }
 export function Empty({
+  heading: Heading = "h2",
   title,
   desc,
   children,
   icon = <Images />,
 }: {
+  heading?: "h1" | "h2";
   title: string;
   desc: string;
   children?: ReactNode;
@@ -478,7 +480,7 @@ export function Empty({
   return (
     <div className="empty">
       <div className="emptyIcon">{icon}</div>
-      <h3>{title}</h3>
+      <Heading className="emptyTitle">{title}</Heading>
       <p>{desc}</p>
       {children}
     </div>

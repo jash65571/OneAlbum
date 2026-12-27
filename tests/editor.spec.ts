@@ -50,7 +50,7 @@ test("design a cover, reopen the original, group it and personalize the library"
   await expect(p.locator(".circleShelf")).toContainText("1 album");
   await p.reload();
   await link("Best friends").click();
-  await expect(link("Sea days")).toBeVisible();
+  await expect(p.getByRole("link", { name: /^Sea days/ })).toBeVisible();
   await link("Settings").click();
   await btn("Edit display name").click();
   await p.getByRole("textbox", { name: "Display name" }).fill("Lea V");
@@ -129,7 +129,7 @@ test("search previews the colored books and opens matching albums with keyboard 
   await expect(p.getByRole("option")).toHaveCount(1);
   await expect(preview).toHaveAttribute("style", /#2847a2/i);
   await expect(preview.locator("img")).toHaveAttribute("src", /coast0.webp/);
-  await btn("Open Beach days").click();
+  await p.getByRole("button", { name: /^Open Beach days/ }).click();
   await expect(p.getByRole("heading", { name: "Beach days" })).toBeVisible();
   await expect(p.locator(".editBook .binding")).toHaveAttribute(
     "style",

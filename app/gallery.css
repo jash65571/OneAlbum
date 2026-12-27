@@ -82,7 +82,7 @@
   inset: 0;
   opacity: 0.5;
   z-index: -1;
-  background-image: url("/OneAlbum/fibre.svg");
+  background-image: var(--fibre);
   mix-blend-mode: overlay;
 }
 .personToggle svg.lucide,
@@ -345,7 +345,7 @@
 .dateGroup {
   margin: 24px 0 12px;
 }
-.dateGroup h3 {
+.dateGroup h2 {
   font-size: 21px;
 }
 .groupSelect,
@@ -769,7 +769,7 @@ body:has(.picking) .toast {
   .trashOrigin > div button {
     padding: 0 10px;
   }
-  .dateGroup h3 {
+  .dateGroup h2 {
     font-size: 18px;
   }
   .groupSelect {

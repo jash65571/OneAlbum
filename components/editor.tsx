@@ -24,7 +24,7 @@ import {
   Bookmark,
 } from "lucide-react";
 import { Book, tint, prints, coverItem, useSource, font, Roll } from "./print";
-import { Album, Media, types, validate } from "./model";
+import { Album, Media, types, typedFile, copyPhoto, validate } from "./model";
 import { useStore, modal, save, addFile, notify, refresh } from "./store";
 import { today, detail, base } from "./data";
 const Light = dynamic(() => import("./light"), { ssr: false });
@@ -206,6 +206,7 @@ export function AlbumForm({
   }
   async function pick(f?: File) {
     if (!f || decoding) return;
+    f = typedFile(f);
     decode(true);
     open("");
     fail("");
@@ -213,13 +214,21 @@ export function AlbumForm({
       if (!f.type.startsWith("image/"))
         throw Error("Choose a JPEG, PNG, WebP, AVIF or GIF photo.");
       validate(f, 0);
-      const url = URL.createObjectURL(f);
+      const decodeCover = async (photo: File) => {
+        const url = URL.createObjectURL(photo);
+        try {
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
       try {
-        const img = new Image();
-        img.src = url;
-        await img.decode();
-      } finally {
-        URL.revokeObjectURL(url);
+        await decodeCover(f);
+      } catch {
+        f = await copyPhoto(f);
+        await decodeCover(f);
       }
       choose(f);
       update({ cover: undefined, print: undefined });

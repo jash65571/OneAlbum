@@ -41,6 +41,9 @@
 .circleList a:hover {
   background: var(--tint);
 }
+kbd[data-shortcut]::before {
+  content: attr(data-shortcut);
+}
 kbd {
   font-family: inherit;
   border: 1px solid var(--line);
@@ -690,11 +693,8 @@ kbd {
   *:before,
   *:after,
   dialog::backdrop {
-    animation-duration: 0.001ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    transition-delay: 0s !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

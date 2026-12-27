@@ -187,7 +187,13 @@ export function People({
             search("");
             show(true);
           }}
-          aria-label="All contributors"
+          aria-label={
+            "All contributors. " +
+            (chosen.length > 2 ? chosen.length + " picked" : "More") +
+            " +" +
+            (names.length - 2)
+          }
+          aria-description={chosen.length + " selected out of " + names.length}
         >
           <i>
             <Users />

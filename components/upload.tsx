@@ -13,7 +13,14 @@ import {
   Upload,
   Monitor,
 } from "lucide-react";
-import { type Album, type Media, bytes, limit } from "./model";
+import {
+  type Album,
+  type Media,
+  bytes,
+  limit,
+  typedFile,
+  copyPhoto,
+} from "./model";
 import { useStore, addFile, refresh } from "./store";
 import { Dialog } from "./ui";
 import { Book, coverItem, Roll, tint, useSource } from "./print";
@@ -24,7 +31,8 @@ export const formats =
 function Preview({ file }: { file: File }) {
   const image =
     file.type.startsWith("image/") && formats.split(",").includes(file.type);
-  const src = useSource(image ? file : undefined);
+  const [retry, setRetry] = useState<File>();
+  const src = useSource(image ? (retry ?? file) : undefined);
   const [bad, fail] = useState(false);
   if (!image || bad)
     return file.type.startsWith("video/") ? <FileVideo /> : <CircleAlert />;
@@ -34,7 +42,10 @@ function Preview({ file }: { file: File }) {
       draggable={false}
       loading="lazy"
       src={src}
-      onError={() => fail(true)}
+      onError={() => {
+        if (retry) fail(true);
+        else copyPhoto(file).then(setRetry, () => fail(true));
+      }}
     />
   ) : null;
 }
@@ -75,7 +86,7 @@ export function UploadForm({
   const { name, media, trash } = useStore();
   const [by, author] = useState(guest ? "" : name);
   const [queue, set] = useState<Entry[]>(() =>
-    initial.map((file, id) => ({ file, id })),
+    initial.map((file, id) => ({ file: typedFile(file), id })),
   );
   const serial = useRef(initial.length);
   const [results, mark] = useState<string[]>([]);
@@ -100,7 +111,10 @@ export function UploadForm({
   const succeeded = results.filter((r) => r === "Added").length;
   const choose = () => input.current?.click();
   function append(files: File[]) {
-    const entries = files.map((file) => ({ file, id: serial.current++ }));
+    const entries = files.map((file) => ({
+      file: typedFile(file),
+      id: serial.current++,
+    }));
     set((current) => [...current, ...entries]);
   }
   async function submit() {

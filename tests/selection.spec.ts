@@ -23,6 +23,9 @@ async function upload(p: Page, person: string, photos: string[]) {
     .locator("input[type=file]")
     .setInputFiles(photos.map((n) => "public/photos/" + n + ".webp"));
   await btn(p, "Add to album").click();
+  await expect(p.getByRole("dialog")).toContainText("All files added", {
+    timeout: 20000,
+  });
   await btn(p, "Done").click();
 }
 async function confirm(p: Page, name: string) {
@@ -192,7 +195,7 @@ test("combine contributors, narrow by day, trash and permanently remove one whol
   await upload(p, "Lou", ["story2"]);
   await upload(p, "Jamie", ["story3"]);
   await upload(p, "Mary", ["coast0"]);
-  await btn(p, "All contributors").click();
+  await p.getByRole("button", { name: /^All contributors/ }).click();
   await p.getByLabel("Find a contributor").fill("Ava");
   await p.locator(".nameList button").first().click();
   await btn(p, "Done · 1").click();

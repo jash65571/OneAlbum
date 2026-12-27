@@ -14,13 +14,47 @@ import {
   FileCode2,
 } from "lucide-react";
 import Link from "next/link";
-import { site, base } from "./data";
+import { site, base, brand } from "./data";
 import { guestHref } from "./invitation";
 import { type Album, type Media } from "./model";
-import { Book, tint, Roll, coverItem, Lockup } from "./print";
+import { Book, tint, Roll, coverItem } from "./print";
+import { Lockup } from "./brand";
 import { download } from "./store";
 import { Export } from "./media";
 import { QRArt, ShapeIcon, preferredShape, shapes, type Shape } from "./qr-art";
+
+// Keep the full 480-unit square and its quiet zone. Give the signature its
+// own space below the artwork. No external references may leave the page.
+const width = 480,
+  height = 532,
+  scale = 6;
+function signedCode(art: SVGSVGElement) {
+  const code = art.cloneNode(true) as SVGSVGElement;
+  const signature = art
+    .parentElement!.querySelector<SVGSVGElement>(".lockup")!
+    .cloneNode(true) as SVGSVGElement;
+  for (const use of signature.querySelectorAll("use")) {
+    const source = document.getElementById(use.href.baseVal.slice(1));
+    if (!source) throw new Error("Missing logo outline");
+    const outline = source.cloneNode(true) as SVGGElement;
+    outline.removeAttribute("id");
+    use.replaceWith(outline);
+  }
+  code.setAttribute("aria-label", brand + " " + art.getAttribute("aria-label"));
+  code.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  code.setAttribute("width", String(width * scale));
+  code.setAttribute("height", String(height * scale));
+  code.querySelector("rect")!.setAttribute("height", String(height));
+  signature.setAttribute("x", "165.25");
+  signature.setAttribute("y", "480");
+  signature.setAttribute("width", "149.5");
+  signature.setAttribute("height", "32.5");
+  signature.setAttribute("color", "#191918");
+  code.append(signature);
+  return new Blob([new XMLSerializer().serializeToString(code)], {
+    type: "image/svg+xml;charset=utf-8",
+  });
+}
 
 async function renderPng(svg: Blob) {
   const source = URL.createObjectURL(svg);
@@ -29,10 +63,11 @@ async function renderPng(svg: Blob) {
     image.src = source;
     await image.decode();
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1440;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw Error("No canvas");
-    ctx.drawImage(image, 0, 0, 1440, 1440);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     return await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
         (blob) => (blob ? resolve(blob) : reject(Error("No image"))),
@@ -121,14 +156,13 @@ export function Share({
   }
   async function exportCode(format: "svg" | "png") {
     if (!image.current || saving) return;
-    const source = new XMLSerializer().serializeToString(image.current);
-    const svg = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
     const name =
-      "AlbumDays-" + shape + (view ? "-gallery" : "-collect") + "." + format;
+      brand + "-" + shape + (view ? "-gallery" : "-collect") + "." + format;
     options(false);
     save(true);
     menuButton.current?.focus();
     try {
+      const svg = signedCode(image.current);
       download(format === "svg" ? svg : await renderPng(svg), name);
       announce(format.toUpperCase() + " downloaded");
     } catch {
@@ -164,10 +198,12 @@ export function Share({
           {canScan ? (
             <button
               className="paperButton"
-              aria-label={zoom ? "Shrink QR code" : "Enlarge QR code"}
               aria-expanded={zoom}
               onClick={() => expand(!zoom)}
             >
+              <span className="sr-only">
+                {zoom ? "Shrink QR code" : "Enlarge QR code"}
+              </span>
               <div className="sign">
                 <h3
                   style={{
@@ -189,7 +225,7 @@ export function Share({
                   artRef={image}
                 />
                 <b>{action}</b>
-                <Lockup paper />
+                <Lockup />
               </div>
               <span className="zoomHint">
                 {zoom ? <Minimize2 /> : <Maximize2 />}
@@ -325,7 +361,7 @@ export function Share({
                     >
                       <button onClick={() => exportCode("png")}>
                         <FileImage />
-                        PNG <small>1440 px</small>
+                        PNG <small>{width * scale} px</small>
                       </button>
                       <button onClick={() => exportCode("svg")}>
                         <FileCode2 />

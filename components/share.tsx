@@ -1,7 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 
-import { type Media, bytes, validate, same } from "./model";
+import { type Media, bytes, typedFile, validate, same } from "./model";
 import { Logo } from "./ui";
 import { Gallery } from "./gallery";
 import { Export, UploadForm, formats, Empty } from "./media";
@@ -40,7 +40,7 @@ function SendBack({ title }: { title: string }) {
     run(true);
     fail("");
     try {
-      for (const f of incoming) {
+      for (const f of incoming.map(typedFile)) {
         validate(
           f,
           next.reduce((n, file) => n + file.size, 0),
@@ -242,6 +242,7 @@ export function Guest() {
       ) : (
         <section className="guestBox">
           <Empty
+            heading="h1"
             title="Album unavailable"
             desc="Check the link with your host or open this album in the browser that created it."
           >

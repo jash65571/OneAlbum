@@ -14,7 +14,7 @@ import {
 import Link from "next/link";
 import { Plus, ArrowUpRight } from "lucide-react";
 export const metadata = meta(
-  "AlbumDays — Collect guest photos and videos with a QR code",
+  name + " · Collect guest photos and videos with a QR code",
   description,
   "",
 );

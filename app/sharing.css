@@ -71,7 +71,7 @@
 }
 .qrStage:after {
   background-image:
-    url("/OneAlbum/fibre.svg"),
+    var(--fibre),
     repeating-linear-gradient(0deg, #0002 0, transparent 1px, #fff1 2px);
   opacity: 0.2;
   mix-blend-mode: overlay;
@@ -148,9 +148,8 @@
   font-weight: 540;
 }
 .sign .lockup {
-  width: 23%;
+  width: clamp(72px, 26%, 142px);
   color: #191918;
-  opacity: 0.74;
   margin-top: 3%;
 }
 .zoomHint,
@@ -657,14 +656,15 @@
   body :has(.sharing[open]) {
     display: contents !important;
   }
-  body:has(.sharing[open]) > :not(.sharing[open], :has(.sharing[open])),
+  body:has(.sharing[open])
+    > :not(.brandArtwork, .sharing[open], :has(.sharing[open])),
   body :has(.sharing[open]) > :not(.sharing[open], :has(.sharing[open])),
   .sharing[open] .qrStage::before,
   .sharing[open] .qrStage::after {
     display: none !important;
   }
   body:has(.sharing[open]) .sharing,
-  body:has(.sharing[open]) .sharing * {
+  body:has(.sharing[open]) .sharing :not(svg *) {
     animation: none !important;
     transition: none !important;
     transform: none !important;
@@ -690,12 +690,15 @@
     print-color-adjust: exact;
   }
   .sharing[open] .sign {
-    width: min(90vw, 68vh);
-    margin: 4vh auto;
+    width: min(90vw, 62vh);
+    margin: 3vh auto;
     padding: 0;
   }
   .sharing[open] .sign h3 {
     font-size: min(5.5cqw, 3.4vh) !important;
+  }
+  .sharing[open] .sign .lockup {
+    width: 26%;
   }
   .sharing[open] .shareTools,
   .sharing .exitZoom,

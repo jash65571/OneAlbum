@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Opening } from "@/components/brand";
 import { Guest } from "@/components/share";
 import { meta } from "@/components/seo";
 export const metadata = meta(
@@ -8,7 +9,7 @@ export const metadata = meta(
 );
 export default function Page() {
   return (
-    <Suspense fallback={<p>Opening album…</p>}>
+    <Suspense fallback={<Opening label="Opening album…" />}>
       <Guest />
     </Suspense>
   );

@@ -8,9 +8,12 @@ import {
   examples,
   demos,
   validate,
+  readBytes,
+  copyPhoto,
   same,
   safe,
 } from "./model";
+// Persisted database name. Renaming it would strand existing libraries.
 const db = () =>
   openDB("onealbum-v1", 1, {
     upgrade(db) {
@@ -65,6 +68,18 @@ export function notify(toast: string, undo?: () => Promise<void>) {
   );
 }
 let channel: BroadcastChannel | undefined;
+// Some WebKit storage implementations accept ArrayBuffers but reject Blobs.
+// Use the same object stores and keys, including for Trash and recovery.
+type StoredBytes = { bytes: ArrayBuffer; type: string };
+let useBuffers = false;
+function asBlob(value: Blob | StoredBytes) {
+  return value instanceof Blob
+    ? value
+    : new Blob([value.bytes], { type: value.type });
+}
+async function asBytes(blob: Blob): Promise<StoredBytes> {
+  return { bytes: await readBytes(blob), type: blob.type };
+}
 export async function refresh(broadcast = false) {
   try {
     const d = await db();
@@ -85,7 +100,11 @@ export async function refresh(broadcast = false) {
         const favorite = stars.has(m.id);
         if (old && old.trashedAt === m.trashedAt && old.favorite === favorite)
           return old;
-        return { ...m, thumb: old?.thumb ?? m.thumb, favorite };
+        return {
+          ...m,
+          thumb: old?.thumb ?? (m.thumb && asBlob(m.thumb)),
+          favorite,
+        };
       })
       .sort((a, b) => b.date - a.date);
     change({
@@ -327,7 +346,7 @@ export async function like(m: Media) {
     notify("Could not update favorites.");
   }
 }
-async function preview(file: File) {
+async function preview(file: Blob): Promise<Blob> {
   const video = file.type.startsWith("video");
   const el = video ? document.createElement("video") : new Image();
   const url = URL.createObjectURL(file);
@@ -399,7 +418,7 @@ export async function addFile(
       for (const m of items)
         if (
           m.size === file.size &&
-          (await same(file, await d.get("files", m.id)))
+          (await same(file, asBlob(await d.get("files", m.id))))
         ) {
           if (m.trashedAt) throw Error("Already in Trash. Restore it there.");
           if (draft) {
@@ -412,8 +431,17 @@ export async function addFile(
         file,
         items.reduce((n, m) => n + m.size, 0),
       );
-      const thumb = await preview(file),
-        id = crypto.randomUUID();
+      // A failed file-backed URL can still decode from memory. Save the
+      // exact bytes that passed decoding, including on storage fallback.
+      let thumb: Blob;
+      try {
+        thumb = await preview(file);
+      } catch (error) {
+        if (!file.type.startsWith("image/")) throw error;
+        file = await copyPhoto(file);
+        thumb = await preview(file);
+      }
+      const id = crypto.randomUUID();
       const m: Media = {
         id,
         name: file.name,
@@ -425,23 +453,55 @@ export async function addFile(
         date: Date.now(),
         thumb,
       };
-      const tx = d.transaction(["albums", "files", "media"], "readwrite");
-      const parent = await tx.objectStore("albums").get(album);
-      if (parent?.trashedAt) throw Error("Album is in Trash");
-      if (guest && parent?.uploadsPaused)
-        throw Error("Guest uploads are paused.");
-      if (!draft && !demos.some((a) => a.id === album) && !parent)
-        throw Error("Album unavailable");
-      if (draft)
-        await tx
-          .objectStore("albums")
-          .put(
-            { ...draft, cover: id, uploadsPaused: parent?.uploadsPaused },
-            album,
-          );
-      await tx.objectStore("files").put(file, id);
-      await tx.objectStore("media").put(m, id);
-      await tx.done;
+      async function persist(buffers: boolean) {
+        // Finish asynchronous reads before the write transaction opens.
+        const original = buffers ? await asBytes(file) : file;
+        const record = buffers ? { ...m, thumb: await asBytes(thumb) } : m;
+        const tx = d.transaction(["albums", "files", "media"], "readwrite");
+        try {
+          const parent = await tx.objectStore("albums").get(album);
+          if (parent?.trashedAt) throw Error("Album is in Trash");
+          if (guest && parent?.uploadsPaused)
+            throw Error("Guest uploads are paused.");
+          if (!draft && !demos.some((a) => a.id === album) && !parent)
+            throw Error("Album unavailable");
+          await tx.objectStore("files").put(original, id);
+          await tx.objectStore("media").put(record, id);
+          if (draft)
+            await tx
+              .objectStore("albums")
+              .put(
+                { ...draft, cover: id, uploadsPaused: parent?.uploadsPaused },
+                album,
+              );
+          await tx.done;
+        } catch (error) {
+          try {
+            tx.abort();
+          } catch {
+            /* already closed */
+          }
+          await tx.done.catch(() => {});
+          throw error;
+        }
+      }
+      const buffers = useBuffers;
+      try {
+        await persist(buffers);
+      } catch (error) {
+        if (
+          buffers ||
+          !(error instanceof DOMException) ||
+          !(
+            error.name === "DataCloneError" ||
+            (error.name === "UnknownError" &&
+              /blob|file data/i.test(error.message))
+          )
+        )
+          throw error;
+        await persist(true);
+        useBuffers = true;
+      }
     } finally {
       d.close();
     }
@@ -483,14 +543,20 @@ export async function original(m: Media): Promise<Blob> {
     file = await d.get("files", m.id);
   d.close();
   if (!file) throw Error("File unavailable");
-  return file;
+  return asBlob(file);
 }
 export function download(blob: Blob, name: string) {
   const el = document.createElement("a");
   el.href = URL.createObjectURL(blob);
   el.download = safe(name);
-  el.click();
-  setTimeout(() => URL.revokeObjectURL(el.href), 60000);
+  el.hidden = true;
+  (document.querySelector("dialog[open]") ?? document.body).append(el);
+  try {
+    el.click();
+  } finally {
+    el.remove();
+    setTimeout(() => URL.revokeObjectURL(el.href), 60000);
+  }
 }
 export async function archive(
   items: Media[],
@@ -510,7 +576,7 @@ export async function archive(
     zip.add(file);
     const blob = await original(m);
     for (let j = 0; j < blob.size; j += 1048576)
-      file.push(new Uint8Array(await blob.slice(j, j + 1048576).arrayBuffer()));
+      file.push(new Uint8Array(await readBytes(blob.slice(j, j + 1048576))));
     file.push(new Uint8Array(), true);
     progress(i + 1);
   }

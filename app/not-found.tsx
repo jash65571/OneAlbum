@@ -1,5 +1,10 @@
 import { Header, Footer } from "@/components/ui";
 import Link from "next/link";
+import { name } from "@/components/seo";
+export const metadata = {
+  title: { absolute: "Page not found · " + name },
+  description: "Return to AlbumDays to open your albums or create a new one.",
+};
 export default function NotFound() {
   return (
     <>

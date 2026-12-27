@@ -328,10 +328,11 @@ export function Palette() {
           )}
           <button
             className="exitFinder"
-            aria-label="Close search"
+            aria-label="Esc · Close search"
+            aria-keyshortcuts="Escape"
             onClick={() => leave()}
           >
-            <span>Esc</span>
+            <span aria-hidden="true">Esc</span>
             <span className="closeWord">Close</span>
             <X />
           </button>
@@ -361,7 +362,6 @@ export function Palette() {
                 <button
                   id={"match-" + i}
                   role="option"
-                  aria-label={r.label}
                   aria-selected={i === index}
                   tabIndex={-1}
                   className={"findRow" + (r.icon ? " findAction" : "")}
@@ -390,7 +390,6 @@ export function Palette() {
               className={"proof" + (active.icon ? " isShortcut" : "")}
               style={shade(active)}
               tabIndex={-1}
-              aria-label={"Open " + active.label}
               onClick={() => leave(active.run)}
               onPointerMove={previewMove}
               onPointerLeave={(e) => {
@@ -398,7 +397,14 @@ export function Palette() {
                 e.currentTarget.style.removeProperty("--pitch");
               }}
             >
-              <div className="proofArt" key={active.id} aria-hidden="true">
+              <div className="sr-only">
+                Open {active.album ? "" : active.label}
+              </div>
+              <div
+                className="proofArt"
+                key={active.id}
+                aria-hidden={!active.album}
+              >
                 <div>
                   <Art result={active} />
                 </div>

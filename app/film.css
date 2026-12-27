@@ -41,6 +41,11 @@
 .light.ready {
   opacity: 1;
 }
+@media (prefers-reduced-motion: reduce) {
+  .light {
+    display: none;
+  }
+}
 .atmos:has(.light.ready) .wash {
   visibility: hidden;
   transition: visibility 0s 0.68s;
@@ -330,6 +335,11 @@
   }
 }
 @media (max-width: 820px) {
+  .strip:not([data-ready]) {
+    justify-content: center;
+    padding-inline: 0;
+    overflow: hidden;
+  }
   .hero {
     grid-template-rows: 14fr 48fr 38fr;
   }

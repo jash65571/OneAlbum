@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { base, site, kit, kitPath } from "./data";
+import { base, site, kit, kitPath, brand as name } from "./data";
 
-export const name = "AlbumDays";
+export { name };
 export const description =
   "Share a QR invitation to collect guest photos and videos from weddings, trips and parties. Organize and export the originals from your browser.";
 export const brandLogo =
@@ -17,31 +17,32 @@ export function preview(dark = false) {
     type: "image/png",
     width: 3840,
     height: 2160,
-    alt: "AlbumDays — Shared photo and video albums",
+    alt: name + " logo on a " + tone + " background",
   };
 }
 
 export const tabThemes = ["light", "dark"] as const;
-const themes = tabThemes.map((tone) => ({
+export const themes = tabThemes.map((tone) => ({
   tone,
   media: "(prefers-color-scheme: " + tone + ")",
 }));
-export const icons: Metadata["icons"] = {
-  // Use distinct URLs so the browser can switch its cached tab icon independently
-  // of the in-page theme. An unconditional ICO competes with the matching icon.
-  icon: themes.map(({ tone, media }) => ({
+// An unconditional ICO competes with the matching tab icon in some browsers.
+export const icons = themes.flatMap(({ tone, media }) => [
+  {
+    rel: "icon",
     url: base + "/tab-icons/" + tone + ".png",
     sizes: "96x96",
     type: "image/png",
     media,
-  })),
-  apple: themes.map(({ tone, media }) => ({
+  },
+  {
+    rel: "apple-touch-icon",
     url: kit + "/favicon/" + tone + "-theme/apple-touch-icon.png",
     sizes: "180x180",
     type: "image/png",
     media,
-  })),
-};
+  },
+]);
 
 export function meta(
   title: string,

@@ -1,5 +1,5 @@
 import type { Finish } from "./colors";
-import { photos, samples } from "./data";
+import { brand, photos, samples } from "./data";
 export type Album = {
   trashedAt?: number;
   uploadsPaused?: boolean;
@@ -131,17 +131,64 @@ export function safe(name: string) {
     name
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
       .replace(/^\.+/, "_")
-      .slice(0, 180) || "AlbumDays"
+      .slice(0, 180) || brand
   );
+}
+// WebKit on Windows can briefly report NotFoundError for a file the picker
+// just returned. Retry only that transient read, never a write or permission
+// failure. Never persist an incomplete read.
+export async function readBytes(blob: Blob) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const bytes = await blob.arrayBuffer();
+      if (bytes.byteLength !== blob.size)
+        throw new Error("Incomplete file. Choose it again.");
+      return bytes;
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "NotFoundError"))
+        throw error;
+      if (attempt >= 10) throw new Error("File unavailable. Choose it again.");
+      await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 12));
+    }
+  }
+}
+export async function copyPhoto(file: File) {
+  if (!file.type.startsWith("image/") || file.size > 32 * 1024 * 1024)
+    throw new Error("Cannot open file in this browser");
+  return new File([await readBytes(file)], file.name, {
+    type: file.type,
+    lastModified: file.lastModified,
+  });
 }
 export async function same(a: Blob, b: Blob) {
   if (a.size !== b.size) return false;
   for (let i = 0; i < a.size; i += 1048576) {
-    const x = new Uint8Array(await a.slice(i, i + 1048576).arrayBuffer()),
-      y = new Uint8Array(await b.slice(i, i + 1048576).arrayBuffer());
+    const x = new Uint8Array(await readBytes(a.slice(i, i + 1048576))),
+      y = new Uint8Array(await readBytes(b.slice(i, i + 1048576)));
     if (!x.every((v, j) => v === y[j])) return false;
   }
   return true;
+}
+// Some file pickers return no MIME type for WebP and other supported media.
+// Preserve explicit types, original bytes, filename and modification time.
+const fileTypes = new Map([
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["png", "image/png"],
+  ["webp", "image/webp"],
+  ["avif", "image/avif"],
+  ["gif", "image/gif"],
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["mov", "video/quicktime"],
+]);
+export function typedFile(file: File) {
+  if (file.type && file.type !== "application/octet-stream") return file;
+  const suffix = file.name.match(/\.([a-z0-9]+)$/i)?.[1];
+  const type = suffix && fileTypes.get(suffix.toLowerCase());
+  return type
+    ? new File([file], file.name, { type, lastModified: file.lastModified })
+    : file;
 }
 export function validate(f: File, total: number) {
   if (

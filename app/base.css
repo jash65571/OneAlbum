@@ -104,7 +104,8 @@ h1 {
 h2 {
   font-size: clamp(40px, 5.5vw, 95px);
 }
-h3 {
+h3,
+.emptyTitle {
   font-size: clamp(23px, 2.2vw, 40px);
 }
 em {
@@ -195,41 +196,36 @@ small {
   flex-shrink: 0;
   transition: transform 0.45s var(--e);
 }
+.brandArtwork {
+  position: absolute;
+  pointer-events: none;
+}
 .lockup {
-  display: flex;
-  align-items: center;
+  display: block;
   width: 100%;
+  height: auto;
+  flex-shrink: 0;
+  color: inherit;
+  overflow: visible;
 }
 .brandSymbol {
-  flex: none;
-  width: 21.74%;
-  aspect-ratio: 1;
-  margin-inline: -1% -1.1%;
-  background: currentColor;
-  mask-size: contain;
-  mask-repeat: no-repeat;
+  transform-box: fill-box;
+  transform-origin: center;
   transition: transform 0.55s var(--e);
 }
-.lockup img {
-  flex: none;
-  width: 80%;
-  height: auto;
-  /* Center the letter bodies, allowing the y to hang below the baseline. */
-  transform: translateY(7%);
+.opening {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  text-align: center;
 }
-.lockup.primary .brandSymbol {
-  width: 32.82%;
-  margin-inline: -2% -1.1%;
+.opening .lockup {
+  width: 9rem;
+  margin: 0 auto 1rem;
 }
-.lockup.primary img {
-  width: 69.3%;
-}
-.logo [data-tone="dark"],
-[data-theme="dark"] .logo [data-tone="light"] {
-  display: none;
-}
-[data-theme="dark"] .logo [data-tone="dark"] {
-  display: block;
+.opening p {
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .logo:hover {
@@ -291,6 +287,7 @@ small {
   gap: 19px;
 }
 .hamburger,
+.header nav .themeBtn,
 .mobileLink,
 .sun,
 [data-theme="dark"] .moon {
@@ -514,8 +511,17 @@ select:focus,
   .header {
     padding-block: 18px;
   }
-  .header .themeBtn {
+  .header .row .themeBtn {
     display: none;
+  }
+  .header nav .themeBtn {
+    display: inline-flex;
+    align-self: start;
+    width: auto;
+    gap: 8px;
+  }
+  .header nav .themeBtn::after {
+    content: attr(aria-label);
   }
   .header .pill {
     padding: 0 13px;

@@ -241,7 +241,7 @@
 }
 .weave {
   background-image:
-    url("/OneAlbum/fibre.svg"),
+    var(--fibre),
     repeating-linear-gradient(
       90deg,
       #0004 0,
@@ -413,9 +413,7 @@ button.insetPhoto:is(:hover, :focus-visible) img,
 .bookImprint {
   width: 21cqw;
   aspect-ratio: 460 / 104;
-  background: currentColor;
-  mask-size: contain;
-  mask-repeat: no-repeat;
+  height: auto;
 }
 button.bookDate:hover {
   text-decoration: underline;
@@ -457,7 +455,7 @@ button.bookDate:hover {
   content: "";
   position: absolute;
   inset: 0;
-  background: url("/OneAlbum/fibre.svg");
+  background: var(--fibre);
   opacity: 0.24;
   mix-blend-mode: overlay;
   border-radius: 50%;
