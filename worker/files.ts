@@ -300,7 +300,12 @@ async function lock(c: Ctx, action: (f: FileRow) => Promise<Response>) {
     403,
   );
   uploading(c, f.album);
-  if (f.state === "ready") return c.json({ done: true, id });
+  if (f.state === "ready") {
+    // Drain bounded retries before acknowledging. Otherwise the connection
+    // can reset while an uploading client is still sending its last part.
+    await c.req.arrayBuffer();
+    return c.json({ done: true, id });
+  }
   const lease = now() + 300000;
   const locked = await sql(
     env,
@@ -350,12 +355,12 @@ transfers.put("/uploads/:id/part/:part", async (c) =>
       "Unexpected upload part.",
     );
     const digest = hex.parse(c.req.header("X-Part-Hash"));
+    const bytes = await data(c, Math.min(f.size - index * chunk, chunk));
+    check((await hash(bytes)) === digest, "File changed. Select it again.");
     if (index < parts.length) {
       check(parts[index].hash === digest, "Part changed.", 409);
       return c.json({ next: parts.length });
     }
-    const bytes = await data(c, Math.min(f.size - index * chunk, chunk));
-    check((await hash(bytes)) === digest, "File changed. Select it again.");
     check(
       index > 0 || (bytes.byteLength >= 14 && matches(f.type, bytes)),
       "File type does not match its contents.",
@@ -428,7 +433,6 @@ transfers.put("/uploads/:id/playback/:index", async (c) =>
         (f.playable || n <= parts.length),
       "Invalid playback size or order.",
     );
-    if (f.playable) return c.json({ ok: true });
     const digest = hex.parse(c.req.header("X-Part-Hash"));
     const part = await data(c, Math.min(chunk, total - n * chunk));
     check(
@@ -436,6 +440,7 @@ transfers.put("/uploads/:id/playback/:index", async (c) =>
       "Invalid playback data.",
       415,
     );
+    if (f.playable) return c.json({ ok: true });
     if (parts[n]) {
       check(parts[n].hash === digest, "Playback changed.", 409);
       if (parts.length !== Math.ceil(total / chunk))
@@ -555,8 +560,8 @@ transfers.put("/uploads/:id/playback", async (c) =>
         JSON.parse(f.parts).length === Math.ceil(f.size / chunk),
       "Playback unavailable.",
     );
+    const bytes = await data(c, f.playback);
     if (!f.playable) {
-      const bytes = await data(c, f.playback);
       check(matches("video/mp4", bytes), "Invalid video copy.", 415);
       await rate(c, "playback-writes", 1000, 86400, "project");
       await c.env.PREVIEWS.put(f.id + "/playback", bytes, {

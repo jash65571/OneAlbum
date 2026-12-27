@@ -258,6 +258,11 @@ export function ManageUploads({
           {shown.map(([key, row]) => {
             const first = row[0],
               label = first.by + " · " + source(first);
+            const summary =
+              source(first) +
+              " · " +
+              fileCount(row) +
+              (row.some((m) => m.held) ? " · Review" : "");
             const open = expanded === key;
             const count = row.filter((m) => picked.has(m.id)).length;
             const all = row.length === count;
@@ -265,7 +270,7 @@ export function ManageUploads({
               <section key={key}>
                 <div className="ownerRow">
                   <button
-                    aria-label={"Show uploads by " + label}
+                    title={"Show uploads by " + label}
                     aria-expanded={open}
                     onClick={() => expand(open ? "" : key)}
                   >
@@ -277,11 +282,8 @@ export function ManageUploads({
                       ))}
                     </span>
                     <span className="ownerName">
-                      <b title={first.by}>{first.by}</b>
-                      <small>
-                        {source(first)} · {fileCount(row)}
-                        {row.some((m) => m.held) ? " · Review" : ""}
-                      </small>
+                      <b title={first.by}>{first.by}</b>{" "}
+                      <small>{summary}</small>
                     </span>
                     <ChevronDown />
                   </button>

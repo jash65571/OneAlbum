@@ -106,6 +106,16 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
       assert.equal((await start()).body.next, 0);
       assert.equal(await put(0), 200);
       assert.equal(await put(0), 200);
+      const changed = Buffer.from(parts[0]);
+      changed[changed.length - 1] ^= 1;
+      assert.equal(
+        await send("part/0", changed, { "X-Part-Hash": sha(parts[0]) }),
+        400,
+      );
+      assert.equal(
+        await send("part/0", changed, { "X-Part-Hash": sha(changed) }),
+        409,
+      );
       assert.equal(lab.stats.puts, 1);
       assert.equal((await start()).body.next, 1);
       assert.equal(await finish(), 400);

@@ -83,7 +83,7 @@ test("owner can review and undo a contributor batch without removing another upl
     name: "Select uploads by Maya · Guest link",
   });
   await maya.click();
-  await button(p, "Show uploads by Maya · Guest link").click();
+  await button(p, "Maya Guest link · 2 files").click();
   await button(p, "Select como0.webp").click();
   await expect(maya).toHaveAttribute("aria-checked", "mixed");
   await sheet.getByRole("button", { name: "Move to Trash" }).click();
