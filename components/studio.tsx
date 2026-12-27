@@ -154,6 +154,7 @@ function AlbumGrid({ albums, media }: { albums: Album[]; media: Media[] }) {
     <div className="albumGrid">
       {albums.map((a) => {
         const set = media.filter((m) => m.album === a.id),
+          held = set.filter((m) => m.held).length,
           cover = coverItem(a, set);
         return (
           <Link key={a.id} href={detail(a.id)} className="albumCard">
@@ -163,6 +164,7 @@ function AlbumGrid({ albums, media }: { albums: Album[]; media: Media[] }) {
             <div className="bookLabel">
               <span>
                 {set.length} {set.length === 1 ? "file" : "files"}
+                {held > 0 && " · " + held + " awaiting review"}
                 {a.sample &&
                   set.some((m) => m.type.startsWith("video/")) &&
                   " · Includes videos"}
@@ -196,6 +198,7 @@ const Collection = memo(function Collection({
   const items = media
     .filter((m) => m.album === a.id)
     .sort((x, y) => Number(y.id === a.cover) - Number(x.id === a.cover));
+  const held = items.filter((m) => m.held).length;
   return (
     <section
       className="collection"
@@ -222,6 +225,15 @@ const Collection = memo(function Collection({
           >
             <Crown />
             <Roll text="Manage uploads" />
+            {held > 0 && (
+              <span
+                className="pendingCount"
+                title={held + " awaiting review"}
+                aria-hidden="true"
+              >
+                {held}
+              </span>
+            )}
             <ArrowUpRight />
           </button>
         )}

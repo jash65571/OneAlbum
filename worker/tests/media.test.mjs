@@ -62,6 +62,7 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
       fingerprint: "1234567890abcdefaabbcc",
     },
   };
+  assert.equal((await call("review", { id: a.id, enabled: true })).status, 200);
   const start = () => request(g, prefix + "uploads", draft);
   const receipt = await start();
   assert.equal(receipt.status, 200);
@@ -123,6 +124,72 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
     },
   );
   await t.test(
+    "Review holds originals, previews and covers across links until explicit owner approval",
+    async () => {
+      const view = "g/" + a.id + "/view/";
+      assert.equal(
+        (await request(g, view + "enter", { token: tokens.view })).status,
+        200,
+      );
+      assert.equal((await call("library")).body.media[0].held, true);
+      assert.equal(
+        (await call("review", { id: a.id, enabled: false })).status,
+        200,
+      );
+      const album = (await call("library")).body.albums[0];
+      assert.equal((await call("album", { ...album, cover: id })).status, 200);
+      const hidden = (await request(g, view + "library")).body;
+      assert.equal(hidden.media.length, 0);
+      assert.equal(hidden.albums[0].cover, undefined);
+      for (const scope of [view, prefix]) {
+        for (const size of ["thumb", "preview", "original", "playback"])
+          assert.equal(
+            (
+              await g.request.get(origin + "/api/" + scope + path + size)
+            ).status(),
+            404,
+          );
+      }
+      assert.equal(
+        (await request(g, "me/approve", { id: a.id, ids: [id] })).status,
+        401,
+      );
+      assert.equal(
+        (await call("approve", { id: a.id, ids: [id, randomUUID()] })).status,
+        409,
+      );
+      assert.equal(
+        (await request(g, view + "library?since=" + hidden.revision)).body
+          .unchanged,
+        true,
+      );
+      assert.equal(
+        (await call("approve", { id: a.id, ids: [id] })).status,
+        200,
+      );
+      assert.equal(
+        (await call("approve", { id: a.id, ids: [id] })).status,
+        409,
+      );
+      const shown = (
+        await request(g, view + "library?since=" + hidden.revision)
+      ).body;
+      assert.equal(shown.media[0].id, id);
+      assert.equal(shown.albums[0].cover, id);
+      assert.equal((await get("", g, view)).status(), 200);
+      assert.equal(
+        (await call("preferences", { name: "Only the owner sees this" }))
+          .status,
+        200,
+      );
+      assert.equal(
+        (await request(g, view + "library?since=" + shown.revision)).body
+          .unchanged,
+        true,
+      );
+    },
+  );
+  await t.test(
     "Full, open, closed, suffix and invalid ranges with private metadata",
     async () => {
       const media = (await call("library")).body.media[0];
@@ -132,7 +199,8 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
       const delta = async (p) =>
         (await call("library?delta=1&since=" + p.id + "." + p.revision)).body;
       assert.equal(
-        (await call("details", { id, note: "Private tag", edits: 0 })).status,
+        (await call("details", { id, note: "Private tag", edits: media.edits }))
+          .status,
         200,
       );
       const update = await delta(profile);
@@ -248,6 +316,41 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
         .prepare("UPDATE capacity SET originals=?,previews=?")
         .bind(bytes.length, draft.previewSize)
         .run();
+    },
+  );
+  await t.test(
+    "Health check fails closed for stale cleanup or sustained storage pressure and recovers",
+    async () => {
+      const probe = () =>
+        p.request.get(origin + "/api/health", {
+          headers: { "X-AlbumDays": "1" },
+        });
+      await cron();
+      assert.deepEqual(await (await probe()).json(), { ok: true });
+      await db.prepare("UPDATE maintenance SET completed=1").run();
+      assert.equal((await probe()).status(), 503);
+      await db.prepare("UPDATE capacity SET originals=7300000000").run();
+      for (let i = 0; i < 3; i++) await cron();
+      const response = await probe();
+      assert.equal(response.status(), 503);
+      assert.deepEqual(await response.json(), { ok: false });
+      await db
+        .prepare("UPDATE capacity SET originals=?")
+        .bind(bytes.length)
+        .run();
+      await cron();
+      assert.equal((await probe()).status(), 200);
+      // Object retries can be much farther apart than the scheduler interval.
+      for (let i = 0; i < 3; i++) {
+        lab.faults.read = 1;
+        await db.prepare("UPDATE media SET mirrorAfter=0").run();
+        await cron();
+        if (i < 2) await cron();
+      }
+      assert.equal((await probe()).status(), 503);
+      await db.prepare("UPDATE media SET mirrorAfter=0").run();
+      await cron();
+      assert.equal((await probe()).status(), 200);
     },
   );
   await t.test(

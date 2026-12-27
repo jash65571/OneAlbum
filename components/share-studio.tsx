@@ -301,7 +301,13 @@ export function Share({
             </button>
           ) : (
             <div className="mailBook">
-              <Book a={a} item={coverItem(a, items)} />
+              <Book
+                a={a}
+                item={coverItem(
+                  a,
+                  items.filter((m) => !m.held),
+                )}
+              />
             </div>
           )}
         </section>

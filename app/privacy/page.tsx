@@ -19,7 +19,7 @@ export default function Page() {
           ? [
               [
                 "Your library",
-                "AlbumDays uses Cloudflare Workers, D1 and R2 for your account, album details, contributor names, favorites, private notes, image similarity data, media details and previews. The browser may extract dimensions, duration, camera model and capture date. AlbumDays keeps originals in private Backblaze B2 storage in the United States and a second private copy in Cloudflare R2. The service can process files to provide access and downloads. Keep your own backups.",
+                "AlbumDays uses Cloudflare Workers, D1 and R2 for your account, album details, contributor names, favorites, private notes, image similarity data, media details and previews. The browser may extract dimensions, duration, camera model and capture date. AlbumDays keeps originals in private Backblaze B2 storage in the United States and a second private copy in Cloudflare R2. The service can process files to provide access and downloads. You can export a private offline backup from Settings, including Trash and private notes. Backup files are unencrypted. Store them securely.",
               ],
               [
                 "Sign-in and preferences",
@@ -27,7 +27,7 @@ export default function Page() {
               ],
               [
                 "Guest links",
-                "Anyone with a collection link can see the album title, optional host and selected cover and send originals to the host. A view link lets anyone with it browse and download originals, including embedded camera or location details. Links expire in 90 days. Hosts can revoke all links or pause uploads. Contributor names are self-reported.",
+                "Anyone with a collection link can see the album title, optional host and selected cover and send originals to the host. A view link lets anyone with it browse and download originals, including embedded camera or location details. Links expire in 90 days. Hosts can pause uploads, hold new contributions for approval or revoke links. Files awaiting approval are visible only to the host. Contributor names are self-reported.",
               ],
               [
                 "Service requests",

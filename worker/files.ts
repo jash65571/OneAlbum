@@ -1,3 +1,4 @@
+import { mediaNameAllowed } from "../components/media-name";
 import { Hono } from "hono";
 import { z } from "zod";
 import {
@@ -18,6 +19,7 @@ import { b2, erase, finishParts, head, startParts, storageOk } from "./b2";
 import {
   chunk,
   savePart,
+  abortRendition,
   finishMirror,
   removeCopies,
   deliver,
@@ -69,6 +71,12 @@ const draft = z.object({
       by: label(80),
       source: z.enum(["library", "guest"]),
       favorite: z.boolean(),
+      held: z.boolean().optional(),
+      note: z
+        .string()
+        .max(400)
+        .regex(/^[^\u0000-\u001f\u007f]*$/)
+        .optional(),
       trashedAt: z.int().positive().optional(),
     })
     .optional(),
@@ -77,7 +85,11 @@ type FileRow = {
   mirror: string | null;
   mirrored: number;
   playback: number;
+  movieSize: number;
+  movieUpload: string | null;
+  movieParts: string;
   playable: number;
+  held: number;
   failed: number;
   id: string;
   by: string;
@@ -187,11 +199,8 @@ transfers.post("/uploads", async (c) => {
     "Invalid media details.",
   );
   check(
-    !/[\\/\u202a-\u202e\u2066-\u2069]/.test(a.name) &&
-      !/\.(?:bat|cmd|exe|com|scr|htm[l]?|hta|js|jse|svg|vbs|ps1|msi|lnk|url|app|sh|jar|php|dll|pif|reg|desktop|scf|cpl|iso|dmg|apk|wsf|xhtml)[. ]*$/i.test(
-        a.name,
-      ),
-    "Rename this file before uploading.",
+    mediaNameAllowed(a.name, a.type),
+    "Check the file extension and name before uploading.",
   );
   await rate(c, "files", 120, 60);
   const parent = await sql(
@@ -252,8 +261,8 @@ transfers.post("/uploads", async (c) => {
     m = a.legacy;
   await sql(
     env,
-    `INSERT INTO media (id,owner,album,name,type,size,previewSize,by,source,date,favorite,trashedAt,digest,epoch,secret,expiry,imported,info,failed,playback)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO media (id,owner,album,name,type,size,previewSize,by,source,date,favorite,trashedAt,digest,epoch,secret,expiry,imported,info,failed,playback,note,held)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     id,
     owner,
     a.album,
@@ -274,6 +283,8 @@ transfers.post("/uploads", async (c) => {
     JSON.stringify(a.info || {}),
     +a.failed,
     a.playback,
+    m?.note ?? "",
+    +(m?.source === "guest" && !!m.held),
   ).run();
   return c.json({ id, next: 0 });
 });
@@ -390,6 +401,152 @@ transfers.put("/uploads/:id/part/:part", async (c) =>
     return c.json({ next: parts.length });
   }),
 );
+// The browser can send a longer playback copy only after all originals are
+// committed. Persist receipts under the original upload lease. A retried part
+// must be identical, even if a browser re-encoded the movie after reloading.
+transfers.put("/uploads/:id/playback/:index", async (c) =>
+  lock(c, async (f) => {
+    const env = c.env,
+      key = f.id + "/playback",
+      total = Number(c.req.header("X-Playback-Size")),
+      n = Number(c.req.param("index"));
+    const parts: (R2UploadedPart & { hash: string })[] = JSON.parse(
+      f.movieParts,
+    );
+    check(
+      f.type.startsWith("video/") &&
+        !f.playback &&
+        JSON.parse(f.parts).length === Math.ceil(f.size / chunk) &&
+        Number.isSafeInteger(total) &&
+        total > 0 &&
+        total <= 8 * chunk &&
+        (total <= chunk || total <= f.size) &&
+        (!f.movieSize || f.movieSize === total) &&
+        Number.isInteger(n) &&
+        n >= 0 &&
+        n * chunk < total &&
+        (f.playable || n <= parts.length),
+      "Invalid playback size or order.",
+    );
+    if (f.playable) return c.json({ ok: true });
+    const digest = hex.parse(c.req.header("X-Part-Hash"));
+    const part = await data(c, Math.min(chunk, total - n * chunk));
+    check(
+      (await hash(part)) === digest && (n !== 0 || matches("video/mp4", part)),
+      "Invalid playback data.",
+      415,
+    );
+    if (parts[n]) {
+      check(parts[n].hash === digest, "Playback changed.", 409);
+      if (parts.length !== Math.ceil(total / chunk))
+        return c.json({ ok: true });
+    }
+    const bucket = env.PREVIEWS;
+    if (total <= chunk) {
+      await rate(c, "playback-writes", 1000, 86400, "project");
+      changed(
+        await sql(
+          env,
+          "UPDATE media SET movieSize=? WHERE id=? AND lease=? AND state='pending'",
+          total,
+          f.id,
+          f.lease,
+        ).run(),
+      );
+      const o = await bucket.put(key, part, {
+        sha256: digest,
+        httpMetadata: { contentType: "video/mp4" },
+      });
+      check(o?.size === total, "Video copy missing.", 503);
+      changed(
+        await sql(
+          env,
+          "UPDATE media SET playable=1 WHERE id=? AND lease=? AND state='pending'",
+          f.id,
+          f.lease,
+        ).run(),
+      );
+      return c.json({ ok: true });
+    }
+    if (!parts[n]) {
+      await rate(
+        c,
+        "playback-writes",
+        1000,
+        86400,
+        "project",
+        f.movieUpload ? 1 : 3,
+      );
+      if (!f.movieUpload) {
+        changed(
+          await sql(
+            env,
+            "UPDATE media SET movieSize=? WHERE id=? AND lease=? AND state='pending'",
+            total,
+            f.id,
+            f.lease,
+          ).run(),
+        );
+        const job = await bucket.createMultipartUpload(key, {
+          httpMetadata: { contentType: "video/mp4" },
+        });
+        try {
+          changed(
+            await sql(
+              env,
+              "UPDATE media SET movieUpload=? WHERE id=? AND lease=? AND state='pending'",
+              job.uploadId,
+              f.id,
+              f.lease,
+            ).run(),
+          );
+        } catch (error) {
+          await job.abort().catch(() => {});
+          throw error;
+        }
+        f.movieUpload = job.uploadId;
+      }
+      const receipt = await bucket
+        .resumeMultipartUpload(key, f.movieUpload)
+        .uploadPart(n + 1, part);
+      parts.push({ partNumber: n + 1, etag: receipt.etag, hash: digest });
+      changed(
+        await sql(
+          env,
+          "UPDATE media SET movieParts=?,expiry=? WHERE id=? AND lease=? AND state='pending'",
+          JSON.stringify(parts),
+          expiry(),
+          f.id,
+          f.lease,
+        ).run(),
+      );
+    }
+    if (parts.length === Math.ceil(total / chunk)) {
+      let stored = await bucket.head(key);
+      if (!stored) {
+        const job = bucket.resumeMultipartUpload(key, f.movieUpload!);
+        try {
+          await job.complete(
+            parts.map(({ partNumber, etag }) => ({ partNumber, etag })),
+          );
+        } catch (e) {
+          if (!(await bucket.head(key))) throw e;
+        }
+        stored = await bucket.head(key);
+      }
+      check(stored?.size === total, "Unable to verify playback copy.", 503);
+      changed(
+        await sql(
+          env,
+          "UPDATE media SET playable=1,movieParts='[]',movieUpload=NULL WHERE id=? AND state='pending' AND lease=?",
+          f.id,
+          f.lease,
+        ).run(),
+      );
+    }
+    return c.json({ ok: true });
+  }),
+);
 transfers.put("/uploads/:id/playback", async (c) =>
   lock(c, async (f) => {
     check(
@@ -465,6 +622,20 @@ transfers.put("/uploads/:id/finish", async (c) =>
           f.lease,
         ).run(),
       );
+    // Never expose partial video. Clean up an optional conversion abandoned
+    // due to a dropped connection, changed encode or exhausted quota.
+    if (!f.playable && f.movieSize) {
+      await abortRendition(env, f);
+      await env.PREVIEWS.delete(f.id + "/playback");
+      changed(
+        await sql(
+          env,
+          "UPDATE media SET movieSize=0,movieUpload=NULL,movieParts='[]' WHERE id=? AND lease=? AND state='pending'",
+          f.id,
+          f.lease,
+        ).run(),
+      );
+    }
     const mirrored = await finishMirror(env, f, parts);
     let stored = await head(env, f);
     if (f.upload && !stored) {
@@ -508,7 +679,7 @@ transfers.put("/uploads/:id/finish", async (c) =>
     } else console.warn({ event: "original_without_preview" });
     const r = await sql(
       env,
-      "UPDATE media SET state='ready',mirrored=?,mirror=NULL,versionId=?,upload=NULL,parts='[]',expiry=0 WHERE id=? AND lease=? AND state='pending'",
+      "UPDATE media SET state='ready',held=CASE WHEN epoch IS NOT NULL THEN (SELECT review FROM albums WHERE id=media.album) ELSE held END,mirrored=?,mirror=NULL,versionId=?,upload=NULL,parts='[]',expiry=0 WHERE id=? AND lease=? AND state='pending'",
       mirrored,
       stored.version,
       f.id,
@@ -609,6 +780,7 @@ transfers.get("/files/:id/:size", async (c) => {
   if (g)
     check(
       g.id === f.album &&
+        !f.held &&
         !f.trashedAt &&
         (g.role === "view" || (g.cover === id && size === "thumb")),
       "File unavailable.",
@@ -631,6 +803,7 @@ transfers.get("/files/:id/:size", async (c) => {
   return deliver(c, f, headers, size === "playback");
 });
 export async function collect(env: Env, owner?: string) {
+  let failures = 0;
   const time = now();
   if (!owner)
     await env.DB.batch([
@@ -684,11 +857,13 @@ export async function collect(env: Env, owner?: string) {
     } catch {
       await sql(
         env,
-        "UPDATE media SET expiry=? WHERE id=?",
+        "UPDATE media SET retries=retries+1,expiry=? WHERE id=?",
         now() + 1800000,
         id,
       ).run();
+      failures++;
       console.warn({ event: "cleanup_retry" });
     }
   }
+  return failures;
 }

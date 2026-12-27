@@ -242,13 +242,11 @@ test("a same-length corrupted guest download fails verification before delivery"
   };
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValue(
-        new Response("two", {
-          headers: { "Content-Length": "3", "X-AlbumDays-Digest": digest },
-        }),
-      ),
+    vi.fn().mockResolvedValue(
+      new Response("two", {
+        headers: { "Content-Length": "3", "X-AlbumDays-Digest": digest },
+      }),
+    ),
   );
   try {
     await expect(streamOriginal(media, async () => {})).rejects.toThrow(
@@ -257,4 +255,29 @@ test("a same-length corrupted guest download fails verification before delivery"
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+import { mediaNameAllowed, originalName } from "../components/media-name";
+test("downloaded originals keep a safe media extension, even for legacy names and long Unicode", () => {
+  for (const bad of [
+    "file.url",
+    "run.js",
+    "file.ps1 ",
+    ".config",
+    "file.cmd",
+    "a.scr",
+    "guest.svg",
+    "file.jpg:stream",
+    "x.exe.",
+    "../image.jpg",
+  ]) {
+    expect(mediaNameAllowed(bad, "image/jpeg")).toBe(false);
+    expect(originalName(bad, "image/jpeg")).toMatch(/\.jpg$/);
+  }
+  expect(originalName("photo.HEIC", "image/heif")).toBe("photo.HEIC");
+  expect(originalName("CON.jpg", "image/jpeg")).toBe("_CON.jpg");
+  expect(originalName("photo.jpeg", "image/jpeg")).toBe("photo.jpeg");
+  const name = originalName("🌻".repeat(120) + ".JPG", "image/jpeg");
+  expect(new TextEncoder().encode(name).length).toBeLessThan(225);
+  expect(name.endsWith(".JPG")).toBe(true);
 });

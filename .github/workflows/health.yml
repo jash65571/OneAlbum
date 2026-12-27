@@ -1,0 +1,25 @@
+name: AlbumDays availability
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: albumdays-availability
+  cancel-in-progress: true
+jobs:
+  check:
+    # No paid minutes if the project is made private or forked.
+    if: github.repository == 'jash65571/OneAlbum' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 3
+    env:
+      NEXT_PUBLIC_CLOUD_ORIGIN: https://albumdays.jash65571.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - run: node scripts/health.mjs

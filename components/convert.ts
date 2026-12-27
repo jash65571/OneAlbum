@@ -3,7 +3,7 @@ import {
   BlobSource,
   ALL_FORMATS,
   Output,
-  BufferTarget,
+  AppendOnlyStreamTarget,
   Mp4OutputFormat,
   Conversion,
   canEncodeAudio,
@@ -31,14 +31,26 @@ export async function videoFrame(file: File) {
     input.dispose();
   }
 }
-// Bounded, on-device H.264 + AAC rendition. Leave long clips on ranged
+// Bounded, on-device H.264 + AAC rendition. Leave unsupported clips on ranged
 // original playback. Never strip audio silently or replace the original.
 export async function playbackCopy(
   file: File,
   seconds: number,
   signal?: AbortSignal,
+  progress?: (percent: number) => void,
 ) {
-  if (!seconds || seconds > 65 || typeof VideoEncoder === "undefined") return;
+  if (!seconds || seconds > 600 || typeof VideoEncoder === "undefined") return;
+  const { connection, deviceMemory } = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+    deviceMemory?: number;
+  };
+  if (
+    seconds > 65 &&
+    (connection?.saveData ||
+      /2g/.test(connection?.effectiveType || "") ||
+      (deviceMemory ?? 8) < 4)
+  )
+    return;
   const input = source(file);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let job: Conversion | undefined;
@@ -59,12 +71,31 @@ export async function playbackCopy(
       h = await track.getDisplayHeight();
     const scale = Math.min(1, 1280 / Math.max(w, h), 720 / Math.min(w, h));
     const even = (n: number) => Math.max(2, 2 * Math.round((n * scale) / 2));
-    const target = new BufferTarget();
-    const bitrate = Math.min(2000000, Math.floor(55000000 / seconds) - 128000);
+    // Put the index first for cheap ranged seeks. Emit sequential blobs
+    // rather than building a second contiguous copy of the encoded file.
+    const limit = seconds <= 65 ? 8388608 : Math.min(67108864, file.size);
+    const parts: Blob[] = [];
+    let total = 0;
+    const target = new AppendOnlyStreamTarget(
+      new WritableStream<Uint8Array>({
+        write(bytes) {
+          total += bytes.byteLength;
+          if (total > limit) throw Error("Video exceeds playback budget.");
+          parts.push(new Blob([new Uint8Array(bytes)]));
+        },
+      }),
+    );
+    const bitrate = Math.min(
+      2000000,
+      Math.floor((6.6 * limit) / seconds) - 128000,
+    );
+    if (bitrate < 450000) return;
     job = await Conversion.init({
       input,
       output: new Output({
-        format: new Mp4OutputFormat({ fastStart: "in-memory" }),
+        format: new Mp4OutputFormat({
+          fastStart: "in-memory",
+        }),
         target,
       }),
       tracks: "primary",
@@ -83,18 +114,25 @@ export async function playbackCopy(
       audio: { codec: "aac", bitrate: 128000, numberOfChannels: 2 },
     });
     if (!job.isValid || job.discardedTracks.length || signal?.aborted) return;
-    timer = setTimeout(stop, 45000);
+    let percent = -1;
+    job.onProgress = (value) => {
+      const rounded = Math.min(100, Math.round(value * 100));
+      if (rounded > percent) {
+        percent = rounded;
+        progress?.(rounded);
+      }
+    };
+    timer = setTimeout(stop, Math.min(180000, Math.max(45000, seconds * 700)));
     signal?.addEventListener("abort", stop, { once: true });
     await job.execute();
     if (
-      target.buffer &&
-      target.buffer.byteLength > 0 &&
-      target.buffer.byteLength <= 8388608 &&
+      total > 0 &&
+      total <= limit &&
       (file.type !== "video/mp4" ||
-        target.buffer.byteLength < file.size * 0.88 ||
+        total < file.size * 0.88 ||
         (await track.getCodec()) !== "avc")
     )
-      return new Blob([target.buffer], { type: "video/mp4" });
+      return new Blob(parts, { type: "video/mp4" });
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", stop);

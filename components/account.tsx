@@ -170,7 +170,15 @@ export function AccountSettings() {
     }
   }
   const pick = async (f: File) => {
-    const { manifest: m } = await (await import("./migrate")).readBackup(f);
+    choose(undefined);
+    const { manifest: m } = await (
+      await import("./migrate")
+    ).readBackup(f, tell);
+    tell(
+      m.format === "AlbumDays/2"
+        ? "Verified all files and library details. Nothing imported yet."
+        : "Earlier browser backup. File lengths checked. Nothing imported yet.",
+    );
     choose(f);
     summary(
       m.albums.length +
@@ -296,6 +304,27 @@ export function AccountSettings() {
               )}
             </details>
           )}
+          <h2>Keep an offline copy</h2>
+          <p>
+            Save albums, circles, original files, private notes and Trash in one
+            backup. Keep it somewhere secure. Anyone with the file can read it.
+            Invitations and account credentials stay out of the backup.
+          </p>
+          <button
+            className="pill outline"
+            disabled={busy || !!profile.pending.length}
+            onClick={() =>
+              task(async () => {
+                await (await import("./migrate")).exportCloud(tell);
+              })
+            }
+          >
+            <Download size={17} />
+            Export library
+          </button>
+          {profile.pending.length > 0 && (
+            <p>Finish or discard pending uploads to export your library.</p>
+          )}
           {profile.pending.length > 0 && (
             <details className="incomplete">
               <summary>Unfinished uploads</summary>
@@ -349,11 +378,12 @@ export function AccountSettings() {
           )}
         </>
       )}
-      <h2>{cloud ? "Bring your albums with you" : "Move your library"}</h2>
+      <h2>{cloud ? "Verify or restore a backup" : "Move your library"}</h2>
       {cloud ? (
         <>
           <p>
-            In your{" "}
+            Choose a backup to check it before importing. You can also export
+            from your{" "}
             <a
               className="underline"
               href={archiveSite + "/library/?view=settings&legacy=1#transfer"}
@@ -362,9 +392,8 @@ export function AccountSettings() {
             >
               original browser library
             </a>
-            , choose Export library. Import that private file here to copy your
-            albums, originals, circles, favorites and Trash. This also applies
-            your saved preferences.
+            . Restoring applies your saved preferences and keeps existing cloud
+            albums. Each new export restores as a separate copy.
           </p>
           <input
             ref={input}

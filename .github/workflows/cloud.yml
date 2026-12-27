@@ -28,4 +28,6 @@ jobs:
       - run: npm run cloud:check
       - run: npm run cloud:test
       - run: npm run cloud:build
+      - run: npm run cloud:restore
+      - run: npm run cloud:catalog
       - run: npm run cloud:dry

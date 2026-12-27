@@ -364,6 +364,7 @@ function Details({
           ["Captured", info?.captured],
           ["Camera", info?.camera],
           ["Added by", m.by],
+          ["Visibility", m.held ? "Private until approved" : undefined],
           ["Added", new Date(m.date).toLocaleDateString()],
           [
             "Backup",

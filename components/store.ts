@@ -1,4 +1,5 @@
 "use client";
+import { originalName } from "./media-name";
 import { cloud } from "./data";
 import {
   api,
@@ -885,7 +886,7 @@ export async function archive(
     });
     for (const [i, m] of items.entries()) {
       const file = new ZipPassThrough(
-        String(i + 1).padStart(3, "0") + "-" + safe(m.name),
+        String(i + 1).padStart(3, "0") + "-" + originalName(m.name, m.type),
       );
       zip.add(file);
       await streamOriginal(m, async (data) => {
@@ -902,7 +903,7 @@ export async function archive(
     throw error;
   }
 }
-async function outputFile(name: string, size: number, type: string) {
+export async function outputFile(name: string, size: number, type: string) {
   type Picker = (opts: {
     suggestedName: string;
   }) => Promise<FileSystemFileHandle>;
@@ -936,6 +937,7 @@ async function outputFile(name: string, size: number, type: string) {
       await drain(true);
       if (disk) await disk.close();
       else download(new Blob(chunks, { type }), name);
+      return !!disk;
     },
     async abort() {
       await disk?.abort().catch(() => {});
@@ -943,7 +945,7 @@ async function outputFile(name: string, size: number, type: string) {
   };
 }
 export async function saveOriginal(m: Media) {
-  const target = await outputFile(safe(m.name), m.size, m.type);
+  const target = await outputFile(originalName(m.name, m.type), m.size, m.type);
   try {
     await streamOriginal(m, async (data) => {
       target.add(data);

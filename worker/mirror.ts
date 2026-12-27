@@ -1,3 +1,4 @@
+import { originalName } from "../components/media-name";
 import { b2, storageOk, finishParts, startParts, head } from "./b2";
 import { sql, check, rate, hash, changed, type Ctx } from "./common";
 
@@ -7,6 +8,7 @@ type Ref = {
   size: number;
   lease: number;
   mirror: string | null;
+  movieUpload?: string | null;
   digest: string;
   versionId: string | null;
 };
@@ -89,7 +91,23 @@ export async function finishMirror(env: Env, f: Ref, parts: Part[]) {
   );
   return 1;
 }
+export async function abortRendition(
+  env: Env,
+  f: { id: string; movieUpload?: string | null },
+) {
+  if (!f.movieUpload) return;
+  try {
+    await env.PREVIEWS.resumeMultipartUpload(
+      f.id + "/playback",
+      f.movieUpload,
+    ).abort();
+  } catch (e) {
+    if (!/10024|10001|no such upload|does not exist|not found/i.test(String(e)))
+      throw e;
+  }
+}
 export async function removeCopies(env: Env, f: Ref) {
+  await abortRendition(env, f);
   if (f.mirror) {
     try {
       await env.PREVIEWS.resumeMultipartUpload(key(f), f.mirror).abort();
@@ -123,13 +141,14 @@ export async function deliver(
     name: string;
     mirrored: number;
     playback: number;
+    movieSize: number;
     playable: number;
   },
   headers: Headers,
   playback: boolean,
 ) {
   check(!playback || f.playable, "Playback copy unavailable.", 404);
-  const size = playback ? f.playback : f.size;
+  const size = playback ? f.movieSize || f.playback : f.size;
   const range = byteRange(c.req.header("Range"), size);
   if (range === null)
     return new Response(null, {
@@ -151,7 +170,7 @@ export async function deliver(
     headers.set(
       "Content-Disposition",
       "attachment; filename*=UTF-8''" +
-        encodeURIComponent(f.name).replace(/'/g, "%27"),
+        encodeURIComponent(originalName(f.name, f.type)).replace(/'/g, "%27"),
     );
   if (span) headers.set("Content-Range", span);
   const length = range?.length ?? size;
@@ -254,6 +273,7 @@ async function verifyRepair(env: Env, f: Ref) {
 // Reserve a daily B2 read allowance before fetching. Never release a lease
 // until the R2 stream finishes or fails. A purge in flight waits for the lease.
 export async function repair(env: Env) {
+  let failures = 0;
   const time = Date.now();
   const jobs = await sql(
     env,
@@ -280,7 +300,10 @@ export async function repair(env: Env) {
         f.size,
         day,
       ).first();
-      if (!ok) continue;
+      if (!ok) {
+        failures++;
+        continue;
+      }
       const source = await b2(env, f, "GET", { versionId: f.versionId! });
       storageOk(source);
       check(
@@ -293,11 +316,18 @@ export async function repair(env: Env) {
       await verifyRepair(env, f);
       await sql(
         env,
-        "UPDATE media SET mirrored=1,mirrorAfter=0 WHERE id=? AND lease=? AND state='ready'",
+        "UPDATE media SET retries=0,mirrored=1,mirrorAfter=0 WHERE id=? AND lease=? AND state='ready'",
         id,
         f.lease,
       ).run();
     } catch {
+      failures++;
+      await sql(
+        env,
+        "UPDATE media SET retries=retries+1 WHERE id=? AND lease=?",
+        f.id,
+        f.lease,
+      ).run();
       console.warn({ event: "mirror_repair_retry" });
     } finally {
       await sql(
@@ -308,6 +338,7 @@ export async function repair(env: Env) {
       ).run();
     }
   }
+  return failures;
 }
 type AuditFile = Ref & {
   type: string;
@@ -333,7 +364,7 @@ export async function auditCopies(env: Env) {
     now,
     now,
   ).first<AuditFile>();
-  if (!f) return;
+  if (!f) return 0;
   try {
     const good = await env.PREVIEWS.head(key(f));
     const stored = await b2(env, f, "HEAD", { versionId: f.versionId! });
@@ -381,14 +412,21 @@ export async function auditCopies(env: Env) {
       }
       await sql(
         env,
-        "UPDATE media SET mirrorAfter=? WHERE id=? AND lease=?",
+        "UPDATE media SET retries=0,mirrorAfter=? WHERE id=? AND lease=?",
         now + 24 * hour,
         f.id,
         lease,
       ).run();
     }
   } catch {
+    await sql(
+      env,
+      "UPDATE media SET retries=retries+1 WHERE id=? AND lease=?",
+      f.id,
+      f.lease,
+    ).run();
     console.warn({ event: "media_audit_retry" });
+    return 1;
   } finally {
     await sql(
       env,
@@ -397,6 +435,7 @@ export async function auditCopies(env: Env) {
       lease,
     ).run();
   }
+  return 0;
 }
 async function restoreB2(env: Env, f: AuditFile) {
   const parts: Part[] = JSON.parse(f.parts);
@@ -482,7 +521,7 @@ async function restoreB2(env: Env, f: AuditFile) {
   changed(
     await sql(
       env,
-      "UPDATE media SET mirrored=1,mirrorAfter=?,upload=NULL,parts='[]',versionId=? WHERE id=? AND lease=? AND state='ready'",
+      "UPDATE media SET retries=0,mirrored=1,mirrorAfter=?,upload=NULL,parts='[]',versionId=? WHERE id=? AND lease=? AND state='ready'",
       Date.now() + 24 * hour,
       current.version,
       f.id,

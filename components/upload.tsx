@@ -372,7 +372,8 @@ export function UploadForm({
                       {result ||
                         (cloud && (busy || paused) && updates[i]
                           ? (paused ? "Paused" : updates[i].step) +
-                            (updates[i].percent
+                            (updates[i].percent &&
+                            !updates[i].step.includes("%")
                               ? " · " + updates[i].percent + "%"
                               : "")
                           : bytes(file.size))}

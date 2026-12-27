@@ -14,7 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { type Album, type Media } from "./model";
-import { setGuestUploads } from "./store";
+import { setGuestUploads, refresh } from "./store";
+import { ownerApi } from "./cloud";
 import { Dialog } from "./ui";
 import { Thumb } from "./media";
 import { Book, coverItem, Roll, tint } from "./print";
@@ -39,6 +40,9 @@ export function ManageUploads({
   trashed: number;
   close: () => void;
 }) {
+  const [onlyHeld, filterHeld] = useState(false);
+  const countHeld = items.filter((m) => m.album === album.id && m.held).length;
+  const reviewing = onlyHeld && countHeld > 0;
   const [picked, setPicked] = useState(new Set<string>()),
     [expanded, expand] = useState(""),
     [query, search] = useState(""),
@@ -48,13 +52,13 @@ export function ManageUploads({
   const groups = useMemo(() => {
     const rows = new Map<string, Media[]>();
     for (const m of items) {
-      if (m.url || m.album !== album.id) continue;
+      if (m.url || m.album !== album.id || (reviewing && !m.held)) continue;
       const key = source(m) + "/" + m.by;
       if (!rows.has(key)) rows.set(key, []);
       rows.get(key)!.push(m);
     }
     return Array.from(rows);
-  }, [items, album.id]);
+  }, [items, album.id, reviewing]);
   const shown = groups.filter(([, row]) =>
     row[0].by.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -68,6 +72,25 @@ export function ManageUploads({
   }, [groups.length]);
   const paused = !!album.uploadsPaused;
   const reduce = useReducedMotion();
+  const pending = selected.filter((m) => m.held);
+  async function review(approve: boolean) {
+    save(true);
+    report("");
+    try {
+      if (approve)
+        await ownerApi("approve", {
+          id: album.id,
+          ids: pending.map((m) => m.id),
+        });
+      else await ownerApi("review", { id: album.id, enabled: !album.review });
+      setPicked(new Set());
+      await refresh(true);
+    } catch {
+      report("Could not update review settings. Refresh and try again.");
+    } finally {
+      save(false);
+    }
+  }
   function toggle(list: Media[]) {
     const next = new Set(picked);
     const all = list.every((m) => next.has(m.id));
@@ -141,6 +164,51 @@ export function ManageUploads({
           </span>
           <i aria-hidden="true" />
         </button>
+        {cloud && !album.sample && (
+          <button
+            className="allowGuests"
+            role="switch"
+            aria-label="Review guest uploads"
+            aria-checked={!!album.review}
+            disabled={saving}
+            onClick={() => review(false)}
+          >
+            <span>
+              Review guest uploads
+              <small>
+                {album.review
+                  ? "Only you see new files until you approve them."
+                  : "New files are visible to viewers right away."}
+              </small>
+            </span>
+            <i aria-hidden="true" />
+          </button>
+        )}
+        {countHeld > 0 && (
+          <div className="reviewQueue row">
+            <button
+              aria-pressed={reviewing}
+              disabled={saving}
+              onClick={() => {
+                setPicked(new Set());
+                search("");
+                filterHeld(!reviewing);
+              }}
+            >
+              {reviewing ? "Show all uploads" : countHeld + " awaiting review"}
+            </button>
+            {pending.length > 0 && (
+              <button
+                className="pill solid"
+                disabled={saving}
+                onClick={() => review(true)}
+              >
+                <Check size={15} />
+                Approve {pending.length}
+              </button>
+            )}
+          </div>
+        )}
         {error && <p role="alert">{error}</p>}
         {groups.length > 4 && (
           <div className="search personSearch">
@@ -212,6 +280,7 @@ export function ManageUploads({
                       <b title={first.by}>{first.by}</b>
                       <small>
                         {source(first)} · {fileCount(row)}
+                        {row.some((m) => m.held) ? " · Review" : ""}
                       </small>
                     </span>
                     <ChevronDown />
@@ -242,12 +311,17 @@ export function ManageUploads({
                         {row.map((m) => (
                           <button
                             key={m.id}
-                            aria-label={"Select " + m.name}
+                            aria-label={
+                              "Select " +
+                              m.name +
+                              (m.held ? ", awaiting review" : "")
+                            }
                             aria-pressed={picked.has(m.id)}
                             title={m.name}
                             onClick={() => toggle([m])}
                           >
                             <Thumb m={m} />
+                            {m.held && <span className="heldMark">Review</span>}
                             <i>{picked.has(m.id) && <Check />}</i>
                           </button>
                         ))}

@@ -329,17 +329,6 @@ export async function transfer(
   signal?.throwIfAborted();
   const p = await (await import("./previews")).previews(file);
   signal?.throwIfAborted();
-  let copy: Blob | undefined;
-  if (
-    file.type.startsWith("video/") &&
-    p.info.seconds &&
-    p.info.seconds <= 65
-  ) {
-    status("Optimizing playback");
-    copy = await import("./convert")
-      .then((m) => m.playbackCopy(file, p.info.seconds!, signal))
-      .catch(() => undefined);
-  }
   const storageKey = "ad-resume:" + album + ":" + digest;
   let secret: string = crypto.randomUUID();
   try {
@@ -361,7 +350,7 @@ export async function transfer(
           previewSize: p.bytes.size,
           info: p.info,
           failed: p.failed,
-          playback: copy?.size || 0,
+          playback: 0,
           secret,
           legacy: legacy
             ? {
@@ -370,6 +359,8 @@ export async function transfer(
                 source: legacy.source || "library",
                 date: legacy.date,
                 favorite: !!legacy.favorite,
+                held: !!legacy.held,
+                note: legacy.note,
                 trashedAt: legacy.trashedAt,
               }
             : undefined,
@@ -400,17 +391,45 @@ export async function transfer(
         5 + Math.round((85 * Math.min(file.size, (i + 1) * chunk)) / file.size),
       );
     }
+    const seconds = p.info.seconds;
     if (
-      copy &&
-      !receipt.playable &&
-      (!receipt.playback || copy.size === receipt.playback)
+      file.type.startsWith("video/") &&
+      seconds &&
+      seconds <= 600 &&
+      !receipt.playable
     ) {
-      status("Sending video preview");
+      status("Optimizing playback");
       try {
-        await retry(() => api(base + "playback", copy, headers, signal), ctrl);
+        const copy = await (
+          await import("./convert")
+        ).playbackCopy(file, seconds, signal, (percent) =>
+          status("Optimizing playback · " + percent + "%"),
+        );
+        if (copy && receipt.playback === copy.size) {
+          // Resume short copies reserved by the previous release.
+          await retry(
+            () => api(base + "playback", copy, headers, signal),
+            ctrl,
+          );
+        } else if (copy && !receipt.playback) {
+          for (let off = 0; off < copy.size; off += chunk) {
+            signal?.throwIfAborted();
+            const piece = copy.slice(off, off + chunk);
+            const h = {
+              ...headers,
+              "X-Playback-Size": String(copy.size),
+              "X-Part-Hash": await hash(await readBytes(piece)),
+            };
+            status("Sending video preview");
+            await retry(
+              () => api(base + "playback/" + off / chunk, piece, h, signal),
+              ctrl,
+            );
+          }
+        }
       } catch {
         signal?.throwIfAborted();
-      } // Derivatives are optional. Never drop the source.
+      }
     }
     status("Verifying");
     await retry(

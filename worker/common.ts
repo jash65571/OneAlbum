@@ -16,6 +16,7 @@ export type Guest = {
   role: "upload" | "view";
   owner: string;
   uploadsPaused: number;
+  feed: number;
   cover: string | null;
 };
 export class Fault extends Error {

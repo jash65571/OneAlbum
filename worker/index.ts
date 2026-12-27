@@ -4,7 +4,7 @@ import { accounts, identify } from "./auth";
 import { library, guestAccess } from "./library";
 import { repair, auditCopies } from "./mirror";
 import { collect, transfers } from "./files";
-import { check, Fault, rate, type Bindings } from "./common";
+import { check, Fault, rate, sql, type Bindings } from "./common";
 const app = new Hono<Bindings>();
 app.use("/api/*", async (c, next) => {
   await next();
@@ -62,6 +62,15 @@ app.use("/api/g/:album/:mode/*", async (c, next) => {
   await guestAccess(c);
   await next();
 });
+// Only expose a binary result. Do not disclose bucket data, counters or user identifiers.
+app.get("/api/health", async (c) => {
+  const r = await sql(
+    c.env,
+    `SELECT completed,failures FROM maintenance WHERE id=1 AND NOT EXISTS(SELECT 1 FROM media WHERE retries>=3)`,
+  ).first<{ completed: number; failures: number }>();
+  const ok = !!r && r.completed > Date.now() - 35 * 60000 && r.failures < 3;
+  return c.json({ ok }, ok ? 200 : 503);
+});
 app.route("/api", accounts);
 app.route("/api", library);
 app.route("/api/me", transfers);
@@ -98,8 +107,38 @@ app.onError((e, c) => {
 export default {
   fetch: app.fetch,
   scheduled: async (_event: ScheduledController, env: Env) => {
-    await collect(env);
-    await repair(env);
-    await auditCopies(env);
+    // Isolate maintenance tasks. A single broken bucket must not stop expiration
+    // or delay repair on the other store. A missing heartbeat is detectable.
+    const checked = Date.now();
+    let errors = 0;
+    for (const run of [collect, repair, auditCopies]) {
+      try {
+        errors += await run(env);
+      } catch {
+        errors++;
+        console.warn({ event: "maintenance_error" });
+      }
+    }
+    const cap = await sql(
+      env,
+      "SELECT originals,previews FROM capacity WHERE id=1",
+    ).first<{ originals: number; previews: number }>();
+    if (
+      !cap ||
+      cap.originals >= 7200000000 ||
+      cap.previews >= 3600000000 ||
+      cap.originals + cap.previews >= 8100000000
+    ) {
+      errors++;
+      console.warn({ event: "capacity_warning" });
+    }
+    await sql(
+      env,
+      "UPDATE maintenance SET checked=?,completed=?,failures=CASE WHEN ?=0 THEN 0 ELSE failures+1 END WHERE id=1 AND checked<?",
+      checked,
+      Date.now(),
+      errors,
+      checked,
+    ).run();
   },
 } satisfies ExportedHandler<Env>;

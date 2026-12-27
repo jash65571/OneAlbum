@@ -1,6 +1,8 @@
+import {fileTypes} from "./media-name";
 import type { Finish } from "./colors";
 import { brand, photos, samples } from "./data";
 export type Album = {
+  review?: boolean;
   version?: number;
   host?: string;
   shape?: string;
@@ -29,6 +31,7 @@ export type MediaInfo = {
   fingerprint?: string;
 };
 export type Media = {
+  held?: boolean;
   info?: MediaInfo;
   digest?: string;
   failed?: boolean;
@@ -206,37 +209,6 @@ export async function same(a: Blob, b: Blob) {
 }
 // Some file pickers return no MIME type for WebP and other supported media.
 // Preserve explicit types, original bytes, filename and modification time.
-const fileTypes = new Map([
-  ["jpg", "image/jpeg"],
-  ["jpeg", "image/jpeg"],
-  ["png", "image/png"],
-  ["webp", "image/webp"],
-  ["avif", "image/avif"],
-  ["gif", "image/gif"],
-  ["mp4", "video/mp4"],
-  ["webm", "video/webm"],
-  ["mov", "video/quicktime"],
-  ["m4v", "video/mp4"],
-  ["mkv", "video/x-matroska"],
-  ["bmp", "image/bmp"],
-  ["heic", "image/heic"],
-  ["heif", "image/heif"],
-  ["hif", "image/heif"],
-  ["jfif", "image/jpeg"],
-  ...[
-    "dng",
-    "arw",
-    "cr2",
-    "cr3",
-    "nef",
-    "nrw",
-    "orf",
-    "rw2",
-    "raf",
-    "pef",
-    "srw",
-  ].map((x) => [x, "image/x-raw"] as const),
-]);
 export function typedFile(file: File) {
   const suffix = file.name.match(/\.([a-z0-9]+)$/i)?.[1];
   const type = suffix && fileTypes.get(suffix.toLowerCase());

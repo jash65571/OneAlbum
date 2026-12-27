@@ -22,3 +22,6 @@ secrets.json
 *.pfx
 *.p12
 /public/codecs/
+
+# Offline exports contain private media and library metadata.
+*.albumdays

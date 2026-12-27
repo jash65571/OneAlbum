@@ -61,7 +61,7 @@ const profile = z.object({
 const role = z.enum(["view", "upload"]);
 const accessSchema = z.object({ id: uid, role });
 const statusFields =
-  "id,name,type,album,by,size,source,date,trashedAt,favorite,info,mirrored,playable,failed,edits,note,digest";
+  "id,name,type,album,by,size,source,date,trashedAt,favorite,info,mirrored,playable,failed,edits,note,digest,held";
 const withoutNull = <T extends object>(row: T) =>
   Object.fromEntries(Object.entries(row).filter(([, x]) => x !== null));
 const verify = (c: Ctx, q: string, ...args: (string | number | null)[]) =>
@@ -128,6 +128,8 @@ library.post("/me/import-album", async (c) => {
     albumInput.extend({
       shape: shape.optional(),
       uploadsPaused: z.boolean().optional(),
+      review: z.boolean().optional(),
+      host: z.string().trim().max(36).optional(),
     }),
   );
   const owner = c.var.owner;
@@ -149,8 +151,8 @@ library.post("/me/import-album", async (c) => {
     );
   const row = await sql(
     c.env,
-    `INSERT INTO albums(id,owner,name,date,type,circle,cloth,print,place,shape,uploadsPaused,epoch,legacy,imported)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1) RETURNING id,imported`,
+    `INSERT INTO albums(id,owner,name,date,type,circle,cloth,print,place,shape,uploadsPaused,epoch,legacy,review,host,imported)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1) RETURNING id,imported`,
     random(),
     owner,
     a.name,
@@ -164,6 +166,8 @@ library.post("/me/import-album", async (c) => {
     a.uploadsPaused ? 1 : 0,
     random(),
     a.id,
+    +!!a.review,
+    a.host || "",
   ).first();
   return c.json(row);
 });
@@ -186,16 +190,25 @@ library.post("/me/import-finish", async (c) => {
         c.var.owner,
       ).first(),
     );
-  changed(
-    await sql(
-      c.env,
-      "UPDATE albums SET imported=2,cover=?,trashedAt=?,version=version+1 WHERE owner=? AND id=? AND imported=1 AND version=1 AND trashedAt IS NULL",
-      cover ?? null,
-      trashedAt ?? null,
-      c.var.owner,
-      id,
-    ).run(),
-  );
+  const result = await sql(
+    c.env,
+    "UPDATE albums SET imported=2,cover=?,trashedAt=?,version=version+1 WHERE owner=? AND id=? AND imported=1 AND version=1 AND trashedAt IS NULL",
+    cover ?? null,
+    trashedAt ?? null,
+    c.var.owner,
+    id,
+  ).run();
+  if (!result.meta.changes)
+    check(
+      await sql(
+        c.env,
+        "SELECT 1 FROM albums WHERE id=? AND owner=? AND imported=2",
+        id,
+        c.var.owner,
+      ).first(),
+      stale,
+      409,
+    );
   return c.json({ ok: true });
 });
 async function mediaPage(
@@ -225,7 +238,7 @@ async function mediaPage(
           "SELECT " +
             statusFields +
             " FROM media WHERE " +
-            (guest ? "album=? AND trashedAt IS NULL" : "owner=?") +
+            (guest ? "album=? AND held=0 AND trashedAt IS NULL" : "owner=?") +
             " AND state='ready' AND id>? ORDER BY id LIMIT ?",
           guest?.id || c.var.owner,
           after,
@@ -252,6 +265,7 @@ async function mediaPage(
             ...withoutNull(r),
             info: r.info ? JSON.parse(String(r.info)) : undefined,
             favorite: Boolean(r.favorite),
+            held: !!r.held,
             mirrored: r.mirrored === 1,
             playable: !!r.playable,
             failed: !!r.failed,
@@ -452,6 +466,41 @@ library.post("/me/remove-circle", async (c) => {
     ),
     sql(c.env, "DELETE FROM circles WHERE owner=? AND id=?", owner, id),
     verify(c, "changes()=1"),
+    end(c),
+  ]);
+  return c.json({ ok: true });
+});
+library.post("/me/review", async (c) => {
+  const { id, enabled } = await body(
+    c,
+    z.object({ id: uid, enabled: z.boolean() }),
+  );
+  changed(
+    await sql(
+      c.env,
+      "UPDATE albums SET review=?,version=version+1 WHERE owner=? AND id=? AND sampleRef IS NULL AND trashedAt IS NULL",
+      +enabled,
+      c.var.owner,
+      id,
+    ).run(),
+  );
+  return c.json({ ok: true });
+});
+library.post("/me/approve", async (c) => {
+  const { id, ids } = await body(c, z.object({ id: uid, ids: list.min(1) }));
+  await c.env.DB.batch([
+    sql(
+      c.env,
+      `UPDATE media SET held=0,edits=edits+1
+      WHERE owner=? AND album=? AND state='ready' AND source='guest' AND held=1 AND trashedAt IS NULL
+      AND id IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM albums WHERE id=? AND owner=? AND trashedAt IS NULL)`,
+      c.var.owner,
+      id,
+      JSON.stringify(ids),
+      id,
+      c.var.owner,
+    ),
+    verify(c, "changes()=?", ids.length),
     end(c),
   ]);
   return c.json({ ok: true });
@@ -709,7 +758,7 @@ export async function guestAccess(c: Ctx) {
   check(pair && +pair[1] > Date.now(), denied, 403);
   const a = await sql(
     c.env,
-    "SELECT id,owner,epoch,uploadsPaused,cover FROM albums WHERE id=? AND trashedAt IS NULL",
+    "SELECT id,owner,epoch,uploadsPaused,cover,feed FROM albums WHERE id=? AND trashedAt IS NULL",
     id,
   ).first<Guest>();
   check(
@@ -731,26 +780,22 @@ export async function guestAccess(c: Ctx) {
 library.post("/g/:album/:mode/enter", (c) => c.json({ ok: true }));
 library.get("/g/:album/:mode/library", async (c) => {
   const guest = c.var.guest!;
+  // Keep unrelated libraries, private notes and unapproved files out of the guest feed.
+  const revision = await hash([guest.epoch, guest.role, guest.feed].join(":"));
+  if (c.req.query("since") === revision) return c.json({ unchanged: true });
   const a = await sql(
     c.env,
-    "SELECT id,name,date,type,cloth,print,host,uploadsPaused,(SELECT id FROM media WHERE failed=0 AND id=albums.cover AND album=albums.id AND state='ready' AND trashedAt IS NULL) AS cover FROM albums WHERE id=? AND epoch=? AND trashedAt IS NULL",
+    "SELECT id,name,date,type,cloth,print,host,uploadsPaused,(SELECT id FROM media WHERE failed=0 AND held=0 AND id=albums.cover AND album=albums.id AND state='ready' AND trashedAt IS NULL) AS cover FROM albums WHERE id=? AND epoch=? AND trashedAt IS NULL",
     guest.id,
     guest.epoch,
   ).first();
   check(a, "This invitation has ended.", 403);
-  const rev = await sql(
-    c.env,
-    "SELECT revision FROM user WHERE id=?",
-    guest.owner,
-  ).first<number>("revision");
-  if (c.req.query("since") === (await hash([guest.epoch, rev].join(":"))))
-    return c.json({ unchanged: true });
   const data =
     guest.role === "view"
       ? await mediaPage(c, guest)
       : { media: [], next: null };
   return c.json({
-    revision: await hash([guest.epoch, rev].join(":")),
+    revision,
     albums: [
       withoutNull({
         ...a,

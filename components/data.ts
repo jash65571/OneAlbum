@@ -183,7 +183,7 @@ export const questions = [
   [
     "What can an album owner do?",
     cloud
-      ? "In Manage uploads you can download, review or remove any contribution, and pause uploads for everyone. Use Share to revoke guest links. Upload names are chosen by guests, so they do not verify identity."
+      ? "In Manage uploads, turn on Review guest uploads to keep new contributions private until you approve them. You can also download files, move them to Trash or pause uploads for everyone. Use Share to revoke guest links. Upload names are chosen by guests, so they do not verify identity."
       : "Open your album and choose Manage uploads. Select a contributor’s files or expand their row to choose individual photos and videos. You can download your selection or review it before moving it to Trash. Turn off Guest uploads to pause contributions in this browser. Other devices can still send files manually. Anyone with access to this browser profile can open the owner library.",
   ],
   [

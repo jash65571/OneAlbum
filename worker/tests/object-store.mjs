@@ -7,7 +7,7 @@ export const testStorage = {
   B2_REGION: "test-region",
   B2_BUCKET: "test-bucket",
 };
-export function storageLab() {
+export function storageLab({ hashOnly = false } = {}) {
   const objects = new Map(),
     partial = new Map(),
     faults = { write: 0, read: 0, delete: 0 },
@@ -31,7 +31,15 @@ export function storageLab() {
     }
     const parts = partial.get(q.get("uploadId"));
     if (method === "POST" && parts) {
-      objects.set(id, Buffer.concat(parts));
+      objects.set(
+        id,
+        hashOnly
+          ? {
+              length: parts.reduce((n, p) => n + p.length, 0),
+              hashes: parts.map((p) => p.hash),
+            }
+          : Buffer.concat(parts),
+      );
       partial.delete(q.get("uploadId"));
       return result(200, "<CompleteMultipartUploadResult/>");
     }
@@ -48,7 +56,10 @@ export function storageLab() {
       const hash = createHash("sha256").update(body).digest("hex");
       if (hash !== request.headers.get("x-amz-content-sha256"))
         return result(400);
-      if (parts) parts[Number(q.get("partNumber")) - 1] = body;
+      if (parts)
+        parts[Number(q.get("partNumber")) - 1] = hashOnly
+          ? { length: body.length, hash }
+          : body;
       else objects.set(id, body);
       stats.puts++;
       return result(200, null, { etag: hash });

@@ -84,6 +84,7 @@ export const albums = sqliteTable("albums", {
   place: text(),
   shape: text(),
   host: text().notNull().default(""),
+  review: integer({ mode: "boolean" }).notNull().default(false),
   uploadsPaused: integer({ mode: "boolean" }).notNull().default(false),
   trashedAt: integer(),
   version: integer().notNull().default(1),
