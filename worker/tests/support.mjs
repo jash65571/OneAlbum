@@ -1,7 +1,13 @@
 import { chromium } from "@playwright/test";
 export const origin = "http://localhost:8787";
 export const launch = () =>
-  chromium.launch(process.platform === "win32" ? { channel: "msedge" } : {});
+  chromium.launch(
+    process.env.ALBUMDAYS_CHROME === "1"
+      ? { channel: "chrome" }
+      : process.platform === "win32"
+        ? { channel: "msedge" }
+        : {},
+  );
 export async function device(browser, options = {}) {
   const context = await browser.newContext(options),
     page = await context.newPage(),

@@ -15,6 +15,46 @@ const isolated = () =>
   });
 let { mf } = await isolated();
 const browser = await launch();
+const axe = await readFile(
+  new URL(import.meta.resolve("axe-core/axe.min.js")),
+  "utf8",
+);
+
+async function accessibility(p, surface) {
+  const initial = p.viewportSize();
+  await p.addScriptTag({ content: axe });
+  for (const width of [320, 390, 768, 1366]) {
+    await p.setViewportSize({ width, height: 850 });
+    const outcome = await p.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+      const result = await window.axe.run({
+        runOnly: {
+          type: "tag",
+          values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+        },
+      });
+      return {
+        width: document.documentElement.scrollWidth,
+        failures: result.violations.map((v) => [v.id, v.nodes[0]?.target]),
+      };
+    });
+    assert.equal(outcome.width, width, surface + " horizontal overflow");
+    assert.deepEqual(
+      outcome.failures,
+      [],
+      surface + " at " + width + "px: " + JSON.stringify(outcome.failures),
+    );
+  }
+  await p.setViewportSize(initial);
+  console.log(
+    "Automated accessibility and layout checks passed for",
+    surface,
+    "at 320, 390, 768 and 1366px.",
+  );
+}
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 const settings = origin + "/OneAlbum/library/?view=settings",
   site = origin + "/OneAlbum/";
@@ -85,6 +125,7 @@ try {
   await button(p, "3 awaiting review").click();
   await p.locator(".ownerRow button").first().click();
   await p.locator(".ownerFiles button").first().click();
+  await accessibility(p, "guest review");
   await button(p, "Approve 1").click();
   await p.waitForFunction(() => !document.querySelector(".reviewQueue .pill"));
   const published = (await call("library")).media.find((m) => !m.held);
@@ -192,6 +233,7 @@ try {
       await readFile("public/photos/" + m.name),
     );
   }
+  await accessibility(dst.p, "restored settings");
   await load(bytes);
   await button(dst.p, "Import library").click();
   await status.filter({ hasText: "Import finished" }).waitFor();

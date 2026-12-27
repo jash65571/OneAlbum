@@ -31,3 +31,45 @@ jobs:
       - run: npm run cloud:restore
       - run: npm run cloud:catalog
       - run: npm run cloud:dry
+
+  media:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # The hosted runner includes stable Chrome with H.264 playback.
+      ALBUMDAYS_CHROME: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox webkit
+      - run: npm run cloud:build
+      - run: npm run cloud:media -- --all-browsers
+      - run: npm run cloud:event
+      - run: npm run cloud:limit
+
+  browser:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      ALBUMDAYS_CHROME: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run e2e -- --workers=2 --timeout=90000

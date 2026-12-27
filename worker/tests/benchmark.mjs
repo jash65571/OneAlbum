@@ -114,7 +114,9 @@ try {
   console.log(
     "Concurrent uploads",
     JSON.stringify({
-      browsers: clips ? ["Edge", "WebKit", "Firefox"] : ["Chromium"],
+      browsers: clips
+        ? ["Chromium family", "WebKit", "Firefox"]
+        : ["Chromium family"],
       files: 24,
       bytes: total,
       elapsed,
