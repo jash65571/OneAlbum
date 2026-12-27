@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LessonPlayer } from "@/components/lesson-player";
 import { Reminder } from "@/components/field-note";
 import plan from "@/growth/campaign.json";
 import { readFileSync } from "node:fs";
@@ -41,8 +42,12 @@ export async function generateMetadata({ params }: Props) {
       ...data.openGraph,
       type: "article",
       locale:
-        ({ es: "es_ES", fr: "fr_FR" } as Record<string, string>)[g.lang] ||
-        "en_US",
+        (
+          { es: "es_ES", fr: "fr_FR", pt: "pt_BR", de: "de_DE" } as Record<
+            string,
+            string
+          >
+        )[g.lang] || "en_US",
       images,
     },
     twitter: { ...data.twitter, images },
@@ -64,7 +69,11 @@ export default async function Guide({ params }: Props) {
       ? ["Crear un álbum", "También en inglés", "Compartir la guía"]
       : g.lang === "fr"
         ? ["Créer un album", "À lire en anglais", "Partager le guide"]
-        : ["Create an album", "Read next", "Share this guide"];
+        : g.lang === "de"
+          ? ["Album erstellen", "Auf Englisch weiterlesen", "Anleitung teilen"]
+          : g.lang === "pt"
+            ? ["Criar um álbum", "Leia também em inglês", "Compartilhar o guia"]
+            : ["Create an album", "Read next", "Share this guide"];
   return (
     <>
       <div lang="en">
@@ -93,7 +102,11 @@ export default async function Guide({ params }: Props) {
                         ? "English"
                         : s.lang === "es"
                           ? "Español"
-                          : "Français"}
+                          : s.lang === "de"
+                            ? "Deutsch"
+                            : s.lang === "pt"
+                              ? "Português"
+                              : "Français"}
                     </a>
                   ))}
                 </nav>
@@ -108,6 +121,7 @@ export default async function Guide({ params }: Props) {
                         words: "Write a message",
                         space: "Calculate storage",
                         partner: "Get the kit",
+                        proof: "Test a sign",
                         paper: "See templates",
                       } as Record<string, string>
                     )[g.tool]
@@ -143,21 +157,7 @@ export default async function Guide({ params }: Props) {
                 Watch the 12-second walkthrough<span>{clip.title}</span>
               </summary>
               <div>
-                <video
-                  playsInline
-                  preload="none"
-                  controls
-                  aria-label={clip.title}
-                  poster={base + "/field/notes/" + n + ".jpg"}
-                  src={base + "/field/notes/" + n + ".mp4"}
-                >
-                  <track
-                    kind="captions"
-                    srcLang="en"
-                    label="English"
-                    src={base + "/field/notes/" + n + ".vtt"}
-                  />
-                </video>
+                <LessonPlayer key={n} n={n} name={clip.title} />
                 <ol>
                   {readFileSync("public/field/notes/" + n + ".vtt", "utf8")
                     .split(/\r?\n/)
@@ -169,6 +169,13 @@ export default async function Guide({ params }: Props) {
                       <li key={line}>{line}</li>
                     ))}
                 </ol>
+                <Link
+                  prefetch={false}
+                  href={"/watch/" + g.slug + "/"}
+                  className="row underline"
+                >
+                  Watch with transcript <ArrowUpRight />
+                </Link>
               </div>
             </details>
           )}

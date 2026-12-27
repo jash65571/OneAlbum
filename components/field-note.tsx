@@ -1,37 +1,67 @@
 "use client";
+import { signal } from "./signal";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, CalendarPlus } from "lucide-react";
 import Link from "next/link";
-import plan from "../growth/campaign.json";
+import { featured, due } from "../growth/editions.mjs";
 
 export function DailyNote() {
-  const [d, day] = useState(0);
+  const [now, set] = useState(0);
   useEffect(() => {
-    const show = () =>
-      day(Math.floor((Date.now() - Date.parse(plan.start)) / 86400000) + 1);
-    show();
-    const handle = setInterval(show, 60000);
-    return () => clearInterval(handle);
+    let handle: ReturnType<typeof setTimeout>;
+    const update = () => {
+      clearTimeout(handle);
+      const t = Date.now();
+      set(t);
+      handle = setTimeout(update, 86400000 - (t % 86400000) + 100);
+    };
+    update();
+    window.addEventListener("pageshow", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(handle);
+      window.removeEventListener("pageshow", update);
+      document.removeEventListener("visibilitychange", update);
+    };
   }, []);
-  const item = plan.posts[Math.min(plan.posts.length, d) - 1];
+  const item = featured(now);
+  const recent = due(now)
+    .filter((x) => x.id !== item?.id)
+    .reverse()
+    .slice(0, 6);
   return (
     <section className="jDaily" aria-label="Field notes">
       {item ? (
         <>
           <div>
             <small>
-              Field notes / {String(item.day).padStart(2, "0")} of 30
+              Field notes / {item.kind} {String(item.number).padStart(2, "0")}
             </small>
             <h2>{item.title}</h2>
           </div>
           <div>
             <p>{item.text}</p>
-            <Link
-              href={"/guides/" + item.slug + "/?via=feed&day=" + item.day}
-              className="row underline"
-            >
+            <Link href={"/guides/" + item.link} className="row underline">
               Open the guide <ArrowUpRight />
             </Link>
+            {recent.length > 0 && (
+              <details className="jBack">
+                <summary>Previous field notes</summary>
+                {recent.map((p) => (
+                  <div key={p.id}>
+                    <h3>{p.title}</h3>
+                    <p>{p.text}</p>
+                    <Link
+                      prefetch={false}
+                      className="underline"
+                      href={"/guides/" + p.link}
+                    >
+                      Read the guide <ArrowUpRight size={15} />
+                    </Link>
+                  </div>
+                ))}
+              </details>
+            )}
           </div>
         </>
       ) : (
@@ -80,6 +110,7 @@ export function Reminder() {
     );
     a.download = "AlbumDays-reminders.ics";
     a.click();
+    signal("calendar");
     setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   }
   return (

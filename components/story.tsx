@@ -1,4 +1,6 @@
 "use client";
+import { signal } from "./signal";
+import { base } from "./data";
 import { useEffect, useRef } from "react";
 import { Plus, QrCode, Download } from "lucide-react";
 import { photos } from "./data";
@@ -150,6 +152,13 @@ export function Story() {
             height="866"
             loading="lazy"
             src={photos + "supper.webp"}
+            srcSet={
+              base +
+              "/field/sizes/supper.webp 920w, " +
+              photos +
+              "supper.webp 1817w"
+            }
+            sizes="100vw"
             alt="Friends laughing over dinner on a rooftop at dusk"
           />
         </figure>
@@ -171,7 +180,13 @@ export function Story() {
           <h2>
             For <em>every occasion.</em>
           </h2>
-          <button className="pill outline" onClick={() => modal("create")}>
+          <button
+            className="pill outline"
+            onClick={() => {
+              signal("start");
+              modal("create");
+            }}
+          >
             Start yours <Plus />
           </button>
         </div>

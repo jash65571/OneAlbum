@@ -4,6 +4,7 @@ import { check, sql, type Bindings } from "./common";
 import sites from "../growth/pages.json";
 import sources from "../growth/sources.json";
 import campaign from "../growth/campaign.json";
+import { due } from "../growth/editions.mjs";
 const day = 86400000;
 export const discovery = new Hono<Bindings>();
 const entry = z.strictObject({
@@ -13,6 +14,11 @@ const entry = z.strictObject({
     "visit",
     "start",
     "created",
+    "proof",
+    "calendar",
+    "kit",
+    "play",
+    "finish",
     "sign",
     "measure",
     "template",
@@ -43,6 +49,17 @@ discovery.post("/api/pulse", async (c) => {
     template: ["event-printables", "partners"],
     measure: ["event-photo-storage"],
   };
+  allowed.proof = ["qr-code-checker"];
+  allowed.calendar = ["event-printables"];
+  allowed.kit = ["partners"];
+  if (v.action === "play" || v.action === "finish")
+    check(
+      campaign.posts.some(
+        (p) =>
+          p.format === "reel" &&
+          (v.page === "guides/" + p.slug || v.page === "watch/" + p.slug),
+      ),
+    );
   if (allowed[v.action])
     check(
       allowed[v.action].includes(v.page.slice(7)) &&
@@ -77,9 +94,7 @@ const escape = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 discovery.get("/field-notes.xml", (c) => {
   const home = escape(c.env.ORIGIN) + "/OneAlbum/guides/";
-  const start = Date.parse(campaign.start + "T00:00:00Z");
-  const notes = campaign.posts
-    .filter((p) => start + (p.day - 1) * day <= Date.now())
+  const notes = due()
     .reverse()
     .map(
       (p) =>
@@ -88,22 +103,18 @@ discovery.get("/field-notes.xml", (c) => {
         "</title><description>" +
         escape(p.text) +
         "</description><pubDate>" +
-        new Date(start + (p.day - 1) * day).toUTCString() +
-        '</pubDate><guid isPermaLink="false">albumdays-' +
-        campaign.start +
-        "-" +
-        p.day +
+        new Date(p.at).toUTCString() +
+        '</pubDate><guid isPermaLink="false">' +
+        p.id +
         "</guid><link>" +
         home +
-        p.slug +
-        "/?via=feed&amp;day=" +
-        p.day +
+        escape(p.link) +
         "</link></item>",
     );
   return c.body(
     '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>AlbumDays field notes</title><link>' +
       home +
-      "</link><description>Thirty short tips for collecting and keeping event photos.</description><language>en</language>" +
+      "</link><description>Thirty daily tips followed by weekly field notes on collecting and keeping event photos.</description><language>en</language>" +
       notes.join("") +
       "</channel></rss>",
     200,

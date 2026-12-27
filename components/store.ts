@@ -173,7 +173,16 @@ async function cloudRefresh(broadcast = false, passive = false): Promise<void> {
 export async function preference(
   patch: Partial<Pick<Profile, "name" | "theme" | "grid">>,
 ) {
-  if (!cloud || !useStore.getState().profile) return;
+  if(!cloud) return;
+  if(!useStore.getState().profile) {
+    // A theme change is explicit. Save it for signed-in readers without
+    // fetching any albums. Signed-out readers keep their local preference.
+    if(patch.theme && !onGuestPage() && !useStore.getState().ready) {
+      try{await ownerApi("preferences",{theme:patch.theme})}
+      catch(e){ if(!(e instanceof CloudError && e.status===401)) throw e; }
+    }
+    return;
+  }
   await ownerApi("preferences", patch);
   await refresh(true);
 }
@@ -275,6 +284,8 @@ export function start() {
     return () => {
       ++requestId;
       loading = false;
+      // Never keep guest media in memory on a public, inactive route.
+      change({...cleared,ready:false,error:""});
       channel?.close();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", poll);

@@ -1,10 +1,16 @@
 import { cloud, base } from "./data";
+import campaign from "../growth/campaign.json";
 import pages from "../growth/pages.json";
 import sources from "../growth/sources.json";
 type Action =
   | "visit"
   | "start"
   | "created"
+  | "proof"
+  | "calendar"
+  | "kit"
+  | "play"
+  | "finish"
   | "sign"
   | "measure"
   | "template"
@@ -40,7 +46,17 @@ export function signal(action: Action) {
     )
   )
     source = "search";
-  const day = Number(params.get("day"));
+  const raw = params.get("day");
+  if (params.getAll("via").length > 1 || params.getAll("day").length > 1)
+    return;
+  const day = Number(raw);
+  if (
+    raw !== null &&
+    (!/^[1-9][0-9]?$/.test(raw) ||
+      !campaign.posts[day - 1] ||
+      "guides/" + campaign.posts[day - 1].slug !== page)
+  )
+    return;
   void fetch("/api/pulse", {
     method: "POST",
     headers: { "X-AlbumDays": "1", "Content-Type": "application/json" },

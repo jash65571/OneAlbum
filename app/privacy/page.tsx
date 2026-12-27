@@ -35,7 +35,7 @@ export default function Page() {
               ],
               [
                 "Field guide and measurement",
-"Public pages count visits, resource use and album creation actions in daily totals. We count broad sources such as search or guest recommendations and a campaign day. We keep the totals for about 90 days. We do not store your address, identity, search query, referrer URL or invitation in these counters. They use no analytics cookies. We skip these events when your browser signals Do Not Track or Global Privacy Control. Guest, library and staff pages send none. Sign text, QR addresses and calculator selections stay on your device. Only a public guide address is offered when you share a guide.",
+"Public pages count visits, resource use, video plays and endings, and album creation actions in daily totals. We count broad sources such as search or guest recommendations and a campaign day. We keep the totals for about 90 days. We do not store your address, identity, search query, referrer URL or invitation in these counters. They use no analytics cookies. We skip these events when your browser signals Do Not Track or Global Privacy Control. Guest, library and staff pages send none. Sign text, QR addresses, code images, dates and calculator selections stay on your device. Only a public guide address is offered when you share a guide.",
 ],
 [
 "Support and moderation",

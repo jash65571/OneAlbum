@@ -31,11 +31,7 @@
       ]
     ],
     "tool": null,
-    "related": [
-      1,
-      2,
-      4
-    ],
+    "related": [1, 2, 4],
     "lang": "en"
   },
   {
@@ -62,11 +58,7 @@
       ]
     ],
     "tool": "sign",
-    "related": [
-      0,
-      3,
-      9
-    ],
+    "related": [13, 3, 9],
     "lang": "en"
   },
   {
@@ -93,11 +85,7 @@
       ]
     ],
     "tool": "space",
-    "related": [
-      0,
-      5,
-      7
-    ],
+    "related": [0, 5, 7],
     "lang": "en"
   },
   {
@@ -124,11 +112,7 @@
       ]
     ],
     "tool": "words",
-    "related": [
-      1,
-      0,
-      6
-    ],
+    "related": [1, 0, 6],
     "lang": "en"
   },
   {
@@ -169,11 +153,7 @@
       ]
     ],
     "tool": null,
-    "related": [
-      2,
-      0,
-      6
-    ],
+    "related": [2, 0, 6],
     "lang": "en"
   },
   {
@@ -204,11 +184,7 @@
       ]
     ],
     "tool": null,
-    "related": [
-      2,
-      1,
-      10
-    ],
+    "related": [14, 1, 10],
     "lang": "en"
   },
   {
@@ -239,11 +215,7 @@
       ]
     ],
     "tool": null,
-    "related": [
-      7,
-      3,
-      8
-    ],
+    "related": [7, 3, 8],
     "lang": "en"
   },
   {
@@ -270,11 +242,7 @@
       ]
     ],
     "tool": null,
-    "related": [
-      6,
-      2,
-      9
-    ],
+    "related": [6, 2, 9],
     "lang": "en"
   },
   {
@@ -301,11 +269,7 @@
       ]
     ],
     "tool": null,
-    "related": [
-      6,
-      7,
-      3
-    ],
+    "related": [6, 7, 3],
     "lang": "en"
   },
   {
@@ -332,11 +296,7 @@
       ]
     ],
     "tool": "paper",
-    "related": [
-      1,
-      3,
-      10
-    ],
+    "related": [1, 13, 10],
     "lang": "en"
   },
   {
@@ -367,11 +327,7 @@
       ]
     ],
     "tool": "partner",
-    "related": [
-      9,
-      6,
-      7
-    ],
+    "related": [9, 6, 7],
     "lang": "en"
   },
   {
@@ -402,11 +358,7 @@
       ]
     ],
     "tool": null,
-    "related": [
-      0,
-      1,
-      6
-    ],
+    "related": [0, 1, 6],
     "lang": "es"
   },
   {
@@ -437,11 +389,131 @@
       ]
     ],
     "tool": null,
-    "related": [
-      0,
-      1,
-      6
-    ],
+    "related": [0, 1, 6],
     "lang": "fr"
+  },
+  {
+    "slug": "qr-code-checker",
+    "section": "Print check",
+    "title": "Will this sign scan?",
+    "seo": "Free QR code checker for photos and printed signs",
+    "description": "Check a QR code from a screenshot or photo before printing. Compare the complete link privately on your device without visiting its destination.",
+    "photo": "como2",
+    "alt": "Striped umbrellas on the dock at Lake Como",
+    "lead": "Two invitations can look almost identical. Compare a photo of the finished sign with the link the host meant to share. The photo and the code stay on your device.",
+    "tool": "proof",
+    "related": [1, 6, 2],
+    "lang": "en",
+    "body": [
+      [
+        "Test the final version",
+        "Take a picture of one printed copy from a guest’s seat. Include all four edges and leave a little room around them. A screenshot can test the artwork, but it cannot tell you what the overhead lights will do to glossy paper."
+      ],
+      [
+        "Check the whole link",
+        "Paste the expected HTTPS address from the host. This checks the text of the decoded link, including any invitation fragment. Even a small difference can mean the wrong album or permission. If several codes are visible, crop to just the one you want."
+      ],
+      [
+        "If the camera struggles",
+        "Try a straight-on photo in daylight. Remove reflections, give the code a plain margin and try a larger print. For files your browser cannot read, save a screenshot as PNG or JPEG. Never share a screenshot of an actual private invitation in a public forum."
+      ],
+      [
+        "Confirm access on a second phone",
+        "Matching a code cannot prove a link is safe, active or accepting uploads. For a trusted invitation, scan it separately on a signed-out phone. Send one picture, confirm that it arrived and check that the guest cannot see the gallery. Repeat after resetting any links."
+      ]
+    ]
+  },
+  {
+    "slug": "reunion-photo-sharing",
+    "section": "Reunions",
+    "title": "One table, three generations",
+    "seo": "Family reunion photo sharing with a private QR code",
+    "description": "Set up a family reunion photo table with a private QR invitation, a plan for old prints and a way to contribute without a phone.",
+    "photo": "coast0",
+    "alt": "A girl riding on her dad’s shoulders at the beach",
+    "lead": "An old photograph needs more than a scan. Ask who took it, what happened just outside the frame and which relatives should get a copy.",
+    "tool": null,
+    "related": [9, 6, 7],
+    "lang": "en",
+    "body": [
+      [
+        "Make a place for paper",
+        "Set out a plain mat near a window and two trays marked to copy and ready to return. Put a numbered slip beside each print. Let its owner keep it in sight. Photograph the image square on, then try a second shot with the slip for reference."
+      ],
+      [
+        "Give the table a keeper",
+        "Choose a relative to hold the album and a helper to work the table. The helper can use the same collection invitation as everyone else. They do not need the owner’s passkey. If someone has no phone, offer to take the picture with permission and show it to them before sending."
+      ],
+      [
+        "Keep the notes separate",
+        "On paper, match each number with the year, place and a short story. Avoid uploading contact details or the backs of prints with private inscriptions. Give the notes directly to the keeper. Keep any originals that should stay within one household out of a shared gallery."
+      ],
+      [
+        "Send a small selection first",
+        "Ask before including children or people who were absent. Share a separate gallery of approved photos, then check that older relatives can open it. For someone who prefers paper, make a contact sheet and let them circle the pictures they want printed."
+      ]
+    ]
+  },
+  {
+    "slug": "qr-code-fotos-casamento",
+    "section": "Casamentos",
+    "title": "Um QR code para as fotos do casamento",
+    "seo": "Como receber fotos do casamento com um QR code",
+    "description": "Monte um convite para receber fotos dos convidados sem instalar um aplicativo. Teste a placa na festa e compartilhe a galeria separadamente.",
+    "photo": "vows0",
+    "alt": "Recém-casados sob uma chuva de pétalas",
+    "lead": "Peça uma lembrança que vocês talvez não tenham visto. Na mesa, experimente uma frase curta como “Quem registrou a primeira dança? Envie uma foto para nós”.",
+    "tool": null,
+    "related": [0, 13, 6],
+    "lang": "pt",
+    "body": [
+      [
+        "Prepare o álbum",
+        "Crie o álbum com uma chave de acesso e guarde o código de recuperação em um lugar seguro. Em Manage uploads, ative Review guest uploads se quiser aprovar cada foto antes de exibi-la. A interface está em inglês."
+      ],
+      [
+        "Imprima o convite certo",
+        "Em Share, escolha Collect photos. Confira se o prazo inclui o dia da impressão, a festa e a manhã seguinte. Mantenha uma margem livre em volta do código. Qualquer pessoa com o convite pode usá-lo enquanto estiver ativo."
+      ],
+      [
+        "Faça um teste na mesa",
+        "Peça a alguém para escanear a placa com outro celular usando dados móveis. Confira se a foto chegou. Se 80 pessoas enviarem três fotos de 4 MB cada, serão 960 MB. O limite gratuito é de 1 GB por álbum e a capacidade do serviço é compartilhada."
+      ],
+      [
+        "Compartilhe depois da festa",
+        "Revise as fotos e gere um segundo convite em View only. Com Previews only, os convidados veem imagens menores e capas dos vídeos. Ao redefinir os links, você invalida também os códigos impressos."
+      ]
+    ]
+  },
+  {
+    "slug": "hochzeitsfotos-qr-code",
+    "section": "Hochzeiten",
+    "title": "Ein QR-Code für eure Hochzeitsfotos",
+    "seo": "Hochzeitsfotos per QR-Code sammeln ohne App",
+    "description": "Sammelt die Fotos eurer Gäste mit einem QR-Code. So testet ihr die Tischkarte, prüft den Speicherplatz und gebt die Galerie getrennt frei.",
+    "photo": "vows0",
+    "alt": "Frisch vermähltes Paar im Blütenregen",
+    "lead": "Bittet an jedem Tisch um einen anderen Moment. Wer hat die erste Umarmung nach der Trauung fotografiert? Eine kurze Frage genügt.",
+    "tool": null,
+    "related": [0, 13, 6],
+    "lang": "de",
+    "body": [
+      [
+        "Album vorbereiten",
+        "Erstellt das Album mit einem Passkey und bewahrt den Wiederherstellungscode sicher auf. Unter Manage uploads könnt ihr Review guest uploads aktivieren. So entscheidet ihr, welche Bilder in der Galerie erscheinen. Die Bedienoberfläche ist auf Englisch."
+      ],
+      [
+        "Die richtige Einladung drucken",
+        "Wählt unter Share die Option Collect photos. Die Einladung sollte vom Druck bis mindestens zum nächsten Morgen gültig sein. Lasst einen freien Rand um den Code. Wer die Karte hat, kann den Link während dieser Zeit benutzen."
+      ],
+      [
+        "Am Tisch testen",
+        "Lasst jemanden die gedruckte Karte mit einem zweiten Handy über mobile Daten testen. Prüft, ob das Bild angekommen ist. Drei Fotos mit je 4 MB von 80 Gästen belegen schon 960 MB. Im kostenlosen Testbetrieb gilt 1 GB pro Album, die Gesamtkapazität ist begrenzt."
+      ],
+      [
+        "Galerie getrennt teilen",
+        "Prüft die Bilder und erstellt mit View only einen eigenen Link. Previews only zeigt kleinere Fotos und Standbilder von Videos. Wenn ihr die Links zurücksetzt, funktionieren auch die gedruckten Karten nicht mehr."
+      ]
+    ]
   }
 ]

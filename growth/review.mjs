@@ -1,11 +1,13 @@
 // Local, aggregate feedback. No public metrics endpoint or staff role.
 import fs from "node:fs";
-import { privateFile, plan, sites } from "./config.mjs";
+import { trends, checks } from "./insights.mjs";
+import { dashboard } from "./dashboard.mjs";
+import { recent, privateFile, plan, sites } from "./config.mjs";
 const read = (n) => {
   const f = ".growth/" + n + ".json";
   if (!fs.existsSync(f)) return null;
   const r = JSON.parse(fs.readFileSync(f));
-  return Date.now() - Date.parse(r.at) < 10 * 86400000 ? r : null;
+  return recent(r) ? r : null;
 };
 const counts = read("totals"),
   search = read("search"),
@@ -21,10 +23,15 @@ const by = (column, key) => {
     starts = sum("start"),
     created = sum("created");
   const resources = counts
-    ? ["template", "sign", "copy", "recommend", "measure"].reduce(
-        (n, k) => n + sum(k),
-        0,
-      )
+    ? [
+        "template",
+        "sign",
+        "copy",
+        "measure",
+        "proof",
+        "kit",
+        "calendar",
+      ].reduce((n, k) => n + sum(k), 0)
     : null;
   return {
     key,
@@ -32,6 +39,9 @@ const by = (column, key) => {
     starts,
     created,
     resources,
+    shared: sum("recommend"),
+    plays: sum("play"),
+    ended: sum("finish"),
     review:
       views === null || views < 50
         ? "Wait for evidence"
@@ -65,12 +75,15 @@ const state = {
   counters: counts?.at ?? null,
   search: search?.at ?? null,
   distribution: social?.at ?? null,
+  trends: trends(counts),
   channels,
   series,
   byPage,
   signals,
   inspection: search?.inspection ?? [],
 };
+state.alerts = checks(state, state.trends);
+dashboard(state);
 privateFile("feedback", state);
 const table = (items) =>
   [
@@ -104,6 +117,7 @@ fs.writeFileSync(
       Webmasters: state.search,
       Distribution: state.distribution,
     }).map(([k, v]) => k + " / " + (v || "unavailable or stale")),
+    ...state.alerts,
     "## Public destinations",
     table(byPage),
     "## Traffic sources",

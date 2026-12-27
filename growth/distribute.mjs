@@ -3,11 +3,13 @@ import {
   validate,
   origin,
   hash,
-  day,
   root,
   request,
   link,
   privateFile,
+  atomic,
+  recent,
+  guides,
 } from "./config.mjs";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -21,8 +23,7 @@ const esc = (v) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 const id = (v) => typeof v === "string" && /^[a-z0-9_-]{6,96}$/i.test(v);
-const proof = (receipt, data) =>
-  writeFileSync(receipt, JSON.stringify(data), { mode: 0o600 });
+const proof = (receipt, data) => atomic(receipt, JSON.stringify(data));
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 export const networks = [
   "instagram",
@@ -165,9 +166,25 @@ export function compile(p, d) {
     },
   };
 }
-export function bundle(targets) {
+export function bundle(targets, start = plan.start, approvedPages = {}) {
+  assert(
+    /^\d{4}-\d{2}-\d{2}$/.test(start) &&
+      new Date(start).toISOString().slice(0, 10) === start &&
+      start >= plan.start,
+    "Invalid distribution start",
+  );
   validate();
   assert(Array.isArray(targets) && targets.length > 0 && targets.length <= 4);
+  assert(targets.filter((x) => x.service === "email").length <= 1);
+  assert(
+    targets.every(
+      (d) =>
+        Array.isArray(d.days) &&
+        new Set(d.days).size === d.days.length &&
+        (d.service !== "email" || !d.channel),
+    ),
+    "Duplicate day or invalid segment",
+  );
   assert(targets.filter((x) => x.service !== "email").length <= 3);
   assert(
     new Set(targets.map((d) => d.channel || d.service)).size === targets.length,
@@ -186,7 +203,7 @@ export function bundle(targets) {
     }
   }
   const digest = hash(
-    JSON.stringify({ start: plan.start, origin, targets, rows }),
+    JSON.stringify({ start, origin, targets, rows, approvedPages, guides }),
   );
   return { digest, rows };
 }
@@ -218,12 +235,23 @@ const mail = async (path, data) => {
   return r.json();
 };
 async function verify(row, target) {
-  const published = await request(row.dest, { method: "HEAD" });
+  const published = await request(row.dest);
   assert(published.headers.get("content-type")?.includes("text/html"));
+  const html = await published.text();
+  assert(
+    html.includes('rel="canonical" href="' + row.dest.split("?")[0] + '"') &&
+      !html.split("</head>")[0].includes("noindex"),
+  );
   if (row.service === "email") {
     const u = await mail("usage");
     const n = u.contacts?.used;
-    assert(Number.isInteger(n) && n > 0 && n <= 50 && n <= u.contacts.limit);
+    assert(
+      Number.isInteger(n) &&
+        n > 0 &&
+        n <= 50 &&
+        Number.isInteger(u.contacts.limit) &&
+        n <= u.contacts.limit,
+    );
     for (const [period, cap] of [
       ["daily", 100],
       ["monthly", 3000],
@@ -232,6 +260,8 @@ async function verify(row, target) {
       assert(
         Number.isInteger(q.limit) &&
           Number.isInteger(q.used) &&
+          q.limit > 0 &&
+          q.used >= 0 &&
           q.limit <= cap &&
           q.used + n <= q.limit,
         "Quota not verified",
@@ -269,10 +299,17 @@ export async function dispatch(row, target, dir, send) {
     );
     return false;
   }
-  writeFileSync(lock, JSON.stringify({ status: "pending", day: row.day }), {
-    flag: "wx",
-    mode: 0o600,
-  });
+  writeFileSync(
+    lock,
+    JSON.stringify({
+      status: "pending",
+      day: row.day,
+      service: row.service,
+      attemptAt: new Date().toISOString(),
+      content: hash(JSON.stringify(row)),
+    }),
+    { flush: true, flag: "wx", mode: 0o600 },
+  );
   const receipt = await send();
   assert(id(receipt));
   proof(lock, {
@@ -280,17 +317,18 @@ export async function dispatch(row, target, dir, send) {
     day: row.day,
     id: receipt,
     service: row.service,
+    acceptedAt: new Date().toISOString(),
+    content: hash(JSON.stringify(row)),
   });
   return true;
 }
 async function send(row) {
   if (row.service === "email") {
-    const draft = await mail("broadcasts", row.input);
-    assert(id(draft.id));
-    await wait(1100);
-    const result = await mail("broadcasts/" + draft.id + "/send", {});
-    assert.equal(result.id, draft.id);
-    return draft.id;
+    // One provider operation with the reviewed payload. No editable draft
+    // exists between approval and dispatch.
+    const result = await mail("broadcasts", { ...row.input, send: true });
+    assert(id(result.id));
+    return result.id;
   }
   const { createPost } = await graph(
     "mutation Schedule($input: CreatePostInput!) { createPost(input:$input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }",
@@ -298,16 +336,62 @@ async function send(row) {
   );
   return createPost.post?.id;
 }
+export function deliveryDay(start, at = Date.now()) {
+  return Math.floor((at - Date.parse(start)) / 86400000) + 1;
+}
+export function assertPermitted(
+  current,
+  reviewed,
+  start,
+  expected,
+  at = Date.now(),
+) {
+  assert(
+    current.paused === false &&
+      current.noPaidServices === true &&
+      current.origin === origin &&
+      current.approvedDigest &&
+      JSON.stringify(current) === JSON.stringify(reviewed) &&
+      deliveryDay(start, at) === expected &&
+      expected >= 1 &&
+      expected <= 30,
+    "Release paused, altered or outside the authorized UTC day",
+  );
+}
 async function main() {
   const path = process.env.ALBUMDAYS_RELEASE_FILE;
   assert(
-    path && isAbsolute(path) && relative(process.cwd(), path).startsWith(".."),
+    path &&
+      isAbsolute(path) &&
+      /^\.\.[/\\]/.test(relative(process.cwd(), path)),
     "No private release file. External distribution locked.",
   );
   const release = read(path);
-  const { digest, rows } = bundle(release.destinations);
+  const start = release.start ?? plan.start;
+  const audit = read(".growth/live-audit.json");
+  assert(
+    audit.live && audit.root === root,
+    "Run the public audit for this origin",
+  );
+  const pages = Object.fromEntries(
+    guides.map((g) => {
+      const url = root + "guides/" + g.slug + "/";
+      assert(
+        /^[a-f0-9]{64}$/.test(audit.digests[url]),
+        "Missing public destination",
+      );
+      return [url, audit.digests[url]];
+    }),
+  );
+  const { digest, rows } = bundle(release.destinations, start, pages);
   if (process.argv.includes("--review")) {
-    privateFile("review", { digest, rows });
+    privateFile("review", {
+      digest,
+      start,
+      pages,
+      rows,
+      at: new Date().toISOString(),
+    });
     console.log("Private review saved. No provider called.");
     return;
   }
@@ -350,7 +434,16 @@ async function main() {
     return;
   }
   assert(process.argv.includes("--today"));
-  const now = day();
+  assert(
+    recent(audit, 3600000),
+    "Delivery requires a live audit within one hour",
+  );
+  const now = deliveryDay(start);
+  const unchanged = () => {
+    const current = read(path);
+    assertPermitted(current, release, start, now);
+    assert(recent(audit, 3600000), "Stale audit");
+  };
   const pending = rows.filter((r) => r.day === now);
   if (pending.length) {
     const health = await (
@@ -361,7 +454,13 @@ async function main() {
   for (const row of pending) {
     const target = release.destinations[row.i];
     await verify(row, target);
-    if (await dispatch(row, target, dir, () => send(row)))
+    unchanged();
+    if (
+      await dispatch(row, target, dir, () => {
+        unchanged();
+        return send(row);
+      })
+    )
       console.log("Accepted by provider", row.service, row.day);
   }
 }

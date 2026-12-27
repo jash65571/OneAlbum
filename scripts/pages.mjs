@@ -25,7 +25,7 @@ writeFileSync("out/.nojekyll", "");
 // readers which inspect it before React starts. Section languages stay explicit.
 for (const g of JSON.parse(readFileSync("growth/guides.json", "utf8"))) {
   if (g.lang === "en") continue;
-  if (!["es", "fr"].includes(g.lang)) throw Error("Unsupported language");
+  if (!["es", "fr","de","pt"].includes(g.lang)) throw Error("Unsupported language");
   const file = join("out", "guides", g.slug, "index.html");
   writeFileSync(
     file,

@@ -1,23 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runtime } from "./runtime.mjs";
-import plan from "../../growth/campaign.json" with { type: "json" };
+import { due } from "../../growth/editions.mjs";
 test("RSS exposes only due notes and points only to public resources", async (t) => {
   const { mf } = await runtime();
   t.after(() => mf.dispose());
   const r = await mf.dispatchFetch("http://localhost:8787/field-notes.xml");
   assert.equal(r.status, 200);
   const text = await r.text();
-  assert.equal(
-    text.split("<item>").length - 1,
-    Math.max(
-      0,
-      Math.min(
-        30,
-        Math.floor((Date.now() - Date.parse(plan.start)) / 86400000) + 1,
-      ),
-    ),
-  );
+  assert.equal(text.split("<item>").length - 1, due().length);
   assert.doesNotMatch(text, /guest\/|library\/|admin\/|#|<script/i);
 });
 test("measurement rejects unknown fields, ignores opt-outs, and stops at the daily budget", async (t) => {

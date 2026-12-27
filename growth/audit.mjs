@@ -4,7 +4,6 @@ import {
   paths,
   validate,
   request,
-  day,
   plan,
   privateFile,
   hash,
@@ -13,6 +12,7 @@ import {
 } from "./config.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { due } from "./editions.mjs";
 const live = process.argv.includes("--live");
 
 const read = async (path) =>
@@ -28,6 +28,45 @@ assert.deepEqual(
   [...map.matchAll(/<loc>(.*?)<\/loc>/g)].map((x) => x[1]).sort(),
   paths.slice().sort(),
 );
+const reels = plan.posts.filter((p) => p.format === "reel");
+assert.equal(map.split("<video:video>").length - 1, reels.length);
+for (const p of reels) {
+  const n = String(p.day).padStart(2, "0");
+  const mp4 = "field/notes/" + n + ".mp4",
+    poster = "field/sizes/" + n + ".webp",
+    track = "field/notes/" + n + ".vtt";
+  assert(
+    map.includes("<video:content_loc>" + root + mp4 + "</video:content_loc>") &&
+      map.includes(
+        "<video:thumbnail_loc>" + root + poster + "</video:thumbnail_loc>",
+      ),
+  );
+  for (const [file, type] of [
+    [mp4, "video/mp4"],
+    [poster, "image/webp"],
+    [track, "text/vtt"],
+  ]) {
+    if (!live) {
+      assert(fs.statSync("out/" + file).size > 64);
+      continue;
+    }
+    const r = await request(
+      root + file,
+      file === mp4 ? { headers: { Range: "bytes=0-15" } } : { method: "HEAD" },
+    );
+    assert(r.headers.get("content-type")?.includes(type), file + " MIME");
+    if (file === mp4) {
+      const fileBytes = fs.readFileSync("public/" + file);
+      assert(fileBytes.length <= 768 * 1024);
+      const actual = Buffer.from(await r.arrayBuffer());
+      if (r.status === 206) assert.deepEqual(actual, fileBytes.subarray(0, 16));
+      else {
+        assert.equal(r.status, 200);
+        assert.equal(hash(actual), hash(fileBytes), file + " content");
+      }
+    }
+  }
+}
 const text = live
   ? await (await request(origin + "/robots.txt")).text()
   : await read("robots.txt");
@@ -84,13 +123,27 @@ for (const url of paths) {
   for (const [, data] of sets) {
     const entry = JSON.parse(data);
     assert.equal(entry["@context"], "https://schema.org");
+    if (route.startsWith("watch/")) {
+      assert.equal(entry["@type"], "VideoObject");
+      assert(
+        entry.contentUrl.startsWith(root + "field/notes/") &&
+          entry.thumbnailUrl.startsWith(root + "field/sizes/") &&
+          entry.duration === "PT12S" &&
+          entry.transcript.length > 35,
+      );
+      assert(
+        html.includes("<video") &&
+          html.includes('kind="captions"') &&
+          html.includes(entry.contentUrl.slice(origin.length)),
+      );
+    }
     schema++;
   }
   const guide = guides.find((g) => "guides/" + g.slug + "/" === route);
   if (guide) {
     assert(html.includes('<html lang="' + guide.lang + '"'));
     if (guide.lang !== "en" || guide === guides[0])
-      for (const lang of ["en", "es", "fr", "x-default"])
+      for (const lang of ["en", "es", "fr", "pt", "de", "x-default"])
         assert(
           head.toLowerCase().includes('hreflang="' + lang.toLowerCase() + '"'),
         );
@@ -147,12 +200,17 @@ if (live) {
   );
   const rss = await (await request(origin + "/field-notes.xml")).text();
   const count = rss.split("<item>").length - 1;
-  const today = Math.max(0, Math.min(30, day()));
+  const today = due().length;
   assert(
     count === today || (count === today - 1 && Date.now() % 86400000 < 960000),
   );
-  for (const p of plan.posts)
-    assert.equal(rss.includes("day=" + p.day + "</link>"), p.day <= count);
+  for (const p of due().slice(0, count))
+    assert(
+      rss.includes(">" + p.id + "</guid>") &&
+        rss.includes(
+          root + "guides/" + p.link.replaceAll("&", "&amp;") + "</link>",
+        ),
+    );
   assert(!rss.includes("/guest/") && !rss.includes("/api/"));
   for (const name of ["A4", "Letter"])
     assert(
@@ -178,9 +236,10 @@ const summary = {
   descriptions: descriptions.size,
   cards: codes.length,
   structuredDocuments: schema,
+  videoPages: reels.length,
   internalLinks: links,
   maxBytes,
-  feedExpected: live ? Math.min(30, Math.max(0, day())) : null,
+  feedExpected: live ? due().length : null,
 };
 privateFile(live ? "live-audit" : "build-audit", { ...summary, digests });
 console.log(summary);

@@ -9,13 +9,19 @@
 
 AlbumDays collects original guest photos and videos with QR invitations. A Cloudflare Worker serves the app and its Hono API together. A separate GitHub Pages build keeps earlier browser libraries accessible for export. The public repository contains code, brand assets and example photography. Private libraries and credentials stay outside the repository.
 
+## Free tools for event hosts
+
+[Make a photo sign](https://albumdays.jash65571.workers.dev/OneAlbum/guides/photo-qr-sign/?via=directory) · [Check the printed QR code](https://albumdays.jash65571.workers.dev/OneAlbum/guides/qr-code-checker/?via=directory) · [Plan photo and video storage](https://albumdays.jash65571.workers.dev/OneAlbum/guides/event-photo-storage/?via=directory)
+
+[Watch the walkthroughs](https://albumdays.jash65571.workers.dev/OneAlbum/watch/wedding-photo-qr-code/?via=directory) · [Download the event kit](https://albumdays.jash65571.workers.dev/OneAlbum/guides/event-printables/?via=directory) · [Resources for event teams](https://albumdays.jash65571.workers.dev/OneAlbum/guides/partners/?via=directory)
+
 ## Brand assets
 
 The [original logo kit](public/brand/AlbumDays-Ultra-HD/) is the single source for all 82 images. The [brand kit page](https://albumdays.jash65571.workers.dev/OneAlbum/brand-kit/) offers individual files and a ZIP with the original guide. Keep the masters intact. The large PNGs, including 8K and 16K artwork, only load on request.
 
 - `app/artwork.tsx` reads the outlined symbol and lettering from the two currentColor SVG masters at build time. `components/brand.tsx` composes them at compact and primary proportions. The letter bodies align with the center of the symbol, with space below the baseline for the y. Use the compact version in navigation and on paper, and the primary version in the footer. Inherit the surrounding ink and keep the photo-driven palette.
 - Tab icons use the browser color scheme independently of the site appearance setting. Each uses a contrasting rounded backing around the supplied 96 px symbol. The manifest uses opaque Android icons and a scalable maskable icon. Apple touch icons are provided in both themes. Legacy icon URLs point to the current kit.
-- Public social cards use the light 4K preview. The library and guest routes use a generic dark 4K preview and stay out of the sitemap. Never include a user’s photo, title or signature in social metadata.
+- General public cards use the light 4K preview. Guides use original editorial cards. Films have matching posters and caption tracks. The library and guest routes use a generic dark 4K preview and stay out of the sitemap. Never include a user’s photo, title or signature in social metadata.
 - Use the spelling AlbumDays in copy and accessible names. Keep em dashes out of published copy, including metadata. Personal filenames, titles and file contents belong to their owners and are preserved.
 
 Keep the existing `/OneAlbum/` GitHub Pages path, `onealbum-v1` IndexedDB name and storage keys when updating the branding. Existing invitations, bookmarks and browser libraries depend on them.
@@ -30,7 +36,7 @@ The cloud build uses `npm run cloud:check`, `npm run cloud:test`, `npm run cloud
 
 [Commercial operations](COMMERCIAL.md) covers billing gates, the signed webhook, support, reviewer permissions, retention, incidents and extra checks. Free access is independent of Stripe. Sales default to off.
 
-[Field guide](https://albumdays.jash65571.workers.dev/OneAlbum/guides/) · [Daily RSS](https://albumdays.jash65571.workers.dev/field-notes.xml) · [Discovery and distribution operations](GROWTH.md)
+[Field guide](https://albumdays.jash65571.workers.dev/OneAlbum/guides/) · [Field notes RSS](https://albumdays.jash65571.workers.dev/field-notes.xml) · [Discovery and distribution operations](GROWTH.md)
 
 ## Using AlbumDays
 

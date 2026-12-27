@@ -4,13 +4,15 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Logo, ThemeButton, ProductMenu } from "./ui";
-import { samples, detail } from "./data";
+import { signal } from "./signal";
+import { samples, detail, base } from "./data";
 import { examples } from "./model";
 import { modal } from "./store";
 const Light = dynamic(() => import("./light"), { ssr: false });
 const order = [10, 2, 7, 12, 1, 5, 0, 4, 11, 6, 3, 8, 9].map(
   (i) => examples[i],
 );
+const still = (id: string) => base + "/field/sizes/" + id + ".webp";
 function Roll({ text }: { text: string }) {
   return (
     <span className="roll">
@@ -82,7 +84,7 @@ export function Hero() {
       <div className="atmos">
         <div
           className="wash"
-          style={{ backgroundImage: "url(" + m.url + ")" }}
+          style={{ backgroundImage: "url(" + still(m.id) + ")" }}
         />
         <Light index={examples.indexOf(m)} />
       </div>
@@ -92,7 +94,7 @@ export function Hero() {
           <ProductMenu />
         </div>
         <Logo />
-        <Link className="pill outline" href="/library/">
+        <Link prefetch={false} className="pill outline" href="/library/">
           <Roll text="My albums" />
           <ArrowUpRight />
         </Link>
@@ -110,7 +112,13 @@ export function Hero() {
           </span>
         </h1>
         <div className="row justify-center">
-          <button className="pill solid" onClick={() => modal("create")}>
+          <button
+            className="pill solid"
+            onClick={() => {
+              signal("start");
+              modal("create");
+            }}
+          >
             <Roll text="Create album" />
           </button>
           <a className="pill outline" href="#how">
@@ -158,7 +166,14 @@ export function Hero() {
               >
                 <span>
                   <img
-                    src={item.url}
+                    src={still(item.id)}
+                    srcSet={
+                      still(item.id) +
+                      " 288w, " +
+                      item.url +
+                      (item.id === "lake" ? " 1672w" : " 619w")
+                    }
+                    sizes="(max-width: 630px) 21vw, (max-width: 820px) 100px, (max-width: 1960px) 7vw, 144px"
                     alt=""
                     draggable="false"
                     fetchPriority={i === 6 ? "high" : "auto"}
@@ -170,6 +185,7 @@ export function Hero() {
         </div>
         <div className="filmFoot">
           <Link
+            prefetch={false}
             href={detail(s.id)}
             className="sampleOpen"
             title="Open sample album"

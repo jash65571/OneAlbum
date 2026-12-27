@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { createHash } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import sites from "./pages.json" with { type: "json" };
 import guides from "./guides.json" with { type: "json" };
 import plan from "./campaign.json" with { type: "json" };
@@ -19,11 +19,27 @@ export const day = (at = Date.now()) =>
 export const link = (slug, via, n) =>
   root + "guides/" + slug + "/?via=" + via + "&day=" + n;
 export const paths = sites.map((s) => root + (s ? s + "/" : ""));
+export function atomic(file, data) {
+  const temp = file + "." + randomUUID() + ".tmp";
+  fs.writeFileSync(temp, data, { flag: "wx", flush: true, mode: 0o600 });
+  try {
+    fs.renameSync(temp, file);
+  } catch (error) {
+    fs.rmSync(temp, { force: true });
+    throw error;
+  }
+}
+export function recent(record, ttl = 864000000, at = Date.now()) {
+  if (typeof record?.at !== "string") return false;
+  const age = at - Date.parse(record.at);
+  return record?.root === root && Number.isFinite(age) && age >= 0 && age < ttl;
+}
 export const privateFile = (name, data) => {
   fs.mkdirSync(".growth", { recursive: true });
-  fs.writeFileSync(".growth/" + name + ".json", JSON.stringify(data, null, 2), {
-    mode: 0o600,
-  });
+  atomic(
+    ".growth/" + name + ".json",
+    JSON.stringify({ ...data, root }, null, 2),
+  );
 };
 export function validate() {
   const ids = new Set();

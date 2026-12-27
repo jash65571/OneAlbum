@@ -31,6 +31,7 @@ jobs:
       - run: node growth/audit.mjs
       - run: node --test growth/contracts.test.mjs
       - run: node worker/tests/discovery-ui.mjs
+      - run: node worker/tests/growth-quality.mjs
       - run: npm run cloud:restore
       - run: npm run cloud:operations
       - run: npm run cloud:catalog

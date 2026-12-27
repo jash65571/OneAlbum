@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import guides from "../guides.json" with { type: "json" };
-import plan from "../campaign.json" with { type: "json" };
+import { recent, root, privateFile } from "../config.mjs";
+import { issues } from "../editions.mjs";
 import seeds from "../topics.json" with { type: "json" };
 const base = ".growth/model/";
 fs.mkdirSync(base, { recursive: true });
@@ -88,7 +89,7 @@ const read = (file) =>
 // Read only already aggregated provider reports. Never export raw search queries to drafts.
 const fresh = (n) => {
   const r = read(n);
-  return r && Date.now() - Date.parse(r.at) < 10 * 86400000 ? r : null;
+  return recent(r) ? r : null;
 };
 const metrics = fresh("search"),
   actions = fresh("totals")?.rows ?? [];
@@ -98,11 +99,30 @@ for (const r of actions) {
   const key = r.page.slice(7);
   const n = counts.get(key) ?? { views: 0, actions: 0 };
   if (r.action === "visit") n.views += r.total;
-  if (["template", "sign", "recommend", "created", "copy"].includes(r.action))
+  if (
+    [
+      "template",
+      "sign",
+      "recommend",
+      "created",
+      "copy",
+      "measure",
+      "proof",
+      "kit",
+      "calendar",
+    ].includes(r.action)
+  )
     n.actions += r.total;
   counts.set(key, n);
 }
+// Work from the next two approved issues, never a client album.
+const next = issues.filter((i) => i.at > Date.now()).slice(0, 2);
 const leads = [
+  ...next.map((i) => ({
+    keyword: i.title + " " + i.text,
+    priority: 15,
+    source: "upcoming edition",
+  })),
   ...(read("research") || seeds).map((q) => ({
     keyword: q.keyword,
     priority: q.volume ? (q.weight * q.volume) / Math.max(q.sd, 1) : q.weight,
@@ -134,7 +154,7 @@ for (const item of leads) {
   const factor = n?.views >= 50 ? 1 + Math.min(0.25, n.actions / n.views) : 1;
   ranked.push({
     opportunity:
-      item.source === "US seed"
+      item.source !== "webmaster report"
         ? item.keyword
         : "Aggregated search opportunity",
     source: item.source,
@@ -157,26 +177,28 @@ for (const d of drafts)
       .body.some(([h, s]) => d.draft === h + ". " + s),
   );
 const duplicate = [];
-for (const a of plan.posts)
-  for (const b of plan.posts.slice(a.day))
+for (const [i, a] of issues.entries())
+  for (const b of issues.slice(i + 1))
     if (score(await vec(a.text), await vec(b.text)) > 0.87)
-      duplicate.push([a.day, b.day]);
+      duplicate.push([a.id, b.id]);
 const report = {
   at: new Date().toISOString(),
   method: "MiniLM L6 v2, extractive drafts only. Human release required.",
   seedDate: "2026-12-27",
   seedReviewDue: Date.now() > Date.parse("2027-03-27"),
+  next: next.map((p) => ({
+    id: p.id,
+    publish: new Date(p.at).toISOString(),
+    title: p.title,
+    page: root + "guides/" + p.slug + "/",
+  })),
   topics: ranked,
   review: drafts,
   reviewOverlap: duplicate,
   measuredPages: counts.size,
   searchRows: metrics?.queries?.length ?? 0,
 };
-fs.writeFileSync(
-  ".growth/opportunities.json",
-  JSON.stringify(report, null, 2),
-  { mode: 0o600 },
-);
+privateFile("opportunities", report);
 await session.release();
 console.log(
   ranked.length +

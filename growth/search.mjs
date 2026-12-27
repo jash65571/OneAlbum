@@ -1,5 +1,6 @@
 import {
   root,
+  recent,
   paths,
   origin,
   request,
@@ -24,9 +25,9 @@ let jobs = 0;
 const fresh = () => {
   const a = read("live-audit");
   assert(
-    a.root === root &&
+    recent(a, 3600000) &&
       a.live &&
-      Date.now() - Date.parse(a.at) < 3600000 &&
+      paths.every((p) => /^[0-9a-f]{64}$/.test(a.digests?.[p])) &&
       a.publicPages === paths.length,
     "Run a live audit first",
   );
@@ -37,9 +38,32 @@ if (index) {
   const next = fresh();
   const keyLocation = root + indexKey + ".txt";
   assert.equal((await (await request(keyLocation)).text()).trim(), indexKey);
+  assert(!submit, "IndexNow and webmaster submissions run separately");
+  const lock = ".growth/indexnow-" + new URL(origin).hostname + ".pending";
   const last = fs.existsSync(".growth/indexnow.json") ? read("indexnow") : {};
   const urlList = paths.filter((p) => last.digests?.[p] !== next.digests[p]);
   if (urlList.length) {
+    // Exclusive write before the network request. A lost response must be
+    // reconciled by the operator rather than silently resubmitted.
+    if (fs.existsSync(lock))
+      throw Error("Review previous pending IndexNow delivery before resuming.");
+    fs.writeFileSync(
+      lock,
+      JSON.stringify({
+        root,
+        at: new Date().toISOString(),
+        urlList,
+        digests: next.digests,
+      }),
+      { mode: 0o600, flag: "wx", flush: true },
+    );
+    const current = fs.existsSync(".growth/indexnow.json")
+      ? read("indexnow")
+      : {};
+    if (JSON.stringify(current) !== JSON.stringify(last)) {
+      fs.unlinkSync(lock);
+      throw Error("IndexNow ledger changed. Run again.");
+    }
     const r = await request(
       "https://api.indexnow.org/indexnow",
       body({ host: new URL(origin).host, key: indexKey, keyLocation, urlList }),
@@ -51,6 +75,7 @@ if (index) {
       status: r.status,
       count: urlList.length,
     });
+    fs.unlinkSync(lock);
     console.log(
       "IndexNow response",
       r.status,
@@ -60,38 +85,48 @@ if (index) {
     );
   } else console.log("No public content changes");
   jobs++;
+  // An IndexNow-only run must never access account credentials.
+  process.exitCode = 0;
 }
 const queries = [],
   pages = [],
   inspection = [];
 function addQuery(provider, query, impressions, clicks, position) {
   if (
+    !Number.isInteger(impressions) ||
+    !Number.isInteger(clicks) ||
+    clicks < 0 ||
+    impressions < clicks ||
+    !Number.isFinite(position) ||
     impressions < 10 ||
     typeof query !== "string" ||
-    !/^[-a-zA-Z ]{4,70}$/.test(query) ||
-    !/(?:photo|album|wedding|qr code|guest book|event|sign maker|picture)/i.test(
+    !/^[-\p{L} ]{4,70}$/u.test(query) ||
+    !/(?:photo|album|wedding|qr code|guest book|event|sign maker|picture|fotos|casamento|hochzeit|boda|mariage)/i.test(
       query,
     )
   )
     return;
   queries.push({ provider, query, impressions, clicks, position });
 }
-let token = env.GSC_ACCESS_TOKEN;
-if (!token && env.GSC_REFRESH_TOKEN) {
-  assert(env.GSC_CLIENT_ID && env.GSC_CLIENT_SECRET);
-  const o = await request("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    body: new URLSearchParams({
-      client_id: env.GSC_CLIENT_ID,
-      client_secret: env.GSC_CLIENT_SECRET,
-      refresh_token: env.GSC_REFRESH_TOKEN,
-      grant_type: "refresh_token",
-    }),
-  });
-  token = (await o.json()).access_token;
-  assert(token);
-}
+let token = !index && env.GSC_ACCESS_TOKEN;
 const failed = [];
+if (!index && !token && env.GSC_REFRESH_TOKEN)
+  try {
+    assert(env.GSC_CLIENT_ID && env.GSC_CLIENT_SECRET);
+    const o = await request("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      body: new URLSearchParams({
+        client_id: env.GSC_CLIENT_ID,
+        client_secret: env.GSC_CLIENT_SECRET,
+        refresh_token: env.GSC_REFRESH_TOKEN,
+        grant_type: "refresh_token",
+      }),
+    });
+    token = (await o.json()).access_token;
+    assert(token);
+  } catch {
+    failed.push("Google OAuth");
+  }
 if (token)
   try {
     const scope = env.GSC_SITE || root;
@@ -130,8 +165,10 @@ if (token)
                   dimension: "page",
                   operator: "includingRegex",
                   expression:
-                    "^(" +
-                    paths.map((p) => p.replace(/[.]/g, "\\.")).join("|") +
+                    "^" +
+                    root.replaceAll(".", "\\.") +
+                    "(" +
+                    paths.map((p) => p.slice(root.length)).join("|") +
                     ")$",
                 },
               ],
@@ -176,7 +213,7 @@ if (token)
   } catch {
     failed.push("Google Search Console");
   }
-if (env.BING_WEBMASTER_KEY)
+if (!index && env.BING_WEBMASTER_KEY)
   try {
     const siteUrl = origin + "/";
     const api = (method, options) =>
@@ -219,7 +256,7 @@ if (env.BING_WEBMASTER_KEY)
   } catch {
     failed.push("Bing Webmaster Tools");
   }
-if (token || env.BING_WEBMASTER_KEY)
+if (!index && (token || env.BING_WEBMASTER_KEY))
   privateFile("search", {
     at: new Date().toISOString(),
     pages,
@@ -237,7 +274,7 @@ if (!jobs || (submit && !token && !env.BING_WEBMASTER_KEY))
   throw Error(
     "Verified webmaster credentials are required. Nothing submitted to Google or Bing accounts.",
   );
-if (token || env.BING_WEBMASTER_KEY)
+if (!index && (token || env.BING_WEBMASTER_KEY))
   console.log(
     "Saved provider evidence locally. Public URL rows",
     pages.length,

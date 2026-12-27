@@ -5,11 +5,21 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useRef, ReactNode, CSSProperties } from "react";
 import { ArrowUpRight, Moon, Sun, Menu, X, Plus, Check } from "lucide-react";
 import { useStore, modal, start, theme, notify } from "./store";
-import { Palette } from "./finder";
+import dynamic from "next/dynamic";
+import { change } from "./store";
+import pages from "../growth/pages.json";
+const Palette = dynamic(() => import("./finder").then((m) => m.Palette), {
+  ssr: false,
+});
 import { Lockup } from "./brand";
 export function Logo({ primary = false }: { primary?: boolean }) {
   return (
-    <Link className="logo" href="/" aria-label="AlbumDays home">
+    <Link
+      prefetch={false}
+      className="logo"
+      href="/"
+      aria-label="AlbumDays home"
+    >
       <Lockup primary={primary} />
     </Link>
   );
@@ -38,6 +48,7 @@ function ProductLinks() {
   const path = usePathname();
   return sections.map(([href, label]) => (
     <Link
+      prefetch={false}
       key={href}
       href={"/" + href + "/"}
       aria-current={path.replace(/\/$/, "") === "/" + href ? "page" : undefined}
@@ -144,7 +155,7 @@ export function Header() {
       </nav>
       <div className="row">
         <ThemeButton />
-        <Link className="pill outline" href="/library/">
+        <Link prefetch={false} className="pill outline" href="/library/">
           My albums <ArrowUpRight size={17} />
         </Link>
         <button
@@ -167,7 +178,9 @@ export function Footer() {
       <Logo primary />
       <div className="row flex-wrap">
         <ProductLinks />
-        <Link href="/library/">My albums</Link>
+        <Link prefetch={false} href="/library/">
+          My albums
+        </Link>
         <Link href="/help/">Help</Link>
         <Link href="/brand-kit/">Brand kit</Link>
         <Link prefetch={false} href="/guides/partners/">
@@ -359,9 +372,13 @@ export function Dialog({
   );
 }
 import { cloud, upgradeOrigin, base } from "./data";
-import { SignIn } from "./account";
-import { AlbumForm } from "./editor";
-export { AlbumForm };
+const SignIn = dynamic(() => import("./account").then((m) => m.SignIn), {
+  ssr: false,
+});
+export const AlbumForm = dynamic(
+  () => import("./editor").then((m) => m.AlbumForm),
+  { ssr: false },
+);
 export function Controller() {
   const {
       toast,
@@ -377,7 +394,27 @@ export function Controller() {
       trash,
     } = useStore(),
     path = usePathname();
-  useEffect(start, [cloud && path.includes("/guest/")]);
+  // Reading a public guide must never hydrate a private library. Start on an
+  // explicit account action or a route that needs the session. Keep the owner
+  // connection alive after that, but always tear it down on a guest boundary.
+  const guest = cloud && path.includes("/guest/");
+  const route = path.replace(/^\//, "").replace(/\/$/, "");
+  const [connected, connect] = useState(false);
+  const needsSession =
+    !cloud ||
+    guest ||
+    !pages.includes(route) ||
+    route === "support" ||
+    !!active ||
+    connected;
+  useEffect(() => {
+    if (!needsSession) {
+      change({ dark: document.documentElement.dataset.theme === "dark" });
+      return;
+    }
+    connect(!guest);
+    return start();
+  }, [needsSession, guest]);
   useEffect(() => {
     document.documentElement.lang =
       document.querySelector("main[lang]")?.getAttribute("lang") || "en";

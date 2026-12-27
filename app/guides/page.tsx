@@ -3,7 +3,7 @@ import { DailyNote } from "@/components/field-note";
 import { ArrowUpRight, ArrowDown, Rss } from "lucide-react";
 import { Header, Footer } from "@/components/ui";
 import { meta } from "@/components/seo";
-import { site, photos, cloud } from "@/components/data";
+import { site, photos, cloud, base } from "@/components/data";
 import guides from "@/growth/guides.json";
 import { Recommendation } from "@/components/guide-tools";
 import "./journal.css";
@@ -51,10 +51,19 @@ export default function Index() {
           </Link>
         </section>
         <DailyNote />
+        <div className="jActions">
+          <Link
+            className="row underline"
+            prefetch={false}
+            href="/watch/wedding-photo-qr-code/"
+          >
+            Watch the 12-second films <ArrowUpRight />
+          </Link>
+        </div>
         {[
           ["tools", "At the worktable."],
           ["notes", "In the field."],
-          ["other", "En español · En français"],
+          ["other", "Español · Français · Português · Deutsch"],
         ].map(([id, label]) => (
           <section className="jShelf" key={id} id={id}>
             <h2>{label}</h2>
@@ -80,7 +89,7 @@ export default function Index() {
                         width="620"
                         height="410"
                         alt={g.alt}
-                        src={photos + g.photo + ".webp"}
+                        src={base + "/field/sizes/card-" + g.photo + ".webp"}
                       />
                     </span>
                     <small>
@@ -98,7 +107,7 @@ export default function Index() {
         <div className="jActions">
           {cloud && (
             <a className="pill outline" href="/field-notes.xml">
-              <Rss /> Daily field notes
+              <Rss /> Field notes RSS
             </a>
           )}
           <Recommendation slug="" />

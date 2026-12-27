@@ -3,6 +3,7 @@ import { useRef, useState, useEffect } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { Download, Share2, Copy, ArrowDownRight } from "lucide-react";
 import { base, site, kit } from "./data";
+import { PrintProof } from "./print-proof";
 import { signal } from "./signal";
 
 function CopyText({
@@ -409,8 +410,83 @@ export function GuideTool({ tool }: { tool: string }) {
     </fieldset>
   );
 }
+function ClientBundle({ role }: { role: string }) {
+  const links = [
+    ["Print the table prompts", "event-printables"],
+    ["Make a photo sign", "photo-qr-sign"],
+    ["Test the printed code", "qr-code-checker"],
+    ["Plan room for video", "event-photo-storage"],
+    ["Check your originals", "download-event-photos"],
+    ["Choose who can view", "private-photo-sharing"],
+  ].map(([title, slug]) => ({
+    title,
+    url: site + "/guides/" + slug + "/?via=" + role,
+  }));
+  const main =
+    links[
+      (
+        { planner: 0, photographer: 4, venue: 2, creator: 1 } as Record<
+          string,
+          number
+        >
+      )[role]
+    ];
+  const summary =
+    "A free event checklist from AlbumDays. " +
+    main.title +
+    " and keep your private invitation with the host.";
+  const note = summary + "\n" + main.url;
+  function save() {
+    const text = [
+      "AlbumDays / Photo handoff",
+      "",
+      summary,
+      "",
+      ...links.map((l) => l.title + "\n" + l.url + "\n"),
+      "Before the event, try the printed invitation on another phone. Check that the host can see the test picture. After the event, remove signs and verify the backup before closing access.",
+      "",
+      "Public resources only. No album access or commission is included.",
+    ].join("\r\n");
+    const a = document.createElement("a");
+    a.download = "AlbumDays-" + role + "-handoff.txt";
+    a.href = URL.createObjectURL(
+      new Blob([text], { type: "text/plain;charset=utf-8" }),
+    );
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+    signal("kit");
+  }
+  return (
+    <div className="jInputs">
+      <p>{summary}</p>
+      <button onClick={save} className="pill solid">
+        <Download /> Save client checklist
+      </button>
+      <details>
+        <summary>For your website or email</summary>
+        <p>
+          Share a public resource without including an invitation. Disclose any
+          business relationship alongside the link.
+        </p>
+        <CopyText value={note}>Copy introduction</CopyText>
+        <CopyText
+          value={
+            '<a rel="noreferrer" href="' +
+            main.url +
+            '">' +
+            main.title +
+            " with AlbumDays</a>"
+          }
+        >
+          Copy website link
+        </CopyText>
+      </details>
+    </div>
+  );
+}
 function Tool({ tool }: { tool: string }) {
   const [role, choose] = useState("planner");
+  if (tool === "proof") return <PrintProof />;
   if (tool === "sign") return <Sign />;
   if (tool === "space") return <Space />;
   if (tool === "words") return <Words />;
@@ -433,6 +509,7 @@ function Tool({ tool }: { tool: string }) {
             <CopyText value={site + "/guides/event-printables/?via=" + role}>
               Copy public kit link
             </CopyText>
+            <ClientBundle role={role} />
           </>
         ) : (
           <p>

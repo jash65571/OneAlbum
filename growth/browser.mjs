@@ -22,7 +22,7 @@ try {
     const u = new URL(r.url());
     if (
       (r.status() >= 400 && !u.pathname.includes("/api/")) ||
-      u.pathname === "/api/pulse"
+      u.pathname.startsWith("/api/")
     )
       faults.push(u.pathname + " " + r.status());
   });
@@ -73,10 +73,24 @@ try {
       assert(duration >= 11.9 && duration <= 12.1);
     }
   }
+  for (const item of plan.posts.filter((p) => p.format === "reel")) {
+    await p.goto(root + "watch/" + item.slug + "/");
+    const player = p.locator(".screening video");
+    await player.evaluate(async (video) => {
+      video.muted = true;
+      await video.play();
+      video.currentTime = 8;
+    });
+    await p.waitForFunction(() => {
+      const el = document.querySelector(".screening video");
+      return el?.currentTime > 8.1 && el.duration > 11.9;
+    });
+    await player.evaluate((video) => video.pause());
+  }
   await p.goto(root + "guides/");
-  await p.locator(".jDaily a").waitFor();
-  await p.locator(".jDaily a").click();
-  await p.waitForURL(/guides\/.+\/?\?via=feed/);
+  await p.locator(".jDaily a").first().waitFor();
+  await p.locator(".jDaily a").first().click();
+  await p.waitForURL(/guides\/.+\/?\?via=(feed|weekly)/);
   await p.locator("article h1").waitFor();
   await p.waitForTimeout(500);
   privateFile("browser", { at: new Date().toISOString(), out, faults });

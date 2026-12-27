@@ -5,8 +5,14 @@ import sharp from "sharp";
 import guides from "./guides.json" with { type: "json" };
 import plan from "./campaign.json" with { type: "json" };
 
-const full = process.argv.includes("--campaign");
-const out = full ? ".growth/studio" : "public/field";
+import weeklies from "./weekly.json" with { type: "json" };
+const weekly = process.argv.includes("--weekly");
+const full = weekly || process.argv.includes("--campaign");
+const out = weekly
+  ? ".growth/weekly"
+  : full
+    ? ".growth/studio"
+    : "public/field";
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch(
   process.platform === "win32" ? { channel: "msedge" } : {},
@@ -53,6 +59,11 @@ try {
   }
   if (!full) {
     for (const g of guides) {
+      if (
+        process.argv.includes("--missing") &&
+        fs.existsSync(out + "/" + g.slug + ".jpg")
+      )
+        continue;
       const tint = (
         await sharp("public/photos/" + g.photo + ".webp")
           .resize(1, 1)
@@ -120,6 +131,11 @@ try {
       "Open the ZIP and verify a separate backup.",
     ];
     for (const size of ["A4", "Letter"]) {
+      if (
+        process.argv.includes("--missing") &&
+        fs.existsSync(out + "/AlbumDays-" + size + ".pdf")
+      )
+        continue;
       const w = size === "A4" ? 210 : 215.9,
         h = size === "A4" ? 297 : 279.4;
       const header = (title) =>
@@ -187,17 +203,22 @@ try {
         throw Error("Paper overflow");
     }
   } else {
-    for (const note of plan.posts) {
+    for (const note of weekly ? weeklies : plan.posts) {
       const g = guides.find((x) => x.slug === note.slug);
-      const day = String(note.day).padStart(2, "0");
+      const day = String(note.week ?? note.day).padStart(2, "0");
       const body =
         "<style>body{padding:70px;display:flex;flex-direction:column;justify-content:space-between}header{display:flex;justify-content:space-between;align-items:center;font-size:28px}h1{font-size:84px}p{font-size:42px;line-height:1.24;letter-spacing:-.038em}figure{margin:0;display:flex;flex-direction:column;gap:26px}b{font-size:26px;font-weight:520}.banner{width:100%;height:520px;object-fit:cover;border-radius:9px}</style><header>" +
         mark +
-        "<small>Field notes &nbsp; / &nbsp; " +
+        (weekly
+          ? "<small>Week &nbsp; / &nbsp; "
+          : "<small>Field notes &nbsp; / &nbsp; ") +
         day +
         "</small></header>";
       await frame(
         body +
+          (weekly
+            ? "<style>h1{font-size:72px}p{font-size:40px}.banner{height:492px}figure{gap:24px}header{font-weight:550}</style>"
+            : "") +
           '<style>body{height:1350px}</style><img class="banner" src="' +
           photo(g) +
           '"/><figure><h1>' +
@@ -216,7 +237,9 @@ try {
   console.log(
     "Rendered " +
       (full
-        ? "30 portrait cards"
+        ? weekly
+          ? "52 weekly portrait cards"
+          : "30 portrait cards"
         : guides.length + " previews and two 3-page kits"),
   );
 } finally {
