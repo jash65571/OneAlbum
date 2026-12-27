@@ -4,7 +4,7 @@ const http = require("node:http"),
 const root = path.resolve("out");
 http
   .createServer((req, res) => {
-    const url = new URL(req.url, "http://localhost").pathname;
+    const url = new URL(req.url, "http://localhost").pathname.replace(/%5B/gi,"[").replace(/%5D/gi,"]");
     const file = path.resolve(
       root,
       "." +
@@ -34,6 +34,9 @@ http
         ".webmanifest": "application/manifest+json",
         ".webp": "image/webp",
         ".mp4": "video/mp4",
+        ".vtt":"text/vtt",
+        ".jpg":"image/jpeg",
+        ".pdf":"application/pdf",
       }[path.extname(file)] || "application/octet-stream",
     );
     fs.createReadStream(file).pipe(res);

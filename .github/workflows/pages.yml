@@ -23,7 +23,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          NEXT_PUBLIC_UPGRADE_ORIGIN: https://albumdays.jash65571.workers.dev
+          NEXT_PUBLIC_UPGRADE_ORIGIN: ${{ vars.ALBUMDAYS_ORIGIN || 'https://albumdays.jash65571.workers.dev' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

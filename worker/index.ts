@@ -1,3 +1,4 @@
+import { discovery, trimSignals } from "./discovery";
 import { ops } from "./operations";
 import { billing, webhook, sweepBilling } from "./billing";
 import { incident, maintenance } from "./guard";
@@ -18,7 +19,7 @@ app.use("/api/*", async (c, next) => {
   c.header("X-Frame-Options", "DENY");
   c.header("X-Content-Type-Options", "nosniff");
 });
-app.get("/", (c) => c.redirect("/OneAlbum/", 302));
+app.get("/", (c) => c.redirect("/OneAlbum/", 308));
 app.use("/api/*", async (c, next) => {
   const url = new URL(c.req.url);
   check(
@@ -28,7 +29,7 @@ app.use("/api/*", async (c, next) => {
     503,
   );
   const group =
-    /^\/api\/(auth|support|stripe)\//.exec(c.req.path)?.[1] ||
+    /^\/api\/(auth|support|stripe|pulse)(?:\/|$)/.exec(c.req.path)?.[1] ||
     (c.req.path.endsWith("/enter") ? "enter" : "");
   if (group) {
     const key = await hash(
@@ -62,13 +63,15 @@ app.use("/api/*", async (c, next) => {
       403,
     );
     const max =
-      method === "PUT"
-        ? 8388608
-        : /\/(?:auth|support|tickets|admin|billing|checkout|portal|report)(?:\/|$)/.test(
-              c.req.path,
-            )
-          ? 32768
-          : 1000000;
+      c.req.path === "/api/pulse"
+        ? 195
+        : method === "PUT"
+          ? 8388608
+          : /\/(?:auth|support|tickets|admin|billing|checkout|portal|report)(?:\/|$)/.test(
+                c.req.path,
+              )
+            ? 32768
+            : 1000000;
     const length = Number(c.req.header("Content-Length"));
     check(
       Number.isSafeInteger(length) &&
@@ -121,6 +124,7 @@ app.get("/api/health", async (c) => {
   const ok = !!r && r.completed > Date.now() - 35 * 60000 && r.failures < 3;
   return c.json({ ok }, ok ? 200 : 503);
 });
+app.route("/", discovery);
 app.route("/api", accounts);
 app.route("/api", billing);
 app.route("/api", ops);
@@ -186,6 +190,7 @@ export default {
       auditCopies,
       maintenance,
       sweepBilling,
+      trimSignals,
     ]) {
       try {
         errors += await run(env);

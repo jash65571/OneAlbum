@@ -14,8 +14,11 @@ const files = readdirSync(output, { recursive: true, withFileTypes: true })
 const base = config.basePath;
 const text = (path) => readFileSync(join(output, path), "utf8");
 const manifest = JSON.parse(text("manifest.webmanifest"));
-const home = process.env.NEXT_PUBLIC_CLOUD_ORIGIN
-  ? process.env.NEXT_PUBLIC_CLOUD_ORIGIN + base + "/"
+const target =
+  process.env.NEXT_PUBLIC_CLOUD_ORIGIN ||
+  process.env.NEXT_PUBLIC_UPGRADE_ORIGIN;
+const home = target
+  ? target + base + "/"
   : JSON.parse(readFileSync("package.json", "utf8")).homepage;
 assert.equal(new URL(home).pathname, base + "/");
 assert.equal(manifest.name, "AlbumDays");

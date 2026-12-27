@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { unzipSync } from "fflate";
 import sharp from "sharp";
 import { base, kitPath, site } from "../components/data";
+import pages from "../growth/pages.json";
 
 test("the brand page and ZIP contain every original without loading large PNGs on page view", async ({
   page,
@@ -193,7 +194,7 @@ test("installed identity, linked assets and error recovery use the shared brand"
   for (const { src } of manifest.icons)
     expect((await request.get(src)).ok()).toBe(true);
   const map = await (await request.get("sitemap.xml")).text();
-  expect(map.match(/<loc>/g)).toHaveLength(11);
+  expect(map.match(/<loc>/g)).toHaveLength(pages.length);
   for (const path of ["support/", "acceptable-use/", "refunds/"])
     expect(map).toContain("/" + path + "</loc>");
   expect(map).not.toMatch(/\/(?:guest|library|admin)\//);

@@ -25,7 +25,7 @@
   letter-spacing: -0.03em;
 }
 .productMenu .icon,
-.productMenu nav a:nth-child(n + 4) {
+.productMenu nav a:nth-child(n + 5) {
   display: none;
 }
 .productMenu a {
@@ -51,7 +51,7 @@
     gap: 5px;
   }
   .productMenu .icon,
-  .productMenu nav a:nth-child(n + 4) {
+  .productMenu nav a:nth-child(n + 5) {
     display: flex;
   }
   .productMenu .icon {

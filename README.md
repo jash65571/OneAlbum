@@ -30,6 +30,8 @@ The cloud build uses `npm run cloud:check`, `npm run cloud:test`, `npm run cloud
 
 [Commercial operations](COMMERCIAL.md) covers billing gates, the signed webhook, support, reviewer permissions, retention, incidents and extra checks. Free access is independent of Stripe. Sales default to off.
 
+[Field guide](https://albumdays.jash65571.workers.dev/OneAlbum/guides/) · [Daily RSS](https://albumdays.jash65571.workers.dev/field-notes.xml) · [Discovery and distribution operations](GROWTH.md)
+
 ## Using AlbumDays
 
 - Create an account with a passkey. Save a single-use recovery code under Settings. Anyone holding it can take over your library. Recovery replaces previous passkeys, ends other sessions and consumes that code. Under Passkeys and signed-in devices, review recent security activity and remove unrecognized sessions.

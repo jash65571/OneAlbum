@@ -49,7 +49,7 @@ export async function runtime({
               routerConfig: {
                 has_user_worker: true,
                 static_routing: {
-                  user_worker: ["/api/*", "/"],
+                  user_worker: ["/api/*", "/", "/field-notes.xml"],
                   asset_worker: [],
                 },
               },

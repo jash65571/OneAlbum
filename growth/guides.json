@@ -1,0 +1,447 @@
+[
+  {
+    "slug": "wedding-photo-qr-code",
+    "section": "Weddings",
+    "title": "A wedding photo QR code that guests will actually use",
+    "seo": "How to collect wedding photos with a QR code",
+    "description": "Collect wedding photos without an app. Pick the right guest link, test a table sign, plan storage and share a separate gallery after the reception.",
+    "photo": "vows0",
+    "alt": "Newlyweds under a shower of petals",
+    "lead": "Give guests one thing to do. A small card on the table can ask for a moment the two of you missed. Keep the gallery invitation for later.",
+    "body": [
+      [
+        "Make the collection private",
+        "Create the album with a passkey and save your recovery code somewhere safe. In Manage uploads, turn on Review guest uploads. That keeps new arrivals out of viewer galleries until you approve them. Come back to the queue after dinner."
+      ],
+      [
+        "Print the right invitation",
+        "In Share, choose Collect photos and a lifetime long enough to cover printing, the event and the following morning. Download the code or print directly. The view link opens a gallery instead. Keep it off the collection sign."
+      ],
+      [
+        "Give people a specific prompt",
+        "Try “Did you catch someone laughing during the speeches? Scan to send us a photo.” Put a copy by the guest book and a smaller one at each table. Leave room around the code. Offer to send the private link to anyone who cannot scan."
+      ],
+      [
+        "Run a dress rehearsal",
+        "Ask a friend on mobile data to scan the actual print and send one test photo. Check it on your phone, then approve it. The free album limit is 1 GB and total pilot capacity is shared. With 80 guests sending three 4 MB pictures you would already use about 960 MB. Ask for favorites and keep a backup plan."
+      ],
+      [
+        "Make a separate gallery",
+        "After review, choose View only and Previews only to share smaller images and video posters. Anyone with the link can save what they see. Pause collection when finished. Resetting links invalidates printed codes too."
+      ]
+    ],
+    "tool": null,
+    "related": [
+      1,
+      2,
+      4
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "photo-qr-sign",
+    "section": "Print studio",
+    "title": "A table sign in your own words",
+    "seo": "Free photo sharing QR code sign maker",
+    "description": "Turn an existing HTTPS upload link into a scannable table sign. Customize the wording and save a high-resolution PNG on your device.",
+    "photo": "vows3",
+    "alt": "Candlelit tables under trees",
+    "lead": "Use a link you already have. The code is drawn on your device. Only the downloaded sign contains the address you paste.",
+    "body": [
+      [
+        "Start with a working upload link",
+        "For AlbumDays, open Share, choose Collect photos and copy the link. Other HTTPS destinations work too. A code is a shortcut to that address. It gives anyone holding the sign the same access as the link. Never paste an account, recovery or administration link."
+      ],
+      [
+        "Print one copy first",
+        "Use the 1500 × 2100 pixel file for a 5 × 7 inch print at 300 pixels per inch. Keep the white margin intact and avoid glossy paper near candles. Long addresses make denser codes, so test the print on two phones from the actual scanning distance."
+      ],
+      [
+        "Plan for a dead battery",
+        "Give one person the original link in advance. Ask them to share it directly with anyone who needs it. Check the expiry before printing a second batch. A sign cannot extend or repair an expired invitation."
+      ]
+    ],
+    "tool": "sign",
+    "related": [
+      0,
+      3,
+      9
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "event-photo-storage",
+    "section": "Planning",
+    "title": "How much room will you need?",
+    "seo": "Event photo and video storage calculator",
+    "description": "Estimate how many photos and short clips will fit in an event album. Adjust guest count, file sizes and clip length, or measure files locally.",
+    "photo": "lisbon0",
+    "alt": "Friends laughing above the rooftops of Lisbon",
+    "lead": "Try the numbers from your own phone. A single video can change the whole estimate.",
+    "body": [
+      [
+        "Measure before you guess",
+        "Take five photos with the camera setting you expect guests to use. Select them below to see their average file size. The calculator reads only file sizes for this step. It never uploads your selections."
+      ],
+      [
+        "Allow for the long toast",
+        "A 20 second clip at 16 megabits per second uses about 40 megabytes. Add ten to your plan and that is already 400 MB. Actual sizes depend on codec, frame rate, sound and scene detail."
+      ],
+      [
+        "Decide what to collect",
+        "The free pilot allows up to 1 GB in an album, 2 GB in a library and 1 GB per file. Reservations and Trash use space. Shared capacity may fill sooner. Check the remaining space before the event, keep originals on the phones and arrange another transfer for long recordings."
+      ]
+    ],
+    "tool": "space",
+    "related": [
+      0,
+      5,
+      7
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "guest-photo-wording",
+    "section": "Writing desk",
+    "title": "How to ask for photos",
+    "seo": "Wedding photo sharing wording for signs and texts",
+    "description": "Write a short, respectful invitation to share photos at a wedding, reunion or party. Copy a table sign, a group text or a single follow-up.",
+    "photo": "como1",
+    "alt": "Pink flowers near a villa",
+    "lead": "Name one moment, say who will see it and make it easy to decline. You can add the private link yourself when you send the message.",
+    "body": [
+      [
+        "At the table",
+        "Give each table a different subject. “Show us the best shoes under this table” works better than a long list. Put the invitation next to a printed collection code, with an alternative way to ask the host for the link."
+      ],
+      [
+        "In the group chat",
+        "Send one short note in a conversation people already use for the event. Mention that original files may include time and location. Do not post the invitation on an open profile or tag guests without asking."
+      ],
+      [
+        "The morning after",
+        "Thank people first. Give a real deadline and let them skip it. A reminder is not permission to add guests to a mailing list. Ask separately before using a photo on a public page."
+      ]
+    ],
+    "tool": "words",
+    "related": [
+      1,
+      0,
+      6
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "wedding-photo-sharing-apps",
+    "section": "Comparison",
+    "title": "Where should your photos go?",
+    "seo": "Wedding photo sharing apps compared by guest flow",
+    "description": "Compare AlbumDays, Google Photos, GUESTPIX and WedUploader by where uploads land, what guests can see and the choices a host needs to make.",
+    "photo": "vows1",
+    "alt": "Garden roses at dusk",
+    "lead": "Start with the handoff. Are you collecting private submissions, building a shared gallery, adding a guestbook or trying to fill a folder you already own?",
+    "body": [
+      [
+        "For an album you already share",
+        "Google Photos lets the owner switch collaboration and link sharing on or off. If your group already uses it, test the invitation from a signed-out phone. Check who can contribute and what a person with a forwarded link can see.",
+        "https://support.google.com/photos/answer/6280921",
+        "Google Photos sharing controls"
+      ],
+      [
+        "For files in Google Drive",
+        "WedUploader connects to your Google Drive and sends guest photos and videos there. It is a natural place to start if a Drive folder is your planned handoff. Check available space in that account before asking for long videos.",
+        "https://weduploader.com/",
+        "WedUploader upload flow"
+      ],
+      [
+        "For a digital guestbook",
+        "GUESTPIX pairs its event gallery with guestbook features and QR uploads without guest registration. Compare the package for your event, including the download window, if written messages matter as much as photographs.",
+        "https://guestpix.com/",
+        "GUESTPIX event features"
+      ],
+      [
+        "For a review step before sharing",
+        "We make AlbumDays. A collection invitation lets people send originals without opening the gallery. A different link can show just approved previews when review is on. The current free pilot has 1 GB per album and shared service limits. For a large wedding, plan a second collection method."
+      ],
+      [
+        "Try the same three actions",
+        "On each service, send one phone photo as a guest, open the link on a second device and download the original as the host. Compare file size and metadata and test how to stop access. Check each provider’s current offer before deciding."
+      ]
+    ],
+    "tool": null,
+    "related": [
+      2,
+      0,
+      6
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "event-photo-sharing",
+    "section": "Events",
+    "title": "Collect event photos without an app",
+    "seo": "Free QR code photo sharing for events",
+    "description": "Run a simple upload station at a reunion, birthday or conference. Test the room, collect a few originals per guest and close access after review.",
+    "photo": "lisbon1",
+    "alt": "A yellow tram in golden light",
+    "lead": "The people with a free hand are rarely the people running the event. Give a greeter the sign and a second person the backup link.",
+    "body": [
+      [
+        "Before doors open",
+        "Pick the person who should keep the originals. They should create the album on their own account. Print a collection link with a clear close date. Keep the host passkey and recovery code off the welcome desk."
+      ],
+      [
+        "Walk the room",
+        "Try scanning on mobile data at the entrance and at the far wall. A phone behind a venue Wi-Fi sign-in may scan successfully but fail to send. Ask guests to photograph the card and try from home if coverage is poor."
+      ],
+      [
+        "Use fewer, better prompts",
+        "At a reunion, ask for a photo of two generations together. At a conference, ask for a favorite detail outside the slides. Give anyone who prefers to stay out of photos a way to tell the host. Never request confidential slides or badges."
+      ],
+      [
+        "Close the loop",
+        "Check the review queue before sharing a separate viewer link. Confirm that the original ZIP opens, then pause new uploads. A photo collection is not a contact list. Keep event communications separate from marketing."
+      ]
+    ],
+    "tool": null,
+    "related": [
+      2,
+      1,
+      10
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "private-photo-sharing",
+    "section": "Privacy",
+    "title": "A collection link or a gallery?",
+    "seo": "Share event photos privately with separate QR links",
+    "description": "Choose upload-only access, photo previews or original downloads. Learn when to pause uploads, revoke a QR invitation and check the result.",
+    "photo": "coast3",
+    "alt": "Afternoon light on the coast",
+    "lead": "Think about the least access each person needs. A cousin at dinner, a client selecting prints and a family archivist may need three different invitations.",
+    "body": [
+      [
+        "Collect without showing the album",
+        "Use Collect photos for the person sending files. Turn on Review guest uploads before sharing if you want new submissions held back. The printed card is a bearer link. Anyone with it can use the permission until expiry or revocation."
+      ],
+      [
+        "Let people look",
+        "Choose View only and Previews only for smaller photos and video posters. Avoid this route for a screening because video playback is unavailable. A screenshot is still possible. Review the picture itself for faces, addresses and other sensitive details."
+      ],
+      [
+        "Hand over originals deliberately",
+        "Originals included allows downloads. Camera files may include GPS, time or device information. Use a short lifetime and a private channel. Once someone has saved a file, changing a link cannot remove their copy."
+      ],
+      [
+        "End access",
+        "Pause uploads to stop new contributions while you sort. Reset guest links to invalidate existing invitations for the album, including printed codes. Retest an old link in a fresh browser before issuing a replacement."
+      ]
+    ],
+    "tool": null,
+    "related": [
+      7,
+      3,
+      8
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "download-event-photos",
+    "section": "After the event",
+    "title": "Take the originals home",
+    "seo": "How to download a shared photo album and check the ZIP",
+    "description": "Save individual originals or an album ZIP, verify files on another device and keep a separate protected library backup for recovery.",
+    "photo": "como0",
+    "alt": "Friends on a boat on Lake Como",
+    "lead": "Keep two different things. The image files are for people who want the photos. A library backup is for the person who will restore the collection.",
+    "body": [
+      [
+        "Select a few or take the album",
+        "As the owner, filter by contributor or media type. Select the files you want and download the selection. Clear filters and check the count before taking the entire album. A preview-only guest cannot download these originals."
+      ],
+      [
+        "Check the download",
+        "Save to a drive with room for the archive and extracted files. Extract into a new folder. AlbumDays adds an index to filenames to avoid collisions. Compare the file count, open the longest video near its end and compare a known photo with the file on the original device."
+      ],
+      [
+        "Keep a recovery copy",
+        "In Settings, export a password-protected library backup. Save the password separately. Use Choose backup to verify the file without importing. This archive can include private notes and Trash. Never send it as a gallery. Keep another copy somewhere independent before clearing anything."
+      ]
+    ],
+    "tool": null,
+    "related": [
+      6,
+      2,
+      9
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "group-trip-photo-album",
+    "section": "Trips",
+    "title": "Bring the trip back together",
+    "seo": "How to collect group trip photos in a shared album",
+    "description": "Collect photos after a group trip with one upload link. Find each traveler’s picks, sort similar shots and return a private gallery.",
+    "photo": "coast2",
+    "alt": "A camper van carrying surfboards",
+    "lead": "Give each traveler a small assignment on the way home. One favorite meal, one landscape and one moment that nobody else saw.",
+    "body": [
+      [
+        "Make a meeting point",
+        "Name the book after the route and the month. Send the collection link in the group chat. Ask each person to enter the same short name every time they contribute. Names help with filtering but do not verify identity."
+      ],
+      [
+        "Make a first pass",
+        "Filter by contributor, mark favorites, then look at similar groups together. Two nearly identical frames can catch different expressions. Move extras to Trash and check the album name there before any permanent deletion."
+      ],
+      [
+        "Return a selection",
+        "Remove anything sensitive from the shared set first. A favorites filter on your screen does not limit what a viewer can see. Make a separate album for a smaller selection or send a ZIP of only the chosen files. Get everyone’s agreement before sharing outside the group."
+      ]
+    ],
+    "tool": null,
+    "related": [
+      6,
+      7,
+      3
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "event-printables",
+    "section": "Templates",
+    "title": "Paper for the day itself",
+    "seo": "Free wedding photo sign templates and event checklists",
+    "description": "Download print-ready A4 and US Letter sheets for wedding tables, a camera scavenger hunt and an event photo handoff. No email required.",
+    "photo": "como3",
+    "alt": "Lunch on a lakeside terrace",
+    "lead": "Print the table prompts, cut along the rules and place them next to your collection sign. Save the checklist for whoever closes the room.",
+    "body": [
+      [
+        "Set a prompt at each place",
+        "Mix the cards so neighbors get different subjects. The prompt sheets contain no invitation. Pair them with your own code from the sign maker or let guests show their photo to the host directly."
+      ],
+      [
+        "Play a short photo hunt",
+        "Choose a ten-minute window and work in pairs. Give the youngest guest the job of finding a color. Skip any prompt that would interrupt a conversation, photograph a stranger without permission or disturb a ceremony."
+      ],
+      [
+        "Hand over with care",
+        "Write the host’s name on the checklist, never a recovery code. Ask the host to check the final collection and take away all printed invitations. Put reusable prompts back in the venue kit."
+      ]
+    ],
+    "tool": "paper",
+    "related": [
+      1,
+      3,
+      10
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "partners",
+    "section": "For event teams",
+    "title": "Leave the album with the host",
+    "seo": "Photo sharing kit for photographers, planners and venues",
+    "description": "Use a free event handoff kit for photographers, venues, wedding planners and creators. Share public resources without receiving private uploads.",
+    "photo": "vows2",
+    "alt": "Guests dancing with the bride",
+    "lead": "An event team can help with setup while the client keeps control of the files. Start with a blank checklist and a public guide.",
+    "body": [
+      [
+        "For planners and venues",
+        "Give clients the print kit and ask them to bring a finished collection sign. Check sightlines, glare and reception during setup. Assign one person to take down the signs. Do not keep a copy of the private code for future clients."
+      ],
+      [
+        "For photographers",
+        "Keep guest submissions separate from contracted work. Decide who can edit, print or post a picture before asking for a portfolio release. Hand clients the download guide while you are together so they can check one original."
+      ],
+      [
+        "For creators and community hosts",
+        "Demonstrate with a public sample book. Never take an invitation from a real event for a tutorial. Ask permission before posting in a community and disclose any relationship in the post itself."
+      ],
+      [
+        "Share without a tracking code",
+        "Choose your role below to copy a public resource link. It identifies a broad category, never a person or client. There is no commission, reward or paid endorsement in this pilot."
+      ]
+    ],
+    "tool": "partner",
+    "related": [
+      9,
+      6,
+      7
+    ],
+    "lang": "en"
+  },
+  {
+    "slug": "codigo-qr-fotos-boda",
+    "section": "Bodas",
+    "title": "Un código QR para las fotos de tu boda",
+    "seo": "Cómo recoger fotos de boda con un código QR",
+    "description": "Prepara una invitación para recibir fotos de tus invitados sin instalar una aplicación. Prueba el cartel y comparte la galería por separado.",
+    "photo": "vows0",
+    "alt": "Los novios bajo una lluvia de pétalos",
+    "lead": "Pide un recuerdo concreto, por ejemplo, una foto de la mesa durante el brindis. Reserva el enlace de la galería para después de la fiesta.",
+    "body": [
+      [
+        "Prepara el álbum",
+        "Crea el álbum y guarda tu código de recuperación en un lugar seguro. En Manage uploads activa Review guest uploads para revisar las nuevas fotos antes de que aparezcan en la galería. Los controles de la aplicación están en inglés."
+      ],
+      [
+        "Imprime una invitación",
+        "En Share elige Collect photos. La fecha de caducidad debe cubrir la impresión, la boda y el día siguiente. Descarga el código y deja espacio en blanco a su alrededor. Quien tenga el enlace podrá utilizarlo."
+      ],
+      [
+        "Haz una prueba",
+        "Pide a otra persona que escanee el cartel con datos móviles y envíe una foto. Comprueba que la recibes. Con 80 invitados y tres fotos de 4 MB por persona necesitarías 960 MB. El límite gratuito es de 1 GB por álbum y la capacidad del servicio es compartida."
+      ],
+      [
+        "Comparte la galería aparte",
+        "Revisa las fotos pendientes. Con View only y Previews only puedes mostrar versiones pequeñas y portadas de vídeo. Los invitados pueden guardar lo que ven. Si restableces los enlaces, los códigos impresos también dejarán de funcionar."
+      ]
+    ],
+    "tool": null,
+    "related": [
+      0,
+      1,
+      6
+    ],
+    "lang": "es"
+  },
+  {
+    "slug": "qr-code-photos-mariage",
+    "section": "Mariage",
+    "title": "Un QR code pour les photos du mariage",
+    "seo": "Comment collecter les photos de mariage avec un QR code",
+    "description": "Préparez une invitation à déposer des photos sans installer d’application. Testez la pancarte et partagez la galerie séparément.",
+    "photo": "vows0",
+    "alt": "Les mariés sous une pluie de pétales",
+    "lead": "Proposez un sujet précis à chaque table, par exemple un éclat de rire pendant les discours. Gardez le lien de la galerie pour le lendemain.",
+    "body": [
+      [
+        "Préparer l’album",
+        "Créez un album et conservez votre code de récupération en lieu sûr. Dans Manage uploads, activez Review guest uploads pour examiner les nouvelles photos avant leur publication dans la galerie. L’interface est en anglais."
+      ],
+      [
+        "Imprimer le bon lien",
+        "Dans Share, choisissez Collect photos. Prévoyez une durée couvrant les préparatifs, la fête et le lendemain. Téléchargez le code et laissez une marge blanche. Toute personne qui possède le lien peut s’en servir."
+      ],
+      [
+        "Essayer la pancarte",
+        "Demandez à un proche de scanner le papier avec les données mobiles et d’envoyer une photo. Vérifiez sa réception. Avec 80 invités et trois photos de 4 Mo par personne, comptez 960 Mo. La limite gratuite est de 1 Go par album et la capacité du service est partagée."
+      ],
+      [
+        "Ouvrir une galerie distincte",
+        "Examinez les envois en attente. Sélectionnez View only puis Previews only pour partager les petites images et les affiches vidéo. Les visiteurs peuvent enregistrer ce qu’ils voient. Réinitialiser les liens invalide également les codes imprimés."
+      ]
+    ],
+    "tool": null,
+    "related": [
+      0,
+      1,
+      6
+    ],
+    "lang": "fr"
+  }
+]

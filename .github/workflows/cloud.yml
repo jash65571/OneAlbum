@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      NEXT_PUBLIC_CLOUD_ORIGIN: https://albumdays.jash65571.workers.dev
+      NEXT_PUBLIC_CLOUD_ORIGIN: ${{ vars.ALBUMDAYS_ORIGIN || 'https://albumdays.jash65571.workers.dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +28,9 @@ jobs:
       - run: npm run cloud:check
       - run: npm run cloud:test
       - run: npm run cloud:build
+      - run: node growth/audit.mjs
+      - run: node --test growth/contracts.test.mjs
+      - run: node worker/tests/discovery-ui.mjs
       - run: npm run cloud:restore
       - run: npm run cloud:operations
       - run: npm run cloud:catalog

@@ -1,24 +1,15 @@
 import { site } from "@/components/data";
 import { brandLogo, preview } from "@/components/seo";
+import pages from "@/growth/pages.json";
 export const dynamic = "force-static";
 export default function sitemap() {
-  return [
-    "",
-    "features/",
-    "use-cases/",
-    "pricing/",
-    "brand-kit/",
-    "help/",
-    "privacy/",
-    "terms/",
-    "acceptable-use/",
-    "refunds/",
-    "support/",
-  ].map((path) => ({
-    url: site + "/" + path,
+  return pages.map((path) => ({
+    url: site + "/" + (path ? path + "/" : ""),
     images:
-      path === "brand-kit/"
+      path === "brand-kit"
         ? [brandLogo, preview().url, preview(true).url]
-        : [preview().url],
+        : path.startsWith("guides/")
+          ? [site + "/field/" + path.slice(7) + ".jpg"]
+          : [preview().url],
   }));
 }

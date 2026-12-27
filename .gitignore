@@ -24,3 +24,6 @@ secrets.json
 
 # Offline exports contain private media and library metadata.
 *.albumdays
+.growth/
+*.private.json
+*.growth.csv

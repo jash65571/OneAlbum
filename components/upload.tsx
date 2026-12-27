@@ -1,5 +1,5 @@
 "use client";
-import { cloud } from "./data";
+import { cloud, base } from "./data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -483,6 +483,16 @@ export function UploadForm({
             )}
           </button>
         </>
+      )}
+      {guest && cloud && done && succeeded === count && count > 0 && (
+        <a
+          className="row underline"
+          href={base + "/guides/?via=guest"}
+          rel="noreferrer"
+          target="_blank"
+        >
+          Collect photos at your own event <ArrowUpRight />
+        </a>
       )}
       <footer className="importInfo">
         {!count && (

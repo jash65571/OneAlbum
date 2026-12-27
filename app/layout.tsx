@@ -20,7 +20,7 @@ import "./service.css";
 import { Controller } from "@/components/ui";
 import { name, icons, description, themes } from "@/components/seo";
 import { Artwork } from "./artwork";
-import { base } from "@/components/data";
+import { base, cloud, site } from "@/components/data";
 export const viewport: Viewport = {
   themeColor: themes.map(({ media, tone }) => ({
     media,
@@ -29,6 +29,16 @@ export const viewport: Viewport = {
 };
 export const metadata: Metadata = {
   applicationName: name,
+  ...(cloud
+    ? {
+        verification: {
+          google: process.env.ALBUMDAYS_GOOGLE_VERIFY,
+          other: process.env.ALBUMDAYS_BING_VERIFY
+            ? { "msvalidate.01": process.env.ALBUMDAYS_BING_VERIFY }
+            : undefined,
+        },
+      }
+    : {}),
   appleWebApp: { title: name, capable: true },
   title: {
     default: name + " · Shared photo albums",
@@ -40,6 +50,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {cloud && (
+          <link
+            rel="alternate"
+            type="application/rss+xml"
+            title="AlbumDays field notes"
+            href={new URL("/field-notes.xml", site).href}
+          />
+        )}
         {/* Keep the icon links mounted across route and browser theme changes. */}
         {icons.map(({ url, rel, ...attributes }) => (
           <link key={url} rel={rel} href={url} {...attributes} />

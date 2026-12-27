@@ -1,0 +1,43 @@
+name: AlbumDays discovery
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/discovery.yml"]
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: albumdays-discovery
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'jash65571/OneAlbum' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env:
+      NEXT_PUBLIC_CLOUD_ORIGIN: ${{ vars.ALBUMDAYS_ORIGIN || 'https://albumdays.jash65571.workers.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test growth/contracts.test.mjs
+      - run: node growth/audit.mjs --live
+      - name: Prepare weekly editorial review from public sources
+        run: |
+          if [ "$(date -u +%u)" = "1" ] || [ "$GITHUB_EVENT_NAME" != "schedule" ]; then
+            npm ci --prefix growth/agent --ignore-scripts --no-fund
+            node growth/agent/run.mjs
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: discovery-check
+          include-hidden-files: true
+          path: |
+            .growth/live-audit.json
+            .growth/opportunities.json
+          retention-days: 7

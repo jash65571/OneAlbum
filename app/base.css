@@ -248,7 +248,7 @@ small {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  gap: clamp(28px, 3.2vw, 60px);
+  gap: clamp(18px, 2.4vw, 52px);
   font-weight: 500;
   font-size: 15px;
   white-space: nowrap;

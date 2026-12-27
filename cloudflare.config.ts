@@ -36,7 +36,7 @@ export default defineConfig({
     assets: {
       htmlHandling: "force-trailing-slash",
       notFoundHandling: "404-page",
-      runWorkerFirst: ["/api/*", "/"],
+      runWorkerFirst: ["/api/*", "/", "/field-notes.xml"],
     },
     env: {
       PUBLIC_GUARD: bindings.rateLimit({

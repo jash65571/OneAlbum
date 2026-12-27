@@ -34,7 +34,11 @@ export default function Page() {
                 "Cloudflare processes connection information and sampled operational diagnostics. Short-lived traffic counters help prevent abuse. We do not sell your photos or use advertising trackers. Information may be processed outside your country.",
               ],
               [
-                "Support and moderation",
+                "Field guide and measurement",
+"Public pages count visits, resource use and album creation actions in daily totals. We count broad sources such as search or guest recommendations and a campaign day. We keep the totals for about 90 days. We do not store your address, identity, search query, referrer URL or invitation in these counters. They use no analytics cookies. We skip these events when your browser signals Do Not Track or Global Privacy Control. Guest, library and staff pages send none. Sign text, QR addresses and calculator selections stay on your device. Only a public guide address is offered when you share a guide.",
+],
+[
+"Support and moderation",
                 "When you contact us, we store your message, time, request category and any related account, album or file reference. The pilot inbox is unmonitored while staff access is locked. If the service is staffed, authorized operators can reply and apply safety restrictions. A guest report uses a private code. Anyone with the code can read and reply. We remove closed requests after 90 days and other inactive requests after a year. Signed-in requests are removed on account deletion.",
               ],
               [

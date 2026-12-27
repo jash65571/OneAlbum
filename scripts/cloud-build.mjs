@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { indexKey } from "../growth/config.mjs";
 import { mkdir, cp, writeFile, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -60,12 +61,9 @@ if (process.argv[1] === resolve("scripts/cloud-build.mjs")) {
   await bundle(join(output, "worker.mjs"));
   await cp("out", join(assets, "OneAlbum"), { recursive: true });
   await cp("out/404.html", join(assets, "404.html"));
-  await writeFile(
-    join(assets, "robots.txt"),
-    "User-Agent: *\nDisallow: /api/\nDisallow: /OneAlbum/guest/\nDisallow: /OneAlbum/library/\nDisallow: /OneAlbum/admin/\nSitemap: " +
-      origin +
-      "/OneAlbum/sitemap.xml\n",
-  );
+  await cp("out/robots.txt", join(assets, "robots.txt"));
+  await cp("out/sitemap.xml", join(assets, "sitemap.xml"));
+  await writeFile(join(assets, "OneAlbum", indexKey + ".txt"), indexKey);
   await writeFile(
     join(assets, "_headers"),
     `/*
@@ -74,6 +72,12 @@ if (process.argv[1] === resolve("scripts/cloud-build.mjs")) {
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' blob: data:; media-src 'self' blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' blob:
+/OneAlbum/guest/*
+  X-Robots-Tag: noindex, nofollow
+/OneAlbum/library/*
+  X-Robots-Tag: noindex, nofollow
+/OneAlbum/admin/*
+  X-Robots-Tag: noindex, nofollow
 /OneAlbum/_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 `,

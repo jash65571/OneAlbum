@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 3
     env:
       ALBUMDAYS_CHECK_LOCKS: "1"
-      NEXT_PUBLIC_CLOUD_ORIGIN: https://albumdays.jash65571.workers.dev
+      NEXT_PUBLIC_CLOUD_ORIGIN: ${{ vars.ALBUMDAYS_ORIGIN || 'https://albumdays.jash65571.workers.dev' }}
     steps:
       - uses: actions/checkout@v4
         with:

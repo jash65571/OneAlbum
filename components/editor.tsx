@@ -13,6 +13,7 @@ import { Swatches } from "./swatches";
 import { cloths, stops, nextColor, type Finish, partner, rgb } from "./colors";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { signal } from "./signal";
 import {
   ArrowLeft,
   ArrowRight,
@@ -293,7 +294,10 @@ export function AlbumForm({
       } else await save("albums", clean);
       await wait;
       close();
-      if (!album) router.push(detail(a.id));
+      if (!album) {
+        signal("created");
+        router.push(detail(a.id));
+      }
       notify(album ? "Changes saved" : "Album created");
     } catch (e) {
       run(false);

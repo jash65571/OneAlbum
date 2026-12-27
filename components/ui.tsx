@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { signal } from "./signal";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useRef, ReactNode, CSSProperties } from "react";
 import { ArrowUpRight, Moon, Sun, Menu, X, Plus, Check } from "lucide-react";
@@ -31,6 +32,7 @@ const sections = [
   ["features", "Features"],
   ["use-cases", "Use cases"],
   ["pricing", "Pricing"],
+  ["guides", "Guides"],
 ];
 function ProductLinks() {
   const path = usePathname();
@@ -168,6 +170,9 @@ export function Footer() {
         <Link href="/library/">My albums</Link>
         <Link href="/help/">Help</Link>
         <Link href="/brand-kit/">Brand kit</Link>
+        <Link prefetch={false} href="/guides/partners/">
+          Event teams
+        </Link>
         <Link href="/privacy/">Privacy</Link>
         <Link href="/terms/">Terms</Link>
         <Link href="/acceptable-use/">Acceptable use</Link>
@@ -184,7 +189,13 @@ export function Create({
   children?: ReactNode;
 }) {
   return (
-    <button className="pill solid" onClick={() => modal("create")}>
+    <button
+      className="pill solid"
+      onClick={() => {
+        signal("start");
+        modal("create");
+      }}
+    >
       <Plus size={20} />
       {children}
     </button>
@@ -366,9 +377,14 @@ export function Controller() {
       trash,
     } = useStore(),
     path = usePathname();
-  useEffect(start, [cloud && path.includes("guest")]);
+  useEffect(start, [cloud && path.includes("/guest/")]);
+  useEffect(() => {
+    document.documentElement.lang =
+      document.querySelector("main[lang]")?.getAttribute("lang") || "en";
+    if (!path.includes("/guest/")) signal("visit");
+  }, [path]);
   const legacy = Boolean(
-    !cloud && upgradeOrigin && ready && !error && !path.includes("guest"),
+    !cloud && upgradeOrigin && ready && !error && !path.includes("/guest/"),
   );
   const hasData = !!(
     albums.length ||
@@ -394,7 +410,7 @@ export function Controller() {
       if (
         (e.metaKey || e.ctrlKey) &&
         e.key.toLowerCase() === "k" &&
-        !path.includes("guest")
+        !path.includes("/guest/")
       ) {
         e.preventDefault();
         if (!document.querySelector("dialog[open]")) modal("search");
