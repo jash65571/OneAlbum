@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import { z } from "zod";
 import { categories } from "../components/plans";
@@ -304,36 +305,73 @@ ops.post("/me/sessions/remove", async (c) => {
 ops.post("/me/export", async (c) => {
   fresh(c);
   const owner = c.var.owner;
-  await rate(c, "data-export", 6, 3600, owner);
-  const q = z.coerce
-    .number()
-    .int()
-    .min(0)
-    .max(1000000)
-    .parse(c.req.query("page") || 0);
+  const { cursor } = await body(
+    c,
+    z
+      .object({
+        cursor: z
+          .string()
+          .regex(/^\d{13}\.\d{1,7}\.[0-9a-f]{64}$/)
+          .optional(),
+      })
+      .strict(),
+  );
+  const sign = (stamp: number, index: number) =>
+    createHmac("sha256", c.env.BETTER_AUTH_SECRET)
+      .update(
+        JSON.stringify([
+          "account-export",
+          owner,
+          c.var.sessionId,
+          stamp,
+          index,
+        ]),
+      )
+      .digest();
+  let q = 0,
+    started = Date.now();
+  if (cursor) {
+    const [at, page, mac] = cursor.split(".");
+    started = Number(at);
+    q = Number(page);
+    check(
+      q > 0 &&
+        started > Date.now() - 600000 &&
+        timingSafeEqual(sign(started, q), Buffer.from(mac, "hex")),
+      "Restart this export in the original session.",
+      403,
+    );
+  } else {
+    await rate(c, "data-export", 6, 3600, owner);
+  }
   const queries = {
     account:
-      "SELECT id,name,createdAt,updatedAt,theme,grid,fileCount,reserved,restricted FROM user WHERE id=?",
+      "SELECT id,name,createdAt,updatedAt,theme,grid,fileCount,reserved,restricted FROM user WHERE id=? AND createdAt<=?",
     requests:
-      "SELECT t.id,t.category,t.status,t.album,t.media,m.body,m.at,m.staff FROM messages m JOIN tickets t ON t.id=m.ticket WHERE owner=? ORDER BY m.id",
+      "SELECT t.id,t.category,t.status,t.album,t.media,m.body,m.at,m.staff FROM messages m JOIN tickets t ON t.id=m.ticket WHERE owner=? AND m.at<=? ORDER BY m.id",
     plans:
-      "SELECT id,sku,created,status,until,cancel FROM orders WHERE owner=? ORDER BY created",
+      "SELECT id,sku,created,status,until,cancel FROM orders WHERE owner=? AND created<=? ORDER BY created,id",
     payments:
-      "SELECT p.* FROM payments p JOIN orders o ON p.orderId=o.id WHERE o.owner=? ORDER BY p.at",
+      "SELECT p.* FROM payments p JOIN orders o ON p.orderId=o.id WHERE o.owner=? AND p.at<=? ORDER BY p.at,p.id",
     security:
-      "SELECT action,at FROM audit WHERE actor=? AND action NOT LIKE 'staff.%' ORDER BY seq",
+      "SELECT action,at FROM audit WHERE actor=? AND at<=? AND action NOT LIKE 'staff.%' ORDER BY seq",
   };
   const groups = await c.env.DB.batch(
     Object.values(queries).map((qry) =>
-      sql(c.env, qry + " LIMIT 100 OFFSET ?", owner, q * 100),
+      sql(c.env, qry + " LIMIT 101 OFFSET ?", owner, started, q * 100),
     ),
   );
   if (!q) await audit(c.env, owner, "account.export").run();
   return c.json({
     data: Object.fromEntries(
-      Object.keys(queries).map((name, i) => [name, groups[i].results]),
+      Object.keys(queries).map((name, i) => [
+        name,
+        groups[i].results.slice(0, 100),
+      ]),
     ),
-    more: groups.some((g) => g.results.length === 100),
+    next: groups.some((g) => g.results.length > 100)
+      ? [started, q + 1, sign(started, q + 1).toString("hex")].join(".")
+      : null,
   });
 });
 const views = {

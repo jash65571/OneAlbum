@@ -197,14 +197,14 @@ export function Membership() {
     });
   const download = async () => {
     const out: Record<string, unknown[]> = {};
-    for (let n = 0; ; n++) {
-      const { data, more } = await ownerApi<{
-        data: Record<string, unknown[]>;
-        more: boolean;
-      }>("export?page=" + n, {});
-      for (const [k, v] of Object.entries(data)) (out[k] ??= []).push(...v);
-      if (!more) break;
-    }
+    let cursor: string | undefined;
+    do {
+      const result: { data: Record<string, unknown[]>; next: string | null } =
+        await ownerApi("export", { cursor });
+      for (const [k, v] of Object.entries(result.data))
+        (out[k] ??= []).push(...v);
+      cursor = result.next ?? undefined;
+    } while (cursor);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
       new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }),

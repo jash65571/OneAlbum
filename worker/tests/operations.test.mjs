@@ -279,6 +279,44 @@ test("Operations, abuse handling and private account data", async (t) => {
     },
   );
   await t.test(
+    "Long account exports finish across pages and reject stolen or changed continuations",
+    async () => {
+      await db
+        .prepare(
+          "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<637) INSERT INTO audit(at,actor,action) SELECT ?,?, 'check.'||i FROM n",
+        )
+        .bind(Date.now(), owner.id)
+        .run();
+      let cursor;
+      const entries = [];
+      do {
+        const r = await owner.call("export", { cursor });
+        assert.equal(r.status, 200);
+        if (!cursor) {
+          const next = r.body.next;
+          assert(next);
+          assert.equal(
+            (await other.call("export", { cursor: next })).status,
+            403,
+          );
+          assert.equal(
+            (await owner.call("export", { cursor: next.replace(".1.", ".3.") }))
+              .status,
+            403,
+          );
+        }
+        entries.push(
+          ...r.body.data.security
+            .map((v) => v.action)
+            .filter((a) => a.startsWith("check.")),
+        );
+        cursor = r.body.next;
+      } while (cursor);
+      assert.equal(entries.length, 637);
+      assert.equal(new Set(entries).size, 637);
+    },
+  );
+  await t.test(
     "Account restriction ends sessions, keeps export and appeal, denies new uploads and shares",
     async () => {
       assert.equal((await act(admin, "restrict", owner.id)).status, 200);
