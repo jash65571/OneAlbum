@@ -34,6 +34,7 @@ import {
   save,
 } from "./store";
 import { api, ownerApi } from "./cloud";
+import { usePublicClip } from "./public-clip";
 import { Dialog } from "./ui";
 import { tint, Roll, useSource } from "./print";
 import type { Finish } from "./colors";
@@ -100,6 +101,7 @@ function Full({
     [ready, reveal] = useState(false),
     [error, setError] = useState(false);
   const thumb = useSource(!ready ? m.thumb : undefined);
+  const recover = usePublicClip();
   const clip = useRef<HTMLVideoElement>(null);
   const resume = useRef<{ time: number; playing: boolean } | null>(null);
   const failedSource = useRef(new Set<string>());
@@ -118,13 +120,13 @@ function Full({
     let active = true;
     el.muted = true;
     el.play().catch(() => {
-      if (active) stop();
+      if (active && !(m.url && el.error)) stop();
     });
     return () => {
       active = false;
       el.pause();
     };
-  }, [url, play, stop]);
+  }, [url, play, stop, m]);
   useEffect(() => {
     if (m.url || m.remote) return;
     let src = "",
@@ -180,6 +182,13 @@ function Full({
             onLoadedData={() => reveal(true)}
             onError={() => {
               failedSource.current.add(url);
+              if (m.url && !m.remote) {
+                recover(m.url, set, () => {
+                  setError(true);
+                  stop();
+                });
+                return;
+              }
               const other = copy ? "/original" : "/playback";
               if (
                 m.remote &&

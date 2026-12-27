@@ -69,7 +69,11 @@ export function Operations() {
     [reason, write] = useState(""),
     [saved, say] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  // An old response must never reopen records after a lock, or populate
+  // the wrong tab if the operator switches sections during a refresh.
+  const generation = useRef(0);
   async function load(v = view, filter = search, start = offset) {
+    const ticket = ++generation.current;
     wait(true);
     fail("");
     display(undefined);
@@ -79,26 +83,32 @@ export function Operations() {
     paging(start);
     try {
       const p = await ownerApi<Panel>("admin");
+      if (ticket !== generation.current) return;
       set(p);
       const page = v || (p.views.includes("cases") && "cases") || p.views[0];
       tab(page);
-      display(
-        await ownerApi("admin/list", {
-          view: page,
-          search: filter,
-          offset: start,
-        }),
+      const result = await ownerApi<{ rows: Row[]; more: boolean }>(
+        "admin/list",
+        { view: page, search: filter, offset: start },
       );
+      if (ticket === generation.current) display(result);
     } catch (e) {
+      if (ticket !== generation.current) return;
       fail(explain(e));
       set(undefined);
     } finally {
-      wait(false);
+      if (ticket === generation.current) wait(false);
     }
   }
   useEffect(() => {
     void load();
     const clear = () => {
+      ++generation.current;
+      wait(false);
+      say("");
+      query("");
+      paging(0);
+      tab("");
       set(undefined);
       display(undefined);
       read("");
@@ -117,13 +127,15 @@ export function Operations() {
       };
     window.addEventListener("pagehide", clear);
     return () => {
+      ++generation.current;
       clearTimeout(t);
       chan?.close();
       window.removeEventListener("pagehide", clear);
     };
   }, []);
   async function apply() {
-    if (!action) return;
+    if (!action || busy) return;
+    const ticket = ++generation.current;
     wait(true);
     fail("");
     say("");
@@ -133,14 +145,15 @@ export function Operations() {
         ...a,
         reason,
       });
+      if (ticket !== generation.current) return;
       say("Recorded · " + label);
       confirm(undefined);
       write("");
       await load();
     } catch (e) {
-      fail(explain(e));
+      if (ticket === generation.current) fail(explain(e));
     } finally {
-      wait(false);
+      if (ticket === generation.current) wait(false);
     }
   }
   const safety = panel && ["safety", "admin"].includes(panel.role),
@@ -346,7 +359,7 @@ export function Operations() {
         <p>No matching records.</p>
       ) : (
         data.rows.map((r, i) => (
-          <details key={i + "-" + String(r.id || r.seq || r.kind)}>
+          <details key={view + "-" + i + "-" + String(r.id || r.seq || r.kind)}>
             <summary>
               {String(r.category || r.action || r.kind || r.sku || r.id)} ·{" "}
               {String(

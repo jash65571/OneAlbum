@@ -21,6 +21,21 @@ for (const path of readdirSync("out", { recursive: true })) {
   }
 }
 writeFileSync("out/.nojekyll", "");
+// Discover the exact CSS font before the filmstrip on the landing page.
+// Do not preload unused language subsets or a second copy of the font.
+const latin = readdirSync("out/_next/static/media").filter((name) =>
+  /^inter-latin-wght-normal\.[a-f0-9]+\.woff2$/.test(name),
+);
+if (latin.length !== 1) throw Error("Check the landing page font preload");
+const homepage = "out/index.html";
+writeFileSync(
+  homepage,
+  readFileSync(homepage, "utf8").replace(
+    "<head>",
+    '<head><link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" fetchpriority="high" href="/OneAlbum/_next/static/media/' +
+      latin[0] + '"/>',
+  ),
+);
 // The static exporter shares one root layout. Also label the document for
 // readers which inspect it before React starts. Section languages stay explicit.
 for (const g of JSON.parse(readFileSync("growth/guides.json", "utf8"))) {

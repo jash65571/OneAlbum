@@ -101,14 +101,20 @@ try {
   await btn(a, "Send reply").click();
   await a.getByText("We have revoked the invitation.").waitFor();
   await a.keyboard.press("Escape");
-  await btn(a, "albums").click();
-  await a
-    .locator(".opsBoard details")
-    .filter({ hasText: id })
-    .locator("summary")
-    .first()
-    .click();
-  await btn(a, "Revoke all invitations").click();
+  await a.getByRole("dialog").waitFor({ state: "detached" });
+  const albums = btn(a, "albums");
+  await albums.click();
+  await a.locator('button[aria-pressed="true"]').and(albums).waitFor();
+  // A support case also contains the album UUID. Only the album's own
+  // summary identifies the intended row, especially during a tab transition.
+  const summary = a
+    .locator(".opsBoard details > summary")
+    .filter({ hasText: id });
+  await summary.click();
+  const selected = a
+    .locator(".opsBoard details[open]")
+    .filter({ has: a.locator("summary").filter({ hasText: id }) });
+  await btn(selected, "Revoke all invitations").click();
   await a.getByLabel("Reason for the audit log").fill("Case reviewed");
   await btn(a, "Confirm action").click();
   await a.getByText(/Recorded/).waitFor();
@@ -169,6 +175,46 @@ try {
     await p.locator("h1").waitFor();
     await audit(p, page);
   }
+  // Hold an authenticated response while the other tab signs out. Neither
+  // the panel nor its data may reappear when the delayed response arrives.
+  let release, arrived;
+  const resume = new Promise((r) => {
+    release = r;
+  });
+  const held = new Promise((r) => {
+    arrived = r;
+  });
+  await a.route(
+    "**/api/me/admin",
+    async (route) => {
+      const response = await route.fetch();
+      arrived();
+      await resume;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await btn(a, "Refresh").click();
+  await held;
+  const delivered = a.waitForResponse((r) => r.url().endsWith("/api/me/admin"));
+  await a.evaluate(() => {
+    const chan = new BroadcastChannel("albumdays-cloud");
+    chan.postMessage("logout");
+    chan.close();
+  });
+  try {
+    await a.getByText(/Session locked/).waitFor();
+  } finally {
+    release();
+  }
+  await (await delivered).finished();
+  await a.evaluate(
+    () =>
+      new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+  assert.equal(await a.locator(".opsBoard").count(), 0);
+  assert(await a.getByText(/Session locked/).isVisible());
+  console.log("Delayed operations response discarded after lock.");
   assert.deepEqual(faults, []);
   assert.deepEqual(issues, []);
   console.log(

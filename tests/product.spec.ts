@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 import jsQR from "jsqr";
 import sharp from "sharp";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import serve from "./serve.cjs";
 
 test("interactive invitations show the right event and link to a playable mixed album", async ({
   page: p,
@@ -48,6 +51,9 @@ test("interactive invitations show the right event and link to a playable mixed 
     await p.getByRole("button", { name: "Open " + name, exact: true }).click();
     const video = p.locator(".viewer video");
     await expect(video).toHaveAttribute("poster", /webp$/);
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState))
+      .toBeGreaterThan(0);
     await video.evaluate(async (v: HTMLVideoElement) => {
       v.muted = true;
       await v.play();
@@ -69,7 +75,7 @@ test("interactive invitations show the right event and link to a playable mixed 
         .evaluate((v: HTMLVideoElement) => v.muted && !v.paused),
     )
     .toBe(true);
-  // Let the 6.5 second clip finish naturally, including on a server without byte ranges.
+  // Let the 6.5 second clip finish naturally before verifying advancement.
   await expect(p.locator(".viewer video")).toHaveAttribute(
     "src",
     /confetti.mp4/,
@@ -79,6 +85,99 @@ test("interactive invitations show the right event and link to a playable mixed 
   await expect
     .poll(() => p.locator("video").evaluate((v: HTMLVideoElement) => v.paused))
     .toBe(true);
+});
+
+test("public sample films support seeking and recover from a failed stream", async ({
+  page: p,
+  request,
+}) => {
+  const path = "photos/fireworks.mp4";
+  const head = await request.head(path);
+  const length = Number(head.headers()["content-length"]);
+  expect(length).toBeGreaterThan(1_000_000);
+  for (const [range, expected, size] of [
+    ["0-1", "0-1", 2],
+    ["-10", `${length - 10}-${length - 1}`, 10],
+    [`${length - 15}-`, `${length - 15}-${length - 1}`, 15],
+    [`${length}-`, "*", 0],
+    ["17-10", "*", 0],
+  ] as const) {
+    const res = await request.get(path, {
+      headers: { Range: "bytes=" + range },
+    });
+    expect(res.status()).toBe(size ? 206 : 416);
+    expect(res.headers()["content-range"]).toBe(`bytes ${expected}/${length}`);
+    expect((await res.body()).length).toBe(size);
+  }
+  // The native WebKit player can bypass page.route. Give each run an
+  // isolated loopback server that really returns 503 for its first source.
+  let failed = 0,
+    buffered = 0,
+    retried = 0;
+  const asset = "/OneAlbum/" + path;
+  const server = createServer((req, res) => {
+    if (req.url === asset) {
+      failed++;
+      res.writeHead(503, { "Cache-Control": "no-store" });
+      return res.end();
+    }
+    if (req.url === asset + "?buffer=1") buffered++;
+    if (req.url === asset + "?retry=1") retried++;
+    serve(req, res);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const addr = server.address();
+    if (!addr || typeof addr === "string") throw Error("Missing server");
+    await p.goto(
+      `http://127.0.0.1:${addr.port}/OneAlbum/library/?album=lisbon`,
+    );
+    await p
+      .getByRole("button", {
+        name: "Open Fireworks over the river",
+        exact: true,
+      })
+      .click();
+    const clip = p.locator(".viewer video");
+    await expect
+      .poll(() => clip.evaluate((v: HTMLVideoElement) => v.readyState), {
+        timeout: 15000,
+      })
+      .toBeGreaterThan(0);
+    await clip.evaluate(async (v: HTMLVideoElement) => {
+      v.muted = true;
+      await v.play();
+    });
+    await expect
+      .poll(() => clip.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0);
+    const url = await clip.getAttribute("src");
+    expect(failed).toBeGreaterThan(0);
+    expect(buffered).toBe(1);
+    if (!url?.startsWith("blob:")) {
+      expect(url).toBe(asset + "?retry=1");
+      expect(retried).toBeGreaterThan(0);
+    }
+    await p.keyboard.press("Escape");
+    await expect(clip).toHaveCount(0);
+    if (url?.startsWith("blob:"))
+      await expect
+        .poll(() =>
+          p.evaluate(
+            async (src) =>
+              fetch(src).then(
+                () => true,
+                () => false,
+              ),
+            url,
+          ),
+        )
+        .toBe(false);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
 });
 
 test("mobile navigation, dark mode, and compact viewports stay inside the page", async ({

@@ -112,7 +112,7 @@ try {
     await p.goto(root + "watch/photo-qr-sign/");
     const movie = p.locator(".screening video");
     let intercepted = 0;
-    await p.route("**/notes/22.mp4", async (route) => {
+    await p.route("**/notes/22.mp4*", async (route) => {
       if (intercepted++ === 0) await route.abort("failed");
       else await route.continue();
     });

@@ -225,6 +225,10 @@ test("the mobile strip starts centered and keyboard selection follows the active
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./");
+  const font = page.locator('link[rel="preload"][as="font"]');
+  await expect(font).toHaveCount(1);
+  await expect(font).toHaveAttribute("href", /inter-latin-wght-normal\.[a-f0-9]+\.woff2$/);
+  await expect(page.locator('.still img[fetchpriority="high"]')).toHaveCount(3);
   const active = page.locator('.still[aria-pressed="true"]');
   await expect(active).toBeInViewport();
   await active.focus();

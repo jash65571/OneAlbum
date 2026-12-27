@@ -176,7 +176,7 @@ export function Hero() {
                     sizes="(max-width: 630px) 21vw, (max-width: 820px) 100px, (max-width: 1960px) 7vw, 144px"
                     alt=""
                     draggable="false"
-                    fetchPriority={i === 6 ? "high" : "auto"}
+                    fetchPriority={Math.abs(x) <= 1 ? "high" : "low"}
                   />
                 </span>
               </button>
