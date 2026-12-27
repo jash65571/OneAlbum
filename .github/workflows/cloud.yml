@@ -4,10 +4,16 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: Use an Apple Silicon Mac for the WebKit suite
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: cloud-checks-${{ github.ref }}
+  # An architecture-specific manual run must not cancel the other platform.
+  group: cloud-checks-${{ github.ref }}-${{ inputs.apple_silicon && 'arm64' || 'x64' }}
   cancel-in-progress: true
 jobs:
   verify:
@@ -72,7 +78,9 @@ jobs:
         include:
           - os: ubuntu-latest
             engine: firefox
-          - os: macos-latest
+          # Use the standard Intel pool for pushes. ARM capacity can expire
+          # in the hosted queue before a single test has started.
+          - os: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
             engine: webkit
     runs-on: ${{ matrix.os }}
     timeout-minutes: 18
