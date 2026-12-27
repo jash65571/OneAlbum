@@ -2,7 +2,7 @@
 
 ## Release boundary
 
-This release keeps billing off. Account, export, support and safety functions run independently. Nothing in the public repository grants access to staff or production credentials. Admin HTML is a public static shell with no embedded records. Every staff API needs an authorized passkey session. The API and static pages must be served from the same trusted origin. Keep migrations 0005 and 0006 together, preserve all existing binding identities and check the 10-minute heartbeat after deployment. Never roll back to an older Worker that ignores restrictions or holds. For a regression disable affected features with the emergency controls, keep the current access checks and roll forward.
+This release keeps billing off. Account, export, support and safety functions run independently. Nothing in the public repository grants access to staff or production credentials. Admin HTML is a public static shell with no embedded records. Every staff API needs an authorized passkey session. The API and static pages must be served from the same trusted origin. Keep migrations 0005 through 0007 together, preserve all existing binding identities and check the 10-minute heartbeat after deployment. Never roll back to an older Worker that ignores restrictions or holds. For a regression disable affected features with the emergency controls, keep the current access checks and roll forward.
 
 ## Operator enrollment
 

@@ -9,6 +9,7 @@ export async function runtime({
   port = 0,
   assets = false,
   storage,
+  through = Infinity,
 } = {}) {
   await mkdir(".cloudflare/test", { recursive: true });
   const scriptPath = ".cloudflare/test/worker.mjs";
@@ -55,25 +56,36 @@ export async function runtime({
         : {}),
     }),
   );
-  const db = await mf.getD1Database("DB");
-  const exists = await db
-    .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user'")
-    .first();
-  if (!exists) {
-    for (const file of (await readdir("migrations"))
-      .filter((v) => v.endsWith(".sql"))
-      .sort()) {
-      const sql = await readFile("migrations/" + file, "utf8");
-      const items = sql
-        .replace(/^--.*$/gm, "")
-        .trim()
-        .split(
-          /;\s*(?=ALTER TABLE|CREATE (?:TABLE|TRIGGER|(?:UNIQUE )?INDEX|VIEW)|DROP TRIGGER|INSERT INTO (?:capacity|controls|maintenance)|$)/g,
-        )
-        .map((x) => x.trim())
-        .filter(Boolean);
-      await db.batch(items.map((q) => db.prepare(q)));
-    }
+  try {
+    const db = await mf.getD1Database("DB");
+    const exists = await db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user'")
+      .first();
+    if (!exists) await migrate(db, 0, through);
+    return { mf, db };
+  } catch (error) {
+    await mf.dispose();
+    throw error;
   }
-  return { mf, db };
+}
+export async function migrate(db, after, through = Infinity) {
+  for (const file of (await readdir("migrations"))
+    .filter(
+      (v) =>
+        v.endsWith(".sql") &&
+        parseInt(v, 10) > after &&
+        parseInt(v, 10) <= through,
+    )
+    .sort()) {
+    const sql = await readFile("migrations/" + file, "utf8");
+    const items = sql
+      .replace(/^--.*$/gm, "")
+      .trim()
+      .split(
+        /;\s*(?=ALTER TABLE|CREATE (?:TABLE|TRIGGER|(?:UNIQUE )?INDEX|VIEW)|DROP TRIGGER|INSERT INTO (?:capacity|controls|maintenance)|$)/g,
+      )
+      .map((x) => x.trim())
+      .filter(Boolean);
+    await db.batch(items.map((q) => db.prepare(q)));
+  }
 }
