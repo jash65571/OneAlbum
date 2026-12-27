@@ -17,6 +17,19 @@ import {
   useStore,
 } from "./store";
 import { ownerApi, transfer, hash, chunk, retry } from "./cloud";
+import { writer, envelopeSize, type Source } from "./backup-privacy";
+import { z } from "zod";
+import {
+  importAlbum,
+  circleInput,
+  importMedia,
+  profile,
+  uid,
+  label,
+  mime,
+  sampleLikes,
+} from "./records";
+import { mediaNameAllowed } from "./media-name";
 import { preferredShape } from "./qr-art";
 type Manifest = {
   format: "AlbumDays/1" | "AlbumDays/2";
@@ -35,7 +48,7 @@ const maxManifest = 32000000;
 
 // One archive is one import namespace. Repeating the same archive after a
 // disconnect resumes that import. Another export gets new internal IDs.
-export async function exportCloud(progress: Tell) {
+export async function exportCloud(progress: Tell, password?: string) {
   const state = useStore.getState(),
     profile = state.profile;
   if (!profile || !state.revision || state.error || state.syncIssue)
@@ -100,9 +113,13 @@ export async function exportCloud(progress: Tell) {
   if (json.length > maxManifest || m.media.some((f) => !f.digest))
     throw Error("Library details unavailable. Refresh and try again.");
   const total = records.reduce((sum, m) => sum + m.size, 0) + json.byteLength;
+  const plainSize = total + 85;
   const target = await outputFile(
-    "AlbumDays-" + new Date().toISOString().slice(0, 10) + ".albumdays",
-    total,
+    "AlbumDays-" +
+      new Date().toISOString().slice(0, 10) +
+      (password !== undefined ? "-protected" : "") +
+      ".albumdays",
+    password !== undefined ? envelopeSize(plainSize) : plainSize,
     "application/octet-stream",
   );
   try {
@@ -111,15 +128,18 @@ export async function exportCloud(progress: Tell) {
         String(json.length).padStart(10, "0") +
         (await hash(json.buffer)),
     );
-    target.add(header);
-    target.add(json);
+    if (password !== undefined)
+      progress("Protecting your backup on this device…");
+    const sink = await writer(target, plainSize, password);
+    await sink.write(header);
+    await sink.write(json);
     for (const [i, f] of records.entries()) {
       progress("Verifying original " + (i + 1) + " of " + records.length);
       await streamOriginal(f, async (data) => {
-        target.add(data);
-        await target.drain();
+        await sink.write(data);
       });
     }
+    await sink.end();
     const latest = await ownerApi<{ unchanged?: boolean }>(
       "library?since=" + encodeURIComponent(state.revision),
     );
@@ -141,15 +161,25 @@ export async function exportCloud(progress: Tell) {
 
 async function verifyFiles(
   m: Manifest,
-  files: Map<string, File>,
+  files: Map<string, number>,
+  source: Source,
   progress: Tell,
 ) {
   for (const [i, entry] of m.media.entries()) {
     progress("Checking file " + (i + 1) + " of " + m.media.length);
-    const f = files.get(entry.id)!;
+    const start = files.get(entry.id)!;
     const parts: string[] = [];
-    for (let off = 0; off < f.size; off += chunk)
-      parts.push(await hash(await readBytes(f.slice(off, off + chunk))));
+    for (let off = 0; off < entry.size; off += chunk)
+      parts.push(
+        await hash(
+          await readBytes(
+            await source.read(
+              start + off,
+              start + Math.min(entry.size, off + chunk),
+            ),
+          ),
+        ),
+      );
     if ((await hash(encode(parts.join("")).buffer)) !== entry.digest)
       throw Error(invalid);
   }
@@ -210,11 +240,63 @@ export async function backup(progress: (s: string) => void) {
     db.close();
   }
 }
-export async function readBackup(file: File, progress: Tell = () => {}) {
-  const pre = await file.slice(0, magic.length + 10).text(),
+// Parse a bounded list one item at a time. A malformed manifest must fail
+// before creating a circle, an album or a transfer, even with a valid checksum.
+const savedAlbum = importAlbum.extend({
+  trashedAt: z.int().positive().optional(),
+});
+const savedMedia = importMedia
+  .extend({
+    name: label(255),
+    type: mime,
+    size: z.int().positive().max(1e9),
+    source: importMedia.shape.source.default("library"),
+    favorite: z.boolean().default(false),
+    album: z.union([
+      uid,
+      z.string().refine((id) => demos.some((d) => d.id === id)),
+    ]),
+    digest: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
+  })
+  .refine((item) => mediaNameAllowed(item.name, item.type));
+function records<T>(schema: z.ZodType<T>, items: unknown, limit: number) {
+  if (!Array.isArray(items) || items.length > limit) throw Error(invalid);
+  return items.map((item) => schema.parse(item));
+}
+function parseManifest(bytes: ArrayBuffer, v2: boolean): Manifest {
+  try {
+    const raw = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+    );
+    const format = v2 ? "AlbumDays/2" : "AlbumDays/1";
+    if (
+      raw.format !== format ||
+      !Array.isArray(raw.likes) ||
+      raw.likes.length > 100
+    )
+      throw Error(invalid);
+    const settings = profile.parse(raw.profile);
+    return {
+      format,
+      albums: records(savedAlbum, raw.albums, 1000),
+      circles: records(circleInput, raw.circles, 500),
+      media: records(savedMedia, raw.media, 10000),
+      profile: { ...settings, name: settings.name ?? "" },
+      likes: sampleLikes.parse(raw.likes),
+    };
+  } catch {
+    throw Error(invalid);
+  }
+}
+export async function readBackup(file: Source, progress: Tell = () => {}) {
+  const pre = await (await file.read(0, magic.length + 10)).text(),
     length = Number(pre.slice(magic.length));
   if (
     (!pre.startsWith(magic) && !pre.startsWith(cloudMagic)) ||
+    !/^\d{10}$/.test(pre.slice(magic.length)) ||
     !Number.isSafeInteger(length) ||
     length <= 0 ||
     length > maxManifest
@@ -223,29 +305,18 @@ export async function readBackup(file: File, progress: Tell = () => {}) {
   const v2 = pre.startsWith(cloudMagic);
   const start = pre.length + (v2 ? 64 : 0),
     offset = start + length;
-  const bytes = await readBytes(file.slice(start, offset));
+  const bytes = await readBytes(await file.read(start, offset));
   if (
     bytes.byteLength !== length ||
-    (v2 && (await hash(bytes)) !== (await file.slice(pre.length, start).text()))
+    (v2 &&
+      (await hash(bytes)) !==
+        (await (await file.read(pre.length, start)).text()))
   )
     throw Error(invalid);
-  const manifest: Manifest = JSON.parse(new TextDecoder().decode(bytes));
-  if (
-    manifest.format !== (v2 ? "AlbumDays/2" : "AlbumDays/1") ||
-    !manifest.profile ||
-    typeof manifest.profile !== "object" ||
-    !Array.isArray(manifest.albums) ||
-    !Array.isArray(manifest.media) ||
-    !Array.isArray(manifest.circles) ||
-    !Array.isArray(manifest.likes) ||
-    manifest.media.length > 10000 ||
-    manifest.albums.length > 1000 ||
-    manifest.circles.length > 500
-  )
-    throw Error("Invalid library.");
+  const manifest = parseManifest(bytes, v2);
   const ids = new Set([...manifest.albums, ...demos].map((a) => a.id));
   let end = offset;
-  const files = new Map<string, File>();
+  const files = new Map<string, number>();
   const links = new Set(manifest.circles.map((c) => c.id));
   if (
     ids.size !== manifest.albums.length + demos.length ||
@@ -254,25 +325,21 @@ export async function readBackup(file: File, progress: Tell = () => {}) {
   )
     throw Error(invalid);
   for (const m of manifest.media) {
-    if (
-      !ids.has(m.album) ||
-      files.has(m.id) ||
-      !Number.isSafeInteger(m.size) ||
-      m.size <= 0 ||
-      m.size > 1e9
-    )
+    if (!ids.has(m.album) || files.has(m.id) || (v2 && !m.digest))
       throw Error("Invalid file record.");
-    files.set(
-      m.id,
-      new File([file.slice(end, end + m.size)], m.name, { type: m.type }),
-    );
+    files.set(m.id, end);
     end += m.size;
   }
   if (end !== file.size) throw Error("This backup is incomplete.");
-  if (v2) await verifyFiles(manifest, files, progress);
+  if (v2) {
+    const folders = new Map(manifest.media.map((m) => [m.id, m.album]));
+    if (manifest.albums.some((a) => a.cover && folders.get(a.cover) !== a.id))
+      throw Error(invalid);
+  }
+  if (v2) await verifyFiles(manifest, files, file, progress);
   return { manifest, files };
 }
-export async function migrate(file: File, progress: (s: string) => void) {
+export async function migrate(file: Source, progress: (s: string) => void) {
   const { manifest: m, files } = await readBackup(file, progress);
   const add = <T>(path: string, body: unknown) =>
     retry(() => ownerApi<T>(path, body));
@@ -301,8 +368,11 @@ export async function migrate(file: File, progress: (s: string) => void) {
       progress(
         "Importing " + (done + 1) + " of " + m.media.length + " · " + a.name,
       );
+      const start = files.get(item.id)!;
       const result = await transfer(
-        files.get(item.id)!,
+        new File([await file.read(start, start + item.size)], item.name, {
+          type: item.type,
+        }),
         saved.id,
         item.by || "Guest",
         false,

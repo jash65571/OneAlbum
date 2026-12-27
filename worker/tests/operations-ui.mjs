@@ -4,7 +4,11 @@ import { launch, device, enroll, request, origin } from "./support.mjs";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-const { db, mf } = await runtime({ port: 8787, assets: true });
+const { db, mf } = await runtime({
+  port: 8787,
+  assets: true,
+  bindings: { STAFF_MODE: "enabled" },
+});
 const b = await launch(),
   base = origin + "/OneAlbum/";
 const axe = await readFile(
@@ -140,6 +144,11 @@ try {
   await p
     .getByText(/This session/)
     .first()
+    .waitFor();
+  await p.getByText("Recent security activity", { exact: true }).click();
+  await p
+    .locator(".personalHistory")
+    .getByText("Passkey added", { exact: true })
     .waitFor();
   await audit(p, "settings");
   const [dl] = await Promise.all([

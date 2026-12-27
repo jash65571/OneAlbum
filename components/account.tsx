@@ -8,6 +8,7 @@ import {
   Download,
   LogOut,
 } from "lucide-react";
+import type { Source } from "./backup-privacy";
 import { Membership } from "./billing";
 import { Dialog } from "./ui";
 import { Roll, Book } from "./print";
@@ -169,9 +170,14 @@ export function AccountSettings() {
     [code, setCode] = useState(""),
     [pending, confirm] = useState(""),
     [cancel, setCancel] = useState(""),
-    [file, choose] = useState<File>(),
+    [file, choose] = useState<Source>(),
+    [locked, lock] = useState<File>(),
+    [protect, setProtection] = useState(false),
     [label, summary] = useState("");
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null),
+    pass = useRef<HTMLInputElement>(null),
+    repeat = useRef<HTMLInputElement>(null),
+    unlock = useRef<HTMLInputElement>(null);
   async function task(fn: () => Promise<void>) {
     if (busy) return;
     run(true);
@@ -185,17 +191,26 @@ export function AccountSettings() {
       confirm("");
     }
   }
-  const pick = async (f: File) => {
+  const pick = async (f: File, password?: string) => {
     choose(undefined);
+    const { openBackup, protectedBackup } = await import("./backup-privacy");
+    if (password === undefined && (await protectedBackup(f))) {
+      lock(f);
+      tell("Enter the password you used for this backup.");
+      return;
+    }
+    if (password !== undefined) tell("Unlocking on this device…");
+    const source = await openBackup(f, password);
     const { manifest: m } = await (
       await import("./migrate")
-    ).readBackup(f, tell);
+    ).readBackup(source, tell);
+    lock(undefined);
     tell(
       m.format === "AlbumDays/2"
         ? "Verified all files and library details. Nothing imported yet."
         : "Earlier browser backup. File lengths checked. Nothing imported yet.",
     );
-    choose(f);
+    choose(source);
     summary(
       m.albums.length +
         " albums · " +
@@ -320,15 +335,64 @@ export function AccountSettings() {
           <h2>Keep an offline copy</h2>
           <p>
             Save albums, circles, original files, private notes and Trash in one
-            backup. Keep it somewhere secure. Anyone with the file can read it.
-            Invitations and account credentials stay out of the backup.
+            backup. Keep it private. Invitations and account credentials stay
+            out of the backup.
           </p>
+          <label className="backupSwitch">
+            <input
+              type="checkbox"
+              checked={protect}
+              disabled={busy}
+              onChange={(e) => setProtection(e.target.checked)}
+            />
+            Password-protect this backup
+          </label>
+          {protect ? (
+            <div className="serviceForm backupSecret">
+              <label>
+                Backup password
+                <input
+                  ref={pass}
+                  disabled={busy}
+                  type="password"
+                  minLength={12}
+                  maxLength={256}
+                  autoComplete="new-password"
+                />
+              </label>
+              <label>
+                Confirm backup password
+                <input
+                  ref={repeat}
+                  disabled={busy}
+                  type="password"
+                  maxLength={256}
+                  autoComplete="new-password"
+                />
+              </label>
+              <small>
+                Use at least 12 characters. Save this password separately. It
+                stays on this device and AlbumDays cannot recover it.
+              </small>
+            </div>
+          ) : (
+            <small>Anyone with this unencrypted backup can read it.</small>
+          )}
           <button
             className="pill outline"
             disabled={busy || !!profile.pending.length}
             onClick={() =>
               task(async () => {
-                await (await import("./migrate")).exportCloud(tell);
+                const password = protect ? pass.current?.value : undefined;
+                if (protect && (!password || password.trim().length < 12))
+                  throw Error(
+                    "Use at least 12 characters for your backup password.",
+                  );
+                if (protect && password !== repeat.current?.value)
+                  throw Error("The backup passwords don’t match.");
+                await (await import("./migrate")).exportCloud(tell, password);
+                if (pass.current) pass.current.value = "";
+                if (repeat.current) repeat.current.value = "";
               })
             }
           >
@@ -419,7 +483,46 @@ export function AccountSettings() {
               if (f) void task(() => pick(f));
             }}
           />
-          {file ? (
+          {locked ? (
+            <form
+              className="serviceForm backupSecret"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const password = unlock.current?.value;
+                if (!password) return;
+                void task(() => pick(locked, password));
+              }}
+            >
+              <label>
+                Unlock backup
+                <input
+                  ref={unlock}
+                  autoFocus
+                  disabled={busy}
+                  type="password"
+                  required
+                  maxLength={256}
+                  autoComplete="off"
+                />
+              </label>
+              <div className="serviceLinks">
+                <button type="submit" disabled={busy} className="pill solid">
+                  Unlock and verify
+                </button>
+                <button
+                  type="button"
+                  className="underline"
+                  disabled={busy}
+                  onClick={() => {
+                    lock(undefined);
+                    tell("");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : file ? (
             <div className="accountConfirm">
               <p>
                 {label}. Import into this account? Existing cloud albums are

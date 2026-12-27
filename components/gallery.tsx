@@ -50,12 +50,14 @@ export function Gallery({
   items,
   album,
   readOnly = false,
+  previewOnly = false,
   group = false,
   trash = false,
 }: {
   items: Media[];
   album?: Album;
   readOnly?: boolean;
+  previewOnly?: boolean;
   group?: boolean;
   trash?: boolean;
 }) {
@@ -109,7 +111,7 @@ export function Gallery({
   function requestDelete(files: Media[]) {
     if (!readOnly && files.some((m) => !m.url)) inspect("confirm");
   }
-  const selection = usePicking(list, requestDelete);
+  const selection = usePicking(list, requestDelete, previewOnly);
   const { picked, selected, active, clear } = selection;
   useEffect(() => {
     if (people.some((n) => !names.has(n)))
@@ -176,44 +178,52 @@ export function Gallery({
       {!items.length ? (
         <Empty
           title="Nothing here yet"
-          desc="Photos and videos you add will appear here."
+          desc={
+            readOnly
+              ? "The host hasn’t shared any items yet."
+              : "Photos and videos you add will appear here."
+          }
         />
       ) : (
         <>
           <div className="photoControls">
-            <People
-              items={items}
-              people={names}
-              chosen={people}
-              choose={choose}
-            />
+            {!previewOnly && (
+              <People
+                items={items}
+                people={names}
+                chosen={people}
+                choose={choose}
+              />
+            )}
             <div className={"toolRail" + (shown ? " editing" : "")}>
               <div className="photoTools">
-                <button
-                  className="findFiles"
-                  aria-label="Search and filter"
-                  aria-expanded={shown}
-                  title={shown ? "Close search" : "Search and filter"}
-                  onClick={() => {
-                    if (shown) {
-                      query("");
-                      type("All");
-                      tools(false);
-                    } else {
-                      tools(true);
-                      requestAnimationFrame(() => input.current?.focus());
-                    }
-                  }}
-                >
-                  {shown ? (
-                    <X />
-                  ) : (
-                    <>
-                      <Search />
-                      <span>Search</span>
-                    </>
-                  )}
-                </button>
+                {!previewOnly && (
+                  <button
+                    className="findFiles"
+                    aria-label="Search and filter"
+                    aria-expanded={shown}
+                    title={shown ? "Close search" : "Search and filter"}
+                    onClick={() => {
+                      if (shown) {
+                        query("");
+                        type("All");
+                        tools(false);
+                      } else {
+                        tools(true);
+                        requestAnimationFrame(() => input.current?.focus());
+                      }
+                    }}
+                  >
+                    {shown ? (
+                      <X />
+                    ) : (
+                      <>
+                        <Search />
+                        <span>Search</span>
+                      </>
+                    )}
+                  </button>
+                )}
                 {shown ? (
                   <div className="findInput">
                     <Search />
@@ -283,23 +293,27 @@ export function Gallery({
                         <span className="toolCaption">Slideshow</span>
                       </button>
                     )}
-                    <DownloadFiles
-                      items={list}
-                      name={name}
-                      filtered={filtered}
-                    />
-                    <button
-                      className="selectMode"
-                      aria-pressed={active}
-                      disabled={!list.length}
-                      title="Drag to select or hold a photo on touchscreens"
-                      onClick={() =>
-                        active ? clear() : selection.activate(true)
-                      }
-                    >
-                      {active ? <X /> : <CircleCheck />}
-                      <Roll text={active ? "Cancel" : "Select"} />
-                    </button>
+                    {!previewOnly && (
+                      <>
+                        <DownloadFiles
+                          items={list}
+                          name={name}
+                          filtered={filtered}
+                        />
+                        <button
+                          className="selectMode"
+                          aria-pressed={active}
+                          disabled={!list.length}
+                          title="Drag to select or hold a photo on touchscreens"
+                          onClick={() =>
+                            active ? clear() : selection.activate(true)
+                          }
+                        >
+                          {active ? <X /> : <CircleCheck />}
+                          <Roll text={active ? "Cancel" : "Select"} />
+                        </button>
+                      </>
+                    )}
                   </>
                 )}
               </div>
@@ -458,28 +472,33 @@ export function Gallery({
                           aria-label={(active ? "Select " : "Open ") + label}
                           aria-pressed={active ? checked : undefined}
                           onClick={(e) => {
-                            if (active || e.ctrlKey || e.metaKey || e.shiftKey)
+                            if (
+                              !previewOnly &&
+                              (active || e.ctrlKey || e.metaKey || e.shiftKey)
+                            )
                               selection.toggle(m, e);
                             else show(m, false, e.currentTarget);
                           }}
                         >
                           <Thumb m={m} />
                         </button>
-                        <button
-                          className="pickDot"
-                          title={checked ? "Deselect" : "Select"}
-                          aria-label={
-                            (checked ? "Deselect file " : "Select file ") +
-                            label
-                          }
-                          aria-pressed={checked}
-                          tabIndex={active ? -1 : 0}
-                          onClick={(e) => selection.toggle(m, e)}
-                        >
-                          <i>
-                            <Check />
-                          </i>
-                        </button>
+                        {!previewOnly && (
+                          <button
+                            className="pickDot"
+                            title={checked ? "Deselect" : "Select"}
+                            aria-label={
+                              (checked ? "Deselect file " : "Select file ") +
+                              label
+                            }
+                            aria-pressed={checked}
+                            tabIndex={active ? -1 : 0}
+                            onClick={(e) => selection.toggle(m, e)}
+                          >
+                            <i>
+                              <Check />
+                            </i>
+                          </button>
+                        )}
                         {!active && !readOnly && !trash && (
                           <button
                             aria-pressed={!!m.favorite}
@@ -510,7 +529,7 @@ export function Gallery({
                             <RotateCcw />
                           </button>
                         )}
-                        {(!active || trash) && (
+                        {!previewOnly && (!active || trash) && (
                           <button
                             className="byline"
                             disabled={active}

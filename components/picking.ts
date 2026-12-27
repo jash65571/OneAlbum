@@ -17,7 +17,11 @@ export function spanSelection(
   return result;
 }
 
-export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
+export function usePicking(
+  list: Media[],
+  onDelete: (files: Media[]) => void,
+  disabled = false,
+) {
   const [picked, set] = useState(new Set<string>()),
     [active, activate] = useState(false);
   const anchor = useRef(""),
@@ -58,6 +62,7 @@ export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
   }
   const cancel = useRef<null | (() => void)>(null);
   useEffect(() => {
+    if (disabled) return;
     const key = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
@@ -88,6 +93,7 @@ export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
     return () => window.removeEventListener("keydown", key);
   });
   useEffect(() => {
+    if (disabled) return;
     const el = root.current!;
     let drag: {
       from: number;
@@ -269,6 +275,6 @@ export function usePicking(list: Media[], onDelete: (files: Media[]) => void) {
       window.removeEventListener("pointerup", up);
       window.removeEventListener("blur", stop);
     };
-  }, []);
+  }, [disabled]);
   return { picked, selected, root, active, clear, activate, toggle, group };
 }

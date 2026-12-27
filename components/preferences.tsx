@@ -38,7 +38,7 @@ export function Portrait({
   );
 }
 export function Preferences({ tour }: { tour: () => void }) {
-  const { name, dark, media, albums, trash } = useStore(),
+  const { name, dark, media, albums, trash, profile } = useStore(),
     [value, set] = useState(name),
     [editing, edit] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -168,7 +168,7 @@ export function Preferences({ tour }: { tour: () => void }) {
             ))}
           </div>
         </section>
-        <AccountSettings />
+        <AccountSettings key={profile?.id || "local"} />
         <div className="settingsLinks">
           <button onClick={tour}>
             <Roll text="Start tour" />

@@ -3,7 +3,7 @@ import { runtime } from "./runtime.mjs";
 import { storageLab, testStorage } from "./object-store.mjs";
 import { launch, device, enroll, request, origin } from "./support.mjs";
 import { readFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 let lab = storageLab();
 const isolated = () =>
@@ -143,6 +143,41 @@ try {
     books: [],
     action: "trash",
   });
+  await p.goto(url);
+  await button(p, "Share").first().click();
+  await button(p, "View only").click();
+  await p.getByLabel("Gallery access").selectOption("preview");
+  await p.getByLabel("New link expires in").selectOption("7");
+  const preview = p.locator('a[href*="mode=preview"]');
+  await preview.waitFor();
+  await accessibility(p, "preview invitation");
+  if (process.env.ALBUMDAYS_CAPTURE) {
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.screenshot({
+      path: process.env.ALBUMDAYS_CAPTURE + "/preview-share.png",
+    });
+  }
+  const viewer = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await viewer.goto(new URL(await preview.getAttribute("href"), site).href);
+  await viewer.locator(".previewGuidance").waitFor();
+  await viewer.locator(".mediaBtn img").waitFor();
+  assert.equal(await viewer.locator(".mediaBtn").count(), 1);
+  assert.equal(await viewer.locator(".pickDot").count(), 0);
+  assert.equal(
+    await viewer
+      .getByRole("button", { name: /download|select files/i })
+      .count(),
+    0,
+  );
+  await accessibility(viewer, "preview gallery");
+  await viewer.locator(".mediaBtn").click();
+  await viewer.getByRole("dialog").waitFor();
+  assert.equal(await button(viewer, "Download original").count(), 0);
+  await viewer.context().close();
   await p.goto(settings);
   const [d] = await Promise.all([
     p.waitForEvent("download"),
@@ -165,6 +200,39 @@ try {
     bytes.length,
     "bytes without links, private credentials or account IDs.",
   );
+  const secret = randomUUID() + randomUUID();
+  let transmitted = false;
+  const audit = (r) => {
+    if (
+      r.url().includes(secret) ||
+      r.postDataBuffer()?.includes(secret) ||
+      Object.values(r.headers()).some((h) => h.includes(secret))
+    )
+      transmitted = true;
+  };
+  p.on("request", audit);
+  await p
+    .getByRole("checkbox", { name: "Password-protect this backup" })
+    .check();
+  await accessibility(p, "backup protection");
+  const pass = p.getByLabel("Backup password", { exact: true }),
+    repeat = p.getByLabel("Confirm backup password", { exact: true });
+  await pass.fill(secret);
+  await repeat.fill(randomUUID());
+  await button(p, "Export library").click();
+  await p.getByText(/backup passwords don/).waitFor();
+  await repeat.fill(secret);
+  const [secured] = await Promise.all([
+    p.waitForEvent("download"),
+    button(p, "Export library").click(),
+  ]);
+  const protectedCopy = await readFile(await secured.path());
+  assert(protectedCopy.toString("ascii", 0, 12) === "ALBUMDAYSE1\n");
+  assert(
+    !protectedCopy.includes("Morning light") && !protectedCopy.includes(secret),
+  );
+  assert.equal(await pass.inputValue(), "");
+  assert(!transmitted);
   // Discard every source session, storage adapter and database. Recover
   // solely from the archive into independently initialized empty stores.
   await guest.context().close();
@@ -200,6 +268,65 @@ try {
     assert.equal((await dst.call("library")).albums.length, 0);
     assert.equal(await button(dst.p, "Import library").count(), 0);
   }
+  const binary = bytes.subarray(85 + Number(bytes.toString("ascii", 11, 21)));
+  for (const modify of [
+    (m) => {
+      m.albums[0].cover = randomUUID();
+    },
+    (m) => {
+      m.media[0].name = "private/info.jpeg";
+    },
+    (m) => {
+      m.media[1].id = m.media[0].id;
+    },
+    (m) => {
+      m.circles[0].name = [];
+    },
+    (m) => {
+      m.albums[0].cloth = ["#ff0000", "bad"];
+    },
+    (m) => {
+      m.media[1].held = "false";
+    },
+  ]) {
+    const changed = structuredClone(header);
+    modify(changed);
+    const json = Buffer.from(JSON.stringify(changed));
+    const digest = createHash("sha256").update(json).digest("hex");
+    const prefix = Buffer.from(
+      "ALBUMDAYS2\n" + String(json.length).padStart(10, "0") + digest,
+    );
+    await load(Buffer.concat([prefix, json, binary]));
+    await status.filter({ hasText: /damaged|Invalid file record/ }).waitFor();
+    await button(dst.p, "Choose backup")
+      .and(dst.p.locator(":enabled"))
+      .waitFor();
+    assert.equal((await dst.call("library")).circles.length, 0);
+    assert.equal(await button(dst.p, "Import library").count(), 0);
+  }
+  console.log(
+    "Rejected six invalid manifests with intact checksums before any import.",
+  );
+  const local = structuredClone(header);
+  local.format = "AlbumDays/1";
+  for (const m of local.media) {
+    delete m.digest;
+    delete m.held;
+    delete m.source;
+  }
+  const legacy = Buffer.from(JSON.stringify(local));
+  await load(
+    Buffer.concat([
+      Buffer.from("ALBUMDAYS1\n" + String(legacy.length).padStart(10, "0")),
+      legacy,
+      binary,
+    ]),
+  );
+  await status.filter({ hasText: "Earlier browser backup" }).waitFor();
+  await dst.p
+    .locator("#transfer")
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
   await load(bytes);
   await status.filter({ hasText: "Verified all files" }).waitFor();
   assert.equal((await dst.call("library")).albums.length, 0);
@@ -244,6 +371,49 @@ try {
   assert.equal(again.profile.reserved, result.profile.reserved);
   console.log(
     "Verified offline restore, held uploads, Trash, metadata, theme, checksums, corrupt-file rejection and idempotent replay.",
+  );
+  const secure = await account(390);
+  secure.p.on("request", audit);
+  await secure.p.goto(settings);
+  await secure.p.locator("#transfer input[type=file]").setInputFiles({
+    name: "Protected.albumdays",
+    mimeType: "application/octet-stream",
+    buffer: protectedCopy,
+  });
+  const unlock = secure.p.getByLabel("Unlock backup", { exact: true });
+  await unlock.waitFor();
+  await accessibility(secure.p, "unlock backup");
+  const feedback = secure.p.locator("#transfer [role=status]");
+  await unlock.fill(randomUUID());
+  await button(secure.p, "Unlock and verify").click();
+  await feedback.filter({ hasText: "Wrong backup" }).waitFor();
+  assert.equal((await secure.call("library")).albums.length, 0);
+  assert.equal(await button(secure.p, "Import library").count(), 0);
+  await unlock.fill(secret);
+  await button(secure.p, "Unlock and verify").click();
+  await feedback.filter({ hasText: "Verified all files" }).waitFor();
+  assert.equal((await secure.call("library")).albums.length, 0);
+  await button(secure.p, "Import library").click();
+  await feedback
+    .filter({ hasText: "Import finished" })
+    .waitFor({ timeout: 60000 });
+  const restored = await secure.call("library");
+  assert.equal(restored.albums.length, 1);
+  assert.equal(restored.media.length, 3);
+  assert.equal(restored.media.filter((m) => m.held).length, 2);
+  assert.equal(restored.media.filter((m) => m.trashedAt).length, 1);
+  assert.equal(
+    restored.media.find((m) => m.id === restored.albums[0].cover).note,
+    "Morning light",
+  );
+  assert.equal(restored.profile.name, "Organizer");
+  for (const m of restored.media)
+    assert(
+      lab.objects.get(m.id).equals(await readFile("public/photos/" + m.name)),
+    );
+  assert.equal(transmitted, false);
+  console.log(
+    "Verified protected export, local password handling, wrong-password rejection and byte-identical recovery on a fresh account.",
   );
 } finally {
   await browser.close();

@@ -1,3 +1,4 @@
+import { publicJpeg } from "./jpeg";
 import { mediaNameAllowed } from "../components/media-name";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -37,21 +38,7 @@ const infoSchema = z.object({
     .optional(),
 });
 const hex = z.string().regex(/^[0-9a-f]{64}$/);
-const mime = z.enum([
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  "image/avif",
-  "image/heic",
-  "image/heif",
-  "image/x-raw",
-  "image/bmp",
-  "video/x-matroska",
-  "video/quicktime",
-  "video/mp4",
-  "video/webm",
-]);
+import { mime, importMedia } from "../components/records";
 const draft = z.object({
   album: uid,
   name: label(255),
@@ -64,22 +51,7 @@ const draft = z.object({
   failed: z.boolean().default(false),
   playback: z.int().min(0).max(chunk).default(0),
   previewSize: z.int().positive().max(2500000),
-  legacy: z
-    .object({
-      id: uid,
-      date: z.int().positive(),
-      by: label(80),
-      source: z.enum(["library", "guest"]),
-      favorite: z.boolean(),
-      held: z.boolean().optional(),
-      note: z
-        .string()
-        .max(400)
-        .regex(/^[^\u0000-\u001f\u007f]*$/)
-        .optional(),
-      trashedAt: z.int().positive().optional(),
-    })
-    .optional(),
+  legacy: importMedia.optional(),
 });
 type FileRow = {
   mirror: string | null;
@@ -599,6 +571,7 @@ transfers.put("/uploads/:id/finish", async (c) =>
     );
     const bytes = await data(c, size),
       cut = Number(c.req.header("X-Thumb-Length"));
+    let pair: { thumb: ArrayBuffer; preview: ArrayBuffer } | undefined;
     if (!failed) {
       check(
         Number.isInteger(cut) &&
@@ -607,23 +580,20 @@ transfers.put("/uploads/:id/finish", async (c) =>
           cut <= 500000,
         "Invalid preview.",
       );
-      check(
-        [bytes.slice(0, cut), bytes.slice(cut)].every(
-          (b) =>
-            matches("image/jpeg", b) &&
-            new Uint8Array(b).at(-2) === 255 &&
-            new Uint8Array(b).at(-1) === 217,
-        ),
-        "Invalid preview.",
-        415,
-      );
+      pair = {
+        thumb: publicJpeg(bytes.slice(0, cut), 640),
+        preview: publicJpeg(bytes.slice(cut), 1920),
+      };
     }
-    if (size !== f.previewSize)
+    const storedSize = pair
+      ? pair.thumb.byteLength + pair.preview.byteLength
+      : 1;
+    if (storedSize !== f.previewSize)
       changed(
         await sql(
           env,
           "UPDATE media SET previewSize=?,failed=? WHERE id=? AND lease=? AND state='pending'",
-          size,
+          storedSize,
           +failed,
           f.id,
           f.lease,
@@ -669,9 +639,8 @@ transfers.put("/uploads/:id/finish", async (c) =>
       "Could not verify the original. Retry shortly.",
       503,
     );
-    if (!failed) {
-      const thumb = bytes.slice(0, cut),
-        preview = bytes.slice(cut);
+    if (pair) {
+      const { thumb, preview } = pair;
       await rate(c, "preview-writes", 5000, 86400, "project");
       const opts = { httpMetadata: { contentType: "image/jpeg" } };
       const puts = await Promise.allSettled([
@@ -712,18 +681,8 @@ transfers.put("/files/:id/repair", async (c) => {
     "Invalid preview.",
   );
   const bytes = await data(c, size),
-    thumb = bytes.slice(0, cut),
-    preview = bytes.slice(cut);
-  check(
-    [thumb, preview].every(
-      (b) =>
-        matches("image/jpeg", b) &&
-        new Uint8Array(b).at(-2) === 255 &&
-        new Uint8Array(b).at(-1) === 217,
-    ),
-    "Invalid preview.",
-    415,
-  );
+    thumb = publicJpeg(bytes.slice(0, cut), 640),
+    preview = publicJpeg(bytes.slice(cut), 1920);
   let info;
   try {
     info = infoSchema.parse(
@@ -739,7 +698,7 @@ transfers.put("/files/:id/repair", async (c) => {
       c.env,
       "UPDATE media SET lease=?,previewSize=? WHERE id=? AND owner=? AND state='ready' AND lease<? AND failed=1",
       lease,
-      size,
+      thumb.byteLength + preview.byteLength,
       id,
       c.var.owner,
       now(),
@@ -790,7 +749,9 @@ transfers.get("/files/:id/:size", async (c) => {
         !f.held &&
         !f.quarantined &&
         !f.trashedAt &&
-        (g.role === "view" || (g.cover === id && size === "thumb")),
+        (g.role === "view" ||
+          (g.role === "preview" && (size === "preview" || size === "thumb")) ||
+          (g.cover === id && size === "thumb")),
       "File unavailable.",
       404,
     );
@@ -806,6 +767,18 @@ transfers.get("/files/:id/:size", async (c) => {
     const item = await c.env.PREVIEWS.get(id + "/" + size);
     check(item, "Preview unavailable.", 404);
     headers.set("Content-Type", "image/jpeg");
+    // Older albums may contain derivatives created before the metadata filter.
+    if (g?.role === "preview") {
+      check(
+        item.size <= (size === "thumb" ? 500000 : 2000000),
+        "Preview unavailable.",
+        404,
+      );
+      return new Response(
+        publicJpeg(await item.arrayBuffer(), size === "thumb" ? 640 : 1920),
+        { headers },
+      );
+    }
     return new Response(item.body, { headers });
   }
   return deliver(c, f, headers, size === "playback");

@@ -258,7 +258,7 @@ export function start() {
     const poll = () => {
       if (
         !document.hidden &&
-        (onGuestPage() || location.pathname.includes("/library/")) &&
+        (onGuestPage() || location.pathname.includes("/library/") || location.pathname.includes("/support/")) &&
         (useStore.getState().revision ||
           (!onGuestPage() && useStore.getState().error))
       )

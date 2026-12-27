@@ -14,7 +14,6 @@ import {
   hash,
   stale,
   body,
-  label,
   uid,
   rate,
   type Bindings,
@@ -22,43 +21,16 @@ import {
   type Guest,
 } from "./common";
 
-const hex = z.string().regex(/^#[0-9a-f]{6}$/i),
-  finish = z.union([hex, z.tuple([hex, hex]), z.int().min(0).max(6)]);
-const shape = z.enum([
-  "Classic",
-  "Heart",
-  "Travel",
-  "Camera",
-  "Birthday",
-  "Ticket",
-  "Cat",
-  "Bloom",
-]);
-const albumInput = z.object({
-  id: uid,
-  name: label(80),
-  type: label(40),
-  date: z.iso.date(),
-  place: z.string().max(80).optional(),
-  circle: z.union([uid, z.literal("")]).optional(),
-  cover: uid.optional(),
-  cloth: finish.optional(),
-  print: z.int().min(0).max(3).optional(),
-  version: z.int().positive().optional(),
-});
-const circleInput = z.object({
-  id: uid,
-  name: label(80),
-  color: finish.optional(),
-  version: z.int().positive().optional(),
-});
+import {
+  albumInput,
+  circleInput,
+  shape,
+  importAlbum,
+  sampleLikes,
+  profile,
+} from "../components/records";
 const list = z.array(uid).max(10000);
-const profile = z.object({
-  name: z.string().trim().max(60).optional(),
-  theme: z.enum(["dark", "light"]).optional(),
-  grid: z.enum(["large", "tight"]).optional(),
-});
-const role = z.enum(["view", "upload"]);
+const role = z.enum(["view", "upload", "preview"]);
 const accessSchema = z.object({ id: uid, role });
 const statusFields =
   "id,name,type,album,by,size,source,date,trashedAt,favorite,info,mirrored,playable,failed,edits,note,digest,held,quarantined";
@@ -123,15 +95,7 @@ library.post("/me/import-circle", async (c) => {
   return c.json(result);
 });
 library.post("/me/import-album", async (c) => {
-  const a = await body(
-    c,
-    albumInput.extend({
-      shape: shape.optional(),
-      uploadsPaused: z.boolean().optional(),
-      review: z.boolean().optional(),
-      host: z.string().trim().max(36).optional(),
-    }),
-  );
+  const a = await body(c, importAlbum);
   const owner = c.var.owner;
   const previous = await sql(
     c.env,
@@ -236,10 +200,15 @@ async function mediaPage(
       : await sql(
           c.env,
           "SELECT " +
-            statusFields +
+            (guest?.role === "preview"
+              ? "id,album,type,date"
+              : guest
+                ? "id,album,name,type,size,date,by,playable,failed"
+                : statusFields) +
             " FROM media WHERE " +
             (guest
-              ? "album=? AND held=0 AND quarantined=0 AND trashedAt IS NULL"
+              ? "album=? AND held=0 AND quarantined=0 AND trashedAt IS NULL" +
+                (guest.role === "preview" ? " AND failed=0" : "")
               : "owner=?") +
             " AND state='ready' AND id>? ORDER BY id LIMIT ?",
           guest?.id || c.var.owner,
@@ -251,28 +220,41 @@ async function mediaPage(
   return {
     delta: since !== undefined || undefined,
     media: rows.results.map((r) =>
-      guest
+      guest?.role === "preview"
         ? {
             id: r.id,
             album: r.album,
-            type: r.type,
-            size: r.size,
-            date: r.date,
-            by: r.by,
-            name: r.name,
-            playable: !!r.playable,
-            failed: !!r.failed,
+            type: "image/jpeg",
+            size: 0,
+            date: Math.floor(Number(r.date) / 86400000) * 86400000 + 43200000,
+            by: "Album guest",
+            name: String(r.type).startsWith("video/")
+              ? "Video poster"
+              : "Photo preview",
+            previewOnly: true,
           }
-        : {
-            ...withoutNull(r),
-            info: r.info ? JSON.parse(String(r.info)) : undefined,
-            favorite: Boolean(r.favorite),
-            held: !!r.held,
-            quarantined: !!r.quarantined,
-            mirrored: r.mirrored === 1,
-            playable: !!r.playable,
-            failed: !!r.failed,
-          },
+        : guest
+          ? {
+              id: r.id,
+              album: r.album,
+              type: r.type,
+              size: r.size,
+              date: r.date,
+              by: r.by,
+              name: r.name,
+              playable: !!r.playable,
+              failed: !!r.failed,
+            }
+          : {
+              ...withoutNull(r),
+              info: r.info ? JSON.parse(String(r.info)) : undefined,
+              favorite: Boolean(r.favorite),
+              held: !!r.held,
+              quarantined: !!r.quarantined,
+              mirrored: r.mirrored === 1,
+              playable: !!r.playable,
+              failed: !!r.failed,
+            },
     ),
     next: rows.results.length === pageSize ? rows.results.at(-1)!.id : null,
   };
@@ -549,15 +531,7 @@ library.post("/me/favorites", async (c) => {
     c,
     z.object({
       ids: list,
-      samples: z
-        .array(
-          z
-            .string()
-            .regex(
-              /^(?:como|vows|coast|lisbon)\d{1,2}$|^(?:fireworks|confetti|lake)$/,
-            ),
-        )
-        .max(100),
+      samples: sampleLikes,
       value: z.boolean(),
     }),
   );
@@ -705,9 +679,17 @@ async function capability(
   );
 }
 library.post("/me/invite", async (c) => {
-  const { id, reset } = await body(
+  const { id, reset, days } = await body(
     c,
-    z.object({ id: uid, reset: z.boolean().optional() }),
+    z
+      .object({
+        id: uid,
+        reset: z.boolean().optional(),
+        days: z
+          .union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)])
+          .default(90),
+      })
+      .strict(),
   );
   if (reset)
     changed(
@@ -726,11 +708,12 @@ library.post("/me/invite", async (c) => {
     c.var.owner,
   ).first<{ epoch: string; host: string; shape: string }>();
   check(a, stale, 409);
-  const expires = Date.now() + 90 * 86400000;
+  const expires = Date.now() + days * 86400000;
   return c.json({
     expires,
     host: a.host,
     shape: a.shape,
+    preview: await capability(c, id, a.epoch, "preview", expires),
     view: await capability(c, id, a.epoch, "view", expires),
     upload: await capability(c, id, a.epoch, "upload", expires),
   });
@@ -806,7 +789,7 @@ library.get("/g/:album/:mode/library", async (c) => {
   ).first();
   check(a, "This invitation has ended.", 403);
   const data =
-    guest.role === "view"
+    guest.role !== "upload"
       ? await mediaPage(c, guest)
       : { media: [], next: null };
   return c.json({

@@ -26,6 +26,8 @@ export async function runtime({
       compatibilityFlags: ["nodejs_compat"],
       bindings: {
         ORIGIN: "http://localhost:8787",
+        BILLING_MODE: "off",
+        STAFF_MODE: "locked",
         BETTER_AUTH_SECRET: randomBytes(42).toString("hex"),
         ...bindings,
       },

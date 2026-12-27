@@ -139,7 +139,11 @@ test("Signed Stripe contracts, verified plans and bounded reservations", async (
   const { mf, db } = await runtime({
     port: 8787,
     outboundService: provider,
-    bindings: { STRIPE_CONFIG: JSON.stringify(config), BILLING_MODE: "test" },
+    bindings: {
+      STAFF_MODE: "enabled",
+      STRIPE_CONFIG: JSON.stringify(config),
+      BILLING_MODE: "test",
+    },
   });
   t.after(() => mf.dispose());
   const b = await launch();

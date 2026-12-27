@@ -1,3 +1,83 @@
+.personalHistory {
+  margin-block: 18px 22px;
+  font-size: 15px;
+}
+.personalHistory summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: 500;
+}
+.personalHistory ol {
+  padding: 0;
+  margin-block: 12px;
+  list-style: none;
+}
+.personalHistory li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.personalHistory time {
+  font-size: 14px;
+  color: var(--muted);
+}
+.backupSwitch {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  min-height: 44px;
+}
+.backupSwitch input[type="checkbox"] {
+  appearance: auto;
+  accent-color: var(--ink);
+  width: 19px;
+  height: 19px;
+  margin: 0;
+}
+.backupSecret {
+  max-width: 440px;
+  margin: 12px 0 20px;
+}
+.backupSecret input {
+  font-size: 16px;
+  min-width: 0;
+}
+.pilotNotice {
+  max-width: 70ch;
+  margin-block: 26px;
+  padding: 18px 0 8px;
+  border-block: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.52;
+}
+.pilotNotice p {
+  margin: 5px 0;
+  color: var(--muted);
+}
+.pilotNotice a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pilotNotice a svg {
+  width: 16px;
+  height: 16px;
+}
+.pilotNotice + .serviceSplit {
+  margin-top: 30px;
+}
+.reportSheet .pilotNotice {
+  font-size: 14px;
+  margin: 14px 0 8px;
+  padding: 12px 0;
+}
 .servicePage h2,
 .planSheet h2 {
   font-size: clamp(25px, 3vw, 40px);

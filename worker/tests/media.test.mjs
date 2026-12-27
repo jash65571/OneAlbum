@@ -13,7 +13,7 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
   const lab = storageLab();
   const { mf, db } = await runtime({
     port: 8787,
-    bindings: testStorage,
+    bindings: { ...testStorage, STAFF_MODE: "enabled" },
     outboundService: lab.outboundService,
   });
   t.after(() => mf.dispose());
@@ -86,9 +86,9 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
     ).status();
   const put = (n) =>
     send("part/" + n, parts[n], { "X-Part-Hash": sha(parts[n]) });
-  const finish = () =>
-    send("finish", Buffer.concat([preview, preview]), {
-      "X-Thumb-Length": String(preview.length),
+  const finish = (thumb = preview, large = preview) =>
+    send("finish", Buffer.concat([thumb, large]), {
+      "X-Thumb-Length": String(thumb.length),
     });
   const get = (suffix = "", user = p, role = "me/") =>
     user.request.get(origin + "/api/" + role + path + "original", {
@@ -120,10 +120,38 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
       assert.equal((await start()).body.next, 1);
       assert.equal(await finish(), 400);
       assert.equal(await put(1), 200);
+      const tiny = Buffer.from([255, 216, 255, 217]);
+      const big = await sharp(preview)
+        .resize(641, 2, { fit: "fill" })
+        .jpeg()
+        .toBuffer();
+      for (const invalid of [
+        tiny,
+        big,
+        preview.subarray(0, preview.length - 1),
+        Buffer.concat([preview, tiny]),
+      ]) {
+        assert.equal(await finish(invalid), 415);
+        assert.equal((await get()).status(), 404);
+      }
       lab.faults.read = 1;
       assert.equal(await finish(), 503);
       assert.equal((await get()).status(), 404);
-      assert.equal(await finish(), 200);
+      const labelled = await sharp(preview)
+        .withMetadata()
+        .withExifMerge({ IFD0: { Artist: "Private test name" } })
+        .jpeg({ progressive: true })
+        .toBuffer();
+      assert((await sharp(labelled).metadata()).exif);
+      assert.equal(await finish(labelled, labelled), 200);
+      const clean = Buffer.from(
+        await (await r2.get(id + "/preview")).arrayBuffer(),
+      );
+      assert.equal((await sharp(clean).metadata()).exif, undefined);
+      assert.deepEqual(
+        await sharp(labelled).raw().toBuffer(),
+        await sharp(clean).raw().toBuffer(),
+      );
       assert.equal(await finish(), 200);
       assert.equal(sha(lab.objects.get(id)), sha(bytes));
       assert.equal(
@@ -137,6 +165,22 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
     "Review holds originals, previews and covers across links until explicit owner approval",
     async () => {
       const view = "g/" + a.id + "/view/";
+      const limited = "g/" + a.id + "/preview/";
+      assert.equal((await call("invite", { id: a.id, days: 100 })).status, 400);
+      const ticket = (await call("invite", { id: a.id, days: 1 })).body;
+      assert(Math.abs(ticket.expires - Date.now() - 86400000) < 30000);
+      assert.equal(
+        (await request(g, view + "enter", { token: ticket.preview })).status,
+        403,
+      );
+      assert.equal(
+        (await request(g, limited + "enter", { token: ticket.preview })).status,
+        200,
+      );
+      assert.equal(
+        (await request(g, limited + "library")).body.media.length,
+        0,
+      );
       assert.equal(
         (await request(g, view + "enter", { token: tokens.view })).status,
         200,
@@ -187,6 +231,27 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
       assert.equal(shown.media[0].id, id);
       assert.equal(shown.albums[0].cover, id);
       assert.equal((await get("", g, view)).status(), 200);
+      const redacted = (await request(g, limited + "library")).body.media[0];
+      assert.equal(redacted.id, id);
+      assert.equal(redacted.previewOnly, true);
+      assert.notEqual(redacted.name, draft.name);
+      assert.notEqual(redacted.by, draft.by);
+      assert.equal(redacted.size, 0);
+      for (const key of ["digest", "note", "info", "mirrored", "playable"])
+        assert.equal(redacted[key], undefined);
+      for (const size of ["thumb", "preview", "original", "playback"]) {
+        const r = await g.request.get(origin + "/api/" + limited + path + size);
+        assert.equal(
+          r.status(),
+          ["thumb", "preview"].includes(size) ? 200 : 404,
+        );
+        if (r.ok())
+          assert.equal(
+            (await sharp(await r.body()).metadata()).exif,
+            undefined,
+          );
+      }
+      assert.equal((await request(g, limited + "uploads", draft)).status, 403);
       const report = await request(g, view + "report", {
         category: "Report abuse",
         text: "Review this original.",

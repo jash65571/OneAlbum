@@ -32,14 +32,14 @@ The cloud build uses `npm run cloud:check`, `npm run cloud:test`, `npm run cloud
 
 ## Using AlbumDays
 
-- Create an account with a passkey. Save a single-use recovery code under Settings. Anyone holding it can take over your library. Recovery replaces previous passkeys, ends other sessions and consumes that code.
+- Create an account with a passkey. Save a single-use recovery code under Settings. Anyone holding it can take over your library. Recovery replaces previous passkeys, ends other sessions and consumes that code. Under Passkeys and signed-in devices, review recent security activity and remove unrecognized sessions.
 - Customize album covers with a photograph, solid colors or gradients. Group albums into private circles. The timeline groups files by date. Press Ctrl K or Command K for search and shortcuts.
-- Share a collection link for uploads or a view link for downloads. Display names identify contributions but do not authenticate guests. Use Manage uploads to pause contributions. Reset guest links to revoke all links for an album. Download any of eight QR styles as PNG or SVG or print on A4 or Letter.
+- Share a collection link for uploads. Under View only, choose Originals included for downloads or Previews only for smaller photos and video posters. Choose 1, 7, 30 or 90 days. Viewers can still save anything displayed. Display names identify contributions but do not authenticate guests. Use Manage uploads to pause contributions. Reset guest links to revoke all links for an album. Download any of eight QR styles as PNG or SVG or print on A4 or Letter.
 - Upload a queue, pause, and resume from this device. For interrupted uploads reselect the same files within 24 hours. On the cloud site, open File details to save private searchable notes or rebuild a missing preview. Similar groups are suggestions. Review them before moving a selection to Trash.
 - Drag, hold and slide, Shift-click or select a day to manage batches. Filter by contributor, filename, favorites or media type. The library uses compact layouts for large groups. ZIP archives use indexed filenames and keep original file contents.
 - Restore an album without restoring earlier individual deletions. Trash, unfinished files and queued permanent deletions count toward storage until cleanup succeeds.
 - Turn on Review guest uploads in Manage uploads to keep new submissions private until you approve them. Turning the switch off leaves existing holds intact.
-- Export an offline copy of your cloud library in Settings. Store this unencrypted file securely. Choose backup verifies a new archive without importing. Import library restores it, including private notes and Trash. Make new links after restoring.
+- Export an offline copy of your cloud library in Settings. Choose Password-protect this backup to encrypt the file on your device. Keep the password separately. Without it, the protected archive cannot be restored. Anyone with an unprotected archive can read it. Choose backup verifies a new archive without importing. Import library restores it, including private notes and Trash. Make new links after restoring.
 - To bring across an earlier library, open the export link above in its original browser profile. Save the private `.albumdays` backup. Sign in to the cloud app, open Settings, select Choose backup and review the import. Keep the source until you verify the originals and Trash. Issue new cloud QR invitations. Old GitHub links retain their original behavior.
 
 ## Design and media

@@ -19,7 +19,7 @@ export default function Page() {
           ? [
               [
                 "Your library",
-                "AlbumDays uses Cloudflare Workers, D1 and R2 for your account, album details, contributor names, favorites, private notes, image similarity data, media details and previews. The browser may extract dimensions, duration, camera model and capture date. AlbumDays keeps originals in private Backblaze B2 storage in the United States and a second private copy in Cloudflare R2. The service can process files to provide access and downloads. You can export a private offline backup from Settings, including Trash and private notes. Backup files are unencrypted. Store them securely.",
+                "AlbumDays uses Cloudflare Workers, D1 and R2 for your account, album details, contributor names, favorites, private notes, image similarity data, media details and previews. The browser may extract dimensions, duration, camera model and capture date. AlbumDays keeps originals in private Backblaze B2 storage in the United States and a second private copy in Cloudflare R2. The service can process files to provide access and downloads. You can export a private offline backup from Settings, including Trash and private notes. Library backups can be protected with a password on your device. We never receive this password and cannot recover it. Without a password, anyone with the backup can read it. Account data downloads and ZIP files are unencrypted.",
               ],
               [
                 "Sign-in and preferences",
@@ -27,7 +27,7 @@ export default function Page() {
               ],
               [
                 "Guest links",
-                "Anyone with a collection link can see the album title, optional host and selected cover and send originals to the host. A view link lets anyone with it browse and download originals, including embedded camera or location details. Links expire in 90 days. Hosts can pause uploads, hold new contributions for approval or revoke links. Files awaiting approval are visible only to the host. Contributor names are self-reported.",
+                "Anyone with a collection link can see the album title, optional host and selected cover and send originals to the host. A gallery link with originals allows downloads, including embedded camera and location information. Previews only shares smaller photos and video posters without the original files or contributor names. Recipients can still save what they see. Hosts can choose 1, 7, 30 or 90 days. Existing links keep their earlier permissions until revoked or expired. Hosts can pause uploads, hold new contributions for approval or revoke links. Files awaiting approval are visible only to the host. Contributor names are self-reported.",
               ],
               [
                 "Service requests",
@@ -35,7 +35,7 @@ export default function Page() {
               ],
               [
                 "Support and moderation",
-                "When you contact us, we store your message, time, request category and any related account, album or file reference. Authorized staff can reply and apply safety restrictions. A guest report uses a private code. Anyone with the code can read and reply. We remove closed requests after 90 days and other inactive requests after a year. Signed-in requests are removed on account deletion.",
+                "When you contact us, we store your message, time, request category and any related account, album or file reference. The pilot inbox is unmonitored while staff access is locked. If the service is staffed, authorized operators can reply and apply safety restrictions. A guest report uses a private code. Anyone with the code can read and reply. We remove closed requests after 90 days and other inactive requests after a year. Signed-in requests are removed on account deletion.",
               ],
               [
                 "Billing",
@@ -43,7 +43,7 @@ export default function Page() {
               ],
               [
                 "Security records",
-                "We use request limits, access records and service counters to protect libraries and investigate abuse. We keep operational counters for 30 days, webhook delivery references for 35 days and audit entries for 180 days. Hosting providers may have separate retention periods. Cleanup runs on a schedule and may take longer after an outage.",
+                "We use request limits, access records and service counters to protect libraries and investigate abuse. You can review recent sign-ins, passkey changes, recovery, account data export requests and link resets in Settings. We keep operational counters for 30 days, webhook delivery references for 35 days and audit entries for 180 days. Hosting providers may have separate retention periods. Cleanup runs on a schedule and may take longer after an outage.",
               ],
               [
                 "Your choices",

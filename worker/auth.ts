@@ -90,29 +90,21 @@ function auth(c: Ctx) {
               user.id,
             ).first();
             if (existing) {
-              if (c.var.owner === user.id && c.var.fresh) return;
-              if (!recovery)
+              const signed = c.var.owner === user.id && c.var.fresh;
+              if (!signed && !recovery)
                 throw new APIError("UNAUTHORIZED", {
                   message: "Sign in again",
                 });
-              const result = await sql(
-                env,
-                "UPDATE user SET recovery=NULL,revision=revision+1 WHERE id=? AND recovery=? RETURNING id",
-                user.id,
-                await hash(recovery),
-              ).first();
-              if (!result)
-                throw new APIError("BAD_REQUEST", {
-                  message: "Expired recovery code",
-                });
-              c.set("recovered", {
-                user: user.id,
-                credential: verification.registrationInfo!.credential.id,
-              });
+              // D1 validates this short-lived intent as part of the actual passkey insert.
+              // Losing a registration response cannot leave the account without a valid key.
               await sql(
                 env,
-                "DELETE FROM session WHERE userId=?",
+                "INSERT INTO key_intents(credential,owner,digest,signedSession,expires) VALUES(?,?,?,?,?)",
+                verification.registrationInfo!.credential.id,
                 user.id,
+                signed ? null : await hash(recovery!),
+                signed ? c.var.sessionId : null,
+                Date.now() + 120000,
               ).run();
             } else {
               if (recovery)
@@ -220,26 +212,6 @@ accounts.on(["GET", "POST"], "/auth/*", async (c) => {
     return new Response(JSON.stringify(data), { headers: reply });
   }
   if (options.includes(path)) return r;
-  const recovered = c.var.recovered;
-  if (recovered) {
-    // Remove old credentials only once the replacement has been persisted.
-    const { user, credential } = recovered;
-    await c.env.DB.batch([
-      sql(
-        c.env,
-        "INSERT INTO checks SELECT EXISTS(SELECT 1 FROM passkey WHERE userId=? AND credentialID=?)",
-        user,
-        credential,
-      ),
-      sql(
-        c.env,
-        "DELETE FROM passkey WHERE userId=? AND credentialID<>?",
-        user,
-        credential,
-      ),
-      sql(c.env, "DELETE FROM checks"),
-    ]);
-  }
   // Never return session tokens, passkey material, or adapter fields to client code.
   const headers = new Headers({ "Content-Type": "application/json" });
   for (const v of r.headers.getSetCookie()) headers.append("set-cookie", v);
@@ -250,26 +222,38 @@ accounts.post("/me/recovery", async (c) => {
   const code = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString(
     "base64url",
   );
-  await sql(
-    c.env,
-    "UPDATE user SET recovery=?,revision=revision+1 WHERE id=?",
-    await hash(code),
-    c.var.owner,
-  ).run();
-  await audit(c.env, c.var.owner, "recovery.rotate").run();
+  const now = Date.now();
+  const [rotated] = await c.env.DB.batch([
+    sql(
+      c.env,
+      "UPDATE user SET recovery=?,revision=revision+1 WHERE id=? AND EXISTS(SELECT 1 FROM session WHERE id=? AND userId=user.id AND expiresAt>? AND createdAt>?)",
+      await hash(code),
+      c.var.owner,
+      c.var.sessionId,
+      now,
+      now - 900000,
+    ),
+    sql(
+      c.env,
+      "INSERT INTO audit(at,actor,action) SELECT ?,?,'recovery.rotate' WHERE changes()=1",
+      now,
+      c.var.owner,
+    ),
+  ]);
+  check(rotated.meta.changes, "Sign in again to create a recovery code.", 403);
   return c.json({ code });
 });
 accounts.post("/me/revoke", async (c) => {
   fresh(c);
-  const session = await auth(c).api.getSession({ headers: c.req.raw.headers });
-  check(session, "Please sign in.", 401);
-  await sql(
-    c.env,
-    "DELETE FROM session WHERE userId=? AND id<>?",
-    c.var.owner,
-    session.session.id,
-  ).run();
-  await audit(c.env, c.var.owner, "sessions.revoke").run();
+  await c.env.DB.batch([
+    sql(
+      c.env,
+      "DELETE FROM session WHERE userId=? AND id<>?",
+      c.var.owner,
+      c.var.sessionId,
+    ),
+    audit(c.env, c.var.owner, "sessions.revoke"),
+  ]);
   return c.json({ ok: true });
 });
 accounts.post("/me/delete", async (c) => {

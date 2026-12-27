@@ -46,6 +46,15 @@ const ticketSelect =
 const assertion = (env: Env) =>
   sql(env, "INSERT INTO checks SELECT changes()=1");
 const end = (env: Env) => sql(env, "DELETE FROM checks");
+ops.get("/support/availability", async (c) => {
+  const staffed =
+    c.env.STAFF_MODE === "enabled" &&
+    !!(await sql(
+      c.env,
+      "SELECT 1 FROM staff s JOIN user u ON u.id=s.owner WHERE s.role IN ('admin','support') AND u.restricted=0 LIMIT 1",
+    ).first());
+  return c.json({ staffed });
+});
 ops.get("/support/challenge", async (c) => {
   await rate(c, "support-start", 20, 3600);
   await rate(c, "support-global", 2500, 86400, "project");
@@ -66,10 +75,10 @@ async function submit(c: Ctx, kind: "owner" | "guest" | "public") {
     owner = kind === "owner" ? c.var.owner : null,
     album = guest?.id || a.album || null;
   await rate(c, "support-create", 6, 3600, owner || undefined);
-  await rate(c, "support-daily", 350, 86400, "project");
+  // Only an accepted submission should consume the shared daily allowance.
   check(!a.media || album);
   if (kind === "public") check(!a.album && !a.media && a.token);
-  if (guest) check(!a.album && (!a.media || guest.role === "view"));
+  if (guest) check(!a.album && (!a.media || guest.role !== "upload"));
   if (owner && album)
     check(
       await sql(
@@ -86,7 +95,10 @@ async function submit(c: Ctx, kind: "owner" | "guest" | "public") {
       await sql(
         env,
         "SELECT 1 FROM media WHERE id=? AND album=? AND state='ready'" +
-          (guest ? " AND held=0 AND quarantined=0 AND trashedAt IS NULL" : ""),
+          (guest
+            ? " AND held=0 AND quarantined=0 AND trashedAt IS NULL" +
+              (guest.role === "preview" ? " AND failed=0" : "")
+            : ""),
         a.media,
         album,
       ).first(),
@@ -99,57 +111,104 @@ async function submit(c: Ctx, kind: "owner" | "guest" | "public") {
         "base64url",
       );
   const at = Date.now();
-  await env.DB.batch([
-    ...(kind === "public"
-      ? [
-          sql(
-            env,
-            "DELETE FROM challenge WHERE token=? AND expires>? AND expires<=?",
-            await hash(a.token!),
-            at,
-            at + 599000,
-          ),
-          assertion(env),
-          end(env),
-        ]
-      : []),
-    sql(
-      env,
-      "INSERT INTO tickets(id,owner,secret,category,album,media,status,created,updated) VALUES(?,?,?,?,?,?,'open',?,?)",
-      id,
-      owner,
-      secret ? await hash(secret) : null,
-      a.category,
-      album,
-      a.media || null,
-      at,
-      at,
-    ),
-    sql(
-      env,
-      "INSERT INTO messages(ticket,staff,body,at) VALUES(?,0,?,?)",
-      id,
-      a.text,
-      at,
-    ),
-    audit(env, owner, "case.open", id, a.category),
-  ]);
+  const dayEnd = (Math.floor(at / 86400000) + 1) * 86400000;
+  const daily = await hash(
+    [env.BETTER_AUTH_SECRET, "support-daily", "project", dayEnd].join(":"),
+  );
+  try {
+    await env.DB.batch([
+      ...(kind === "public"
+        ? [
+            sql(
+              env,
+              "DELETE FROM challenge WHERE token=? AND expires>? AND expires<=?",
+              await hash(a.token!),
+              at,
+              at + 599000,
+            ),
+            assertion(env),
+            end(env),
+          ]
+        : []),
+      sql(
+        env,
+        "INSERT INTO limits(id,requests,ends) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET requests=requests+1",
+        daily,
+        dayEnd,
+      ),
+      sql(
+        env,
+        "INSERT INTO checks SELECT requests<=350 FROM limits WHERE id=?",
+        daily,
+      ),
+      end(env),
+      sql(
+        env,
+        "INSERT INTO tickets(id,owner,secret,category,album,media,status,created,updated) VALUES(?,?,?,?,?,?,'open',?,?)",
+        id,
+        owner,
+        secret ? await hash(secret) : null,
+        a.category,
+        album,
+        a.media || null,
+        at,
+        at,
+      ),
+      sql(
+        env,
+        "INSERT INTO messages(ticket,staff,body,at) VALUES(?,0,?,?)",
+        id,
+        a.text,
+        at,
+      ),
+      audit(env, owner, "case.open", id, a.category),
+    ]);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("stale")) {
+      if (
+        await sql(
+          env,
+          "SELECT 1 FROM limits WHERE id=? AND requests>=350",
+          daily,
+        ).first()
+      ) {
+        c.header(
+          "Retry-After",
+          String(Math.max(1, Math.ceil((dayEnd - at) / 1000))),
+        );
+        check(
+          false,
+          "The daily request limit has been reached. Please try again tomorrow.",
+          429,
+        );
+      }
+    }
+    throw error;
+  }
   return c.json({ id, secret });
 }
 ops.post("/support/create", (c) => submit(c, "public"));
 ops.post("/me/tickets", (c) => submit(c, "owner"));
 ops.post("/g/:album/:mode/report", (c) => submit(c, "guest"));
-ops.get("/me/tickets", async (c) =>
-  c.json({
-    items: (
-      await sql(
-        c.env,
-        ticketSelect + "WHERE owner=? ORDER BY updated DESC LIMIT 100",
-        c.var.owner,
-      ).all()
-    ).results,
-  }),
-);
+ops.get("/me/tickets", async (c) => {
+  const before = c.req.query("before");
+  const cursor = before ? uid.parse(before) : null;
+  const q = await sql(
+    c.env,
+    ticketSelect +
+      "WHERE owner=?" +
+      (cursor
+        ? " AND (updated,id)<(SELECT updated,id FROM tickets WHERE owner=? AND id=?)"
+        : "") +
+      " ORDER BY updated DESC,id DESC LIMIT 26",
+    c.var.owner,
+    ...(cursor ? [c.var.owner, cursor] : []),
+  ).all<{ id: string }>();
+  return c.json({
+    items: q.results.slice(0, 25),
+    next: q.results.length > 25 ? q.results[24].id : null,
+  });
+});
 const access = z.object({ id: uid.optional(), secret: code.optional() });
 async function thread(c: Ctx, staff: boolean, anonymous: boolean) {
   const a = await body(
@@ -245,9 +304,22 @@ async function thread(c: Ctx, staff: boolean, anonymous: boolean) {
 ops.post("/me/tickets/reply", (c) => thread(c, false, false));
 ops.post("/support/thread", (c) => thread(c, false, true));
 ops.post("/me/admin/thread", (c) => thread(c, true, false));
+// Never include a target identifier, device fingerprint, support conversation
+// or internal operator action in the personal timeline.
+const securityEvents: Record<string, string> = {
+  "session.started": "Signed in",
+  "passkey.added": "Passkey added",
+  "passkey.removed": "Passkey removed",
+  "access.recovered": "Account recovered",
+  "session.removed": "Session signed out",
+  "sessions.revoke": "Sign out of other sessions requested",
+  "recovery.rotate": "Recovery code created",
+  "account.export": "Account data export requested",
+  "invitations.invalidated": "Album links invalidated",
+};
 ops.get("/me/access", async (c) => {
   fresh(c);
-  const [s, p] = await c.env.DB.batch<Record<string, unknown>>([
+  const [s, p, events] = await c.env.DB.batch<Record<string, unknown>>([
     sql(
       c.env,
       "SELECT id,createdAt,expiresAt FROM session WHERE userId=? AND expiresAt>? ORDER BY createdAt DESC LIMIT 50",
@@ -259,8 +331,18 @@ ops.get("/me/access", async (c) => {
       "SELECT id,backedUp,deviceType,createdAt FROM passkey WHERE userId=? ORDER BY createdAt DESC",
       c.var.owner,
     ),
+    sql(
+      c.env,
+      "SELECT at,action FROM audit WHERE actor=? AND action IN (SELECT value FROM json_each(?)) ORDER BY seq DESC LIMIT 20",
+      c.var.owner,
+      JSON.stringify(Object.keys(securityEvents)),
+    ),
   ]);
   return c.json({
+    recent: events.results.map((e) => ({
+      at: e.at,
+      action: securityEvents[String(e.action)],
+    })),
     sessions: s.results.map((s) => ({
       ...s,
       current: s.id === c.var.sessionId,

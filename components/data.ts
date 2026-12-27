@@ -116,7 +116,7 @@ export function today() {
     .toISOString()
     .slice(0, 10);
 }
-export function invite(id: string, mode: "upload" | "view") {
+export function invite(id: string, mode: "upload" | "view" | "preview") {
   return "/guest/?album=" + encodeURIComponent(id) + "&mode=" + mode;
 }
 export const questions = [
@@ -147,7 +147,7 @@ export const questions = [
   [
     "How do I collect photos from guests?",
     cloud
-      ? "Open an album and choose Share. Send a Collect photos link or print its QR sign. Guests upload originals directly. The library checks for updates while it’s open. View only links allow browsing and downloads. Both expire in 90 days. Use Reset guest links to revoke them sooner."
+      ? "Open an album and choose Share. Send a Collect photos link or print its QR sign. Guests upload originals directly. The library checks for updates while it’s open. Under View only, select Previews only to share photos and video posters without the originals. Choose a lifetime of 1, 7, 30 or 90 days for new links. Reset guest links revokes all earlier invitations."
       : "Create an album and open Share. Enter a host name if you want it on the invitation, then copy the link or print a QR sign. Guests in this browser can add files directly. On another device they send originals back using their share menu or a ZIP. Add the files you receive to your album. There is no automatic sync.",
   ],
   [

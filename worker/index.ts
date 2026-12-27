@@ -106,6 +106,13 @@ app.use("/api/g/:album/:mode/*", async (c, next) => {
   await next();
 });
 // Only expose a binary result. Do not disclose bucket data, counters or user identifiers.
+app.get("/api/health/pilot", (c) => {
+  const ok =
+    c.env.STAFF_MODE === "locked" &&
+    c.env.BILLING_MODE === "off" &&
+    !c.env.STRIPE_CONFIG;
+  return c.json({ ok }, ok ? 200 : 503);
+});
 app.get("/api/health", async (c) => {
   const r = await sql(
     c.env,

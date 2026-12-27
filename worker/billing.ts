@@ -575,7 +575,7 @@ billing.get("/me/billing", async (c) => {
   return c.json({
     mode: permitted ? c.env.BILLING_MODE : "off",
     enabled: permitted && !!live.results.length && !c.var.restricted,
-    operator: !!staff.results.length,
+    operator: c.env.STAFF_MODE === "enabled" && !!staff.results.length,
     restricted: c.var.restricted,
     portal: permitted && !!portal.results.length,
     orders: orders.results,

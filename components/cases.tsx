@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { ArrowUpRight, ArrowRight, Flag, Check } from "lucide-react";
-import { api, guestPath } from "./cloud";
+import { api, guestPath, CloudError } from "./cloud";
 import { categories, type Ticket, type Letter } from "./plans";
 import { useStore } from "./store";
 import { Dialog } from "./ui";
@@ -11,6 +11,44 @@ export const explain = (e: unknown) =>
 const date = (t: number) => new Date(t).toLocaleString();
 const guidance =
   "Leave out card numbers, passkeys, recovery codes and invitation links. Never send a copy of harmful content.";
+function Coverage({ guest = false }: { guest?: boolean }) {
+  const [open, set] = useState<boolean>();
+  useEffect(() => {
+    let disposed = false;
+    api<{ staffed: boolean }>("support/availability")
+      .then((r) => {
+        if (!disposed) set(r.staffed);
+      })
+      .catch(() => {
+        if (!disposed) set(false);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, []);
+  if (open === true) return null;
+  return (
+    <aside className="pilotNotice">
+      <strong>Support during the free pilot</strong>
+      <p>
+        {open === false
+          ? "Requests are saved, but no one is monitoring this inbox right now."
+          : "You can save a request here. A reply isn’t guaranteed."}{" "}
+        For urgent concerns, contact the host directly.
+      </p>
+      {!guest && (
+        <div className="serviceLinks">
+          <Link href="/help/">
+            Troubleshoot a problem <ArrowUpRight />
+          </Link>
+          <Link href="/library/?view=settings#transfer">
+            Manage access and backups <ArrowUpRight />
+          </Link>
+        </div>
+      )}
+    </aside>
+  );
+}
 type Conversation = { ticket: Ticket; messages: Letter[] };
 export function Thread({
   id,
@@ -55,6 +93,8 @@ export function Thread({
         changed?.();
       }
     } catch (e) {
+      if (e instanceof CloudError && [401, 403, 404].includes(e.status))
+        set(undefined);
       fail(explain(e));
     } finally {
       wait(false);
@@ -137,20 +177,25 @@ export function CaseForm({
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [sent, confirm] = useState(false),
+    [copyNote, copied] = useState(""),
     [album, select] = useState(""),
     [media, pick] = useState("");
   const albums = useStore((s) => s.albums),
     files = useStore((s) => s.media);
   const visible = files.filter(
     (x) =>
-      x.remote && (guest ? guestPath().includes("/view/") : x.album === album),
+      x.remote &&
+      (guest ? !guestPath().endsWith("/upload/") : x.album === album),
   );
+  const issued = useRef(0);
   const start = async () => {
     challenge("");
     try {
       const result = await api<{ token: string }>("support/challenge");
       await new Promise((r) => setTimeout(r, 1100));
+      issued.current = Date.now();
       challenge(result.token);
+      return result.token;
     } catch (e) {
       fail(explain(e));
     }
@@ -172,6 +217,22 @@ export function CaseForm({
               conversation.
             </p>
             <code className="caseCode">{secret}</code>
+            <div className="serviceLinks">
+              <button
+                className="underline"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(secret);
+                    copied("Request code copied.");
+                  } catch {
+                    copied("Select and copy the code above.");
+                  }
+                }}
+              >
+                Copy private code
+              </button>
+              <span role="status">{copyNote}</span>
+            </div>
             <Link href="/support/" className="underline">
               Go to support
             </Link>
@@ -205,13 +266,19 @@ export function CaseForm({
             : owner
               ? "me/tickets"
               : "support/create";
+          const trap = new FormData(e.currentTarget).get("website");
+          const validToken =
+            !guest && !owner && Date.now() - issued.current > 550000
+              ? await start()
+              : token;
+          if (!owner && !guest && !validToken) return;
           const res = await api<{ secret: string }>(path, {
             category,
             text,
-            trap: new FormData(e.currentTarget).get("website"),
+            trap,
             album: album || undefined,
             media: media || undefined,
-            token: token || undefined,
+            token: validToken || undefined,
           });
           save(res.secret);
           confirm(true);
@@ -328,6 +395,7 @@ export function Report() {
           close={() => set(false)}
           type="reportSheet"
         >
+          <Coverage guest />
           <CaseForm guest />
         </Dialog>
       )}
@@ -335,90 +403,133 @@ export function Report() {
   );
 }
 export function Support() {
+  const identity = useStore((s) => s.profile?.id);
+  return <SupportForAccount key={identity || "public"} />;
+}
+function SupportForAccount() {
   const { ready, profile } = useStore(),
     [tickets, set] = useState<Ticket[]>([]),
+    [more, next] = useState<string | null>(null),
+    [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [code, write] = useState(""),
     [secret, open] = useState(""),
     [id, pick] = useState("");
-  async function refresh() {
-    if (profile)
-      try {
-        set((await api<{ items: Ticket[] }>("me/tickets")).items);
-      } catch (e) {
+  const seq = useRef(0);
+  async function refresh(append = false) {
+    const stamp = ++seq.current;
+    if (!profile) return;
+    wait(true);
+    fail("");
+    try {
+      const page = await api<{ items: Ticket[]; next: string | null }>(
+        "me/tickets" +
+          (append && more ? "?before=" + encodeURIComponent(more) : ""),
+      );
+      if (stamp !== seq.current) return;
+      set((old) =>
+        Array.from(
+          new Map(
+            [...(append ? old : []), ...page.items].map((x) => [x.id, x]),
+          ).values(),
+        ),
+      );
+      next(page.next);
+    } catch (e) {
+      if (stamp === seq.current) {
+        if (e instanceof CloudError && e.status === 401) {
+          set([]);
+          pick("");
+          next(null);
+        }
         fail(explain(e));
       }
+    } finally {
+      if (stamp === seq.current) wait(false);
+    }
   }
   useEffect(() => {
     void refresh();
   }, [profile?.id]);
   return (
-    <div className="serviceSplit">
-      <section>
-        <h2>Send a request</h2>
-        {ready ? (
-          <CaseForm
-            key={profile?.id || "public"}
-            owner={!!profile}
-            done={refresh}
-          />
-        ) : (
-          <p>Opening…</p>
-        )}
-      </section>
-      <section>
-        <h2>Track a request</h2>
-        <p>
-          Check back here for replies. We don’t send email. If you’re in
-          immediate danger, contact local emergency services.
-        </p>
-        {tickets.map((t) => (
-          <button
-            key={t.id}
-            className="serviceLine"
-            aria-expanded={id === t.id}
-            onClick={() => {
-              pick(id === t.id ? "" : t.id);
-              open("");
+    <>
+      <Coverage />
+      <div className="serviceSplit">
+        <section>
+          <h2>Send a request</h2>
+          {ready ? (
+            <CaseForm
+              key={profile?.id || "public"}
+              owner={!!profile}
+              done={refresh}
+            />
+          ) : (
+            <p>Opening…</p>
+          )}
+        </section>
+        <section>
+          <h2>Track a request</h2>
+          <p>
+            Check back here for replies. We don’t send email. If you’re in
+            immediate danger, contact local emergency services.
+          </p>
+          {tickets.map((t) => (
+            <button
+              key={t.id}
+              className="serviceLine"
+              aria-expanded={id === t.id}
+              onClick={() => {
+                pick(id === t.id ? "" : t.id);
+                open("");
+              }}
+            >
+              {t.category} · {t.status} ·{" "}
+              {new Date(t.updated).toLocaleDateString()} <ArrowUpRight />
+            </button>
+          ))}
+          {more && (
+            <button
+              className="underline"
+              disabled={busy}
+              onClick={() => refresh(true)}
+            >
+              Show older requests
+            </button>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <form
+            className="serviceForm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              open(code.trim());
+              pick("");
+              write("");
             }}
           >
-            {t.category} · {t.status} ·{" "}
-            {new Date(t.updated).toLocaleDateString()} <ArrowUpRight />
-          </button>
-        ))}
-        {error && <p role="alert">{error}</p>}
-        <form
-          className="serviceForm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            open(code.trim());
-            pick("");
-            write("");
-          }}
-        >
-          <label>
-            Private request code
-            <input
-              type="password"
-              value={code}
-              onChange={(e) => write(e.target.value)}
-              required
-              autoComplete="off"
+            <label>
+              Private request code
+              <input
+                type="password"
+                value={code}
+                onChange={(e) => write(e.target.value)}
+                required
+                autoComplete="off"
+              />
+            </label>
+            <button className="pill outline">
+              Open request <ArrowRight />
+            </button>
+          </form>
+          {(id || secret) && (
+            <Thread
+              key={id || secret}
+              id={id || undefined}
+              secret={secret || undefined}
+              changed={refresh}
             />
-          </label>
-          <button className="pill outline">
-            Open request <ArrowRight />
-          </button>
-        </form>
-        {(id || secret) && (
-          <Thread
-            key={id || secret}
-            id={id || undefined}
-            secret={secret || undefined}
-            changed={refresh}
-          />
-        )}
-      </section>
-    </div>
+          )}
+        </section>
+      </div>
+    </>
   );
 }

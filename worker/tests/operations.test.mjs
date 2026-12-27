@@ -4,7 +4,10 @@ import { randomUUID, createHash } from "node:crypto";
 import { runtime } from "./runtime.mjs";
 import { launch, device, enroll, request, origin } from "./support.mjs";
 test("Operations, abuse handling and private account data", async (t) => {
-  const { mf, db } = await runtime({ port: 8787 });
+  const { mf, db } = await runtime({
+    port: 8787,
+    bindings: { STAFF_MODE: "enabled" },
+  });
   t.after(() => mf.dispose());
   const b = await launch();
   t.after(() => b.close());
@@ -377,6 +380,7 @@ test("Operations, abuse handling and private account data", async (t) => {
         .run();
       await worker.scheduled({ cron: "*/10 * * * *" });
       assert.equal((await request(guest, "health")).status, 200);
+      assert.equal((await request(guest, "health/pilot")).status, 503);
       assert.equal(
         (
           await db

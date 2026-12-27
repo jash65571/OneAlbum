@@ -9,14 +9,13 @@ export type Bindings = {
     sessionId: string;
     restricted: boolean;
     guest?: Guest;
-    recovered?: { user: string; credential: string };
   };
 };
 export type Ctx = Context<Bindings>;
 export type Guest = {
   id: string;
   epoch: string;
-  role: "upload" | "view";
+  role: "upload" | "view" | "preview";
   owner: string;
   uploadsPaused: number;
   feed: number;
@@ -37,14 +36,7 @@ export function check(
 ): asserts value {
   if (!value) throw new Fault(status, message);
 }
-export const uid = z.string().uuid();
-export const label = (max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .regex(/^[^\u0000-\u001f\u007f]+$/);
+export { uid, label } from "../components/records";
 export const random = () => crypto.randomUUID();
 export const hash = async (data: string | ArrayBuffer) =>
   Buffer.from(

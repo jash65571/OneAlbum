@@ -134,7 +134,8 @@ function SendBack({ title }: { title: string }) {
 export function Guest() {
   const params = useSearchParams(),
     id = params.get("album"),
-    view = params.get("mode") === "view";
+    previewOnly = cloud && params.get("mode") === "preview",
+    view = previewOnly || params.get("mode") === "view";
   const { albums, media, ready, error } = useStore();
   const album = [...albums, ...demos].find((a) => a.id === id);
   const [hash, setHash] = useState<string | null>(null),
@@ -174,7 +175,15 @@ export function Guest() {
       ) : view && album && (cloud || album.sample) ? (
         <div className="guestGallery">
           <h1>{album.name}</h1>
+          {previewOnly && (
+            <p className="previewGuidance">
+              Photo previews and video posters only. The host has kept the
+              originals private.
+            </p>
+          )}
           <Gallery
+            key={id + ":" + params.get("mode")}
+            previewOnly={previewOnly}
             readOnly
             items={media.filter((m) => m.album === id && (cloud || !!m.url))}
             album={album}

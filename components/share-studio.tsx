@@ -104,10 +104,14 @@ export function Share({
   type Invite = {
     upload: string;
     view: string;
+    preview: string;
     expires: number;
     host: string;
     shape?: Shape;
   };
+  const [previewOnly, protect] = useState(false),
+    [days, setDays] = useState(90);
+  const issueId = useRef(0);
   const [host, sign] = useState(a.host || ""),
     [link, setLink] = useState<Invite>(),
     [error, fail] = useState(""),
@@ -129,7 +133,10 @@ export function Share({
     signatures.current = next;
     return next;
   }
-  async function issue(replace = false) {
+  async function issue(replace = false, lifetime = days) {
+    const request = ++issueId.current;
+    announce("");
+    options(false);
     fail("");
     ask(false);
     setLink(undefined);
@@ -137,14 +144,17 @@ export function Share({
       const next = await ownerApi<Invite>("invite", {
         id: a.id,
         reset: replace,
+        days: lifetime,
       });
+      if (request !== issueId.current) return;
       setLink(next);
-      if (!replace) {
+      if (!replace && !changed) {
         sign(next.host);
         if (next.shape) choose(next.shape);
       }
     } catch {
-      fail("Could not prepare the invitation.");
+      if (request === issueId.current)
+        fail("Could not prepare the invitation.");
     }
   }
   useEffect(() => {
@@ -157,10 +167,9 @@ export function Share({
     }, 300);
     return () => clearTimeout(t);
   }, [changed, host, shape, remote, a.id]);
+  const permission = view ? (previewOnly ? "preview" : "view") : "upload";
   const href = remote
-    ? invite(a.id, view ? "view" : "upload") +
-      "#access=" +
-      (link?.[view ? "view" : "upload"] || "")
+    ? invite(a.id, permission) + "#access=" + (link?.[permission] || "")
     : guestHref(a, view, host);
   const url =
     (remote || typeof location === "undefined"
@@ -168,7 +177,9 @@ export function Share({
       : location.origin + base) + href;
   const canScan = remote ? !!link : !view || !!a.sample;
   const action = view
-    ? "Scan to view the gallery"
+    ? previewOnly
+      ? "Scan to see previews"
+      : "Scan to view the gallery"
     : "Scan to share your photos";
   useEffect(() => {
     const d = dialog.current!;
@@ -225,7 +236,12 @@ export function Share({
     if (!image.current || saving) return;
     void persist();
     const name =
-      brand + "-" + shape + (view ? "-gallery" : "-collect") + "." + format;
+      brand +
+      "-" +
+      shape +
+      (view ? (previewOnly ? "-previews" : "-gallery") : "-collect") +
+      "." +
+      format;
     options(false);
     save(true);
     menuButton.current?.focus();
@@ -330,6 +346,46 @@ export function Share({
               {a.sample || remote ? "View only" : "Send originals"}
             </button>
           </div>
+          {remote && (
+            <div className="linkPermissions">
+              {view && (
+                <label>
+                  <span>Gallery access</span>
+                  <select
+                    aria-label="Gallery access"
+                    value={previewOnly ? "preview" : "view"}
+                    onChange={(e) => {
+                      protect(e.target.value === "preview");
+                      options(false);
+                      announce("");
+                      ask(false);
+                    }}
+                  >
+                    <option value="view">Originals included</option>
+                    <option value="preview">Previews only</option>
+                  </select>
+                </label>
+              )}
+              <label>
+                <span>New link expires in</span>
+                <select
+                  aria-label="New link expires in"
+                  value={days}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    setDays(next);
+                    void issue(false, next);
+                  }}
+                >
+                  {[1, 7, 30, 90].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? "day" : "days"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
           {remote && !link ? (
             <div className="qrChoices" role="status">
               {error || "Preparing invitation…"}
@@ -393,7 +449,9 @@ export function Share({
               <p className="shareInfo" key={String(view)}>
                 {remote
                   ? view
-                    ? "Anyone with this link can view and download originals, including location data."
+                    ? previewOnly
+                      ? "Only smaller photos and video posters are shared. Guests can save what they see. Earlier links keep their access until reset."
+                      : "Anyone with this link can view and download originals, including location data."
                     : "Guests can see your cover and send originals directly. They cannot browse the album."
                   : cloud
                     ? "Sample invitation. Open a personal album to collect uploads."

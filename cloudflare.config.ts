@@ -7,6 +7,9 @@ if (
   (mode === "live" && process.env.ALBUMDAYS_SALES_APPROVED !== primary)
 )
   throw Error("Payments locked. Check release approvals.");
+const staff = process.env.ALBUMDAYS_STAFF_APPROVED;
+if (staff && (staff !== primary || !primary.startsWith("https://")))
+  throw Error("Staff release approval must match the HTTPS site.");
 const host = process.env.ALBUMDAYS_CUSTOM_HOST;
 const previous = process.env.ALBUMDAYS_PREVIOUS_ORIGIN;
 if (
@@ -54,6 +57,7 @@ export default defineConfig({
       B2_APPLICATION_KEY: bindings.secret(),
       B2_REGION: bindings.secret(),
       BILLING_MODE: bindings.text(mode),
+      STAFF_MODE: bindings.text(staff ? "enabled" : "locked"),
       ...(mode !== "off" ? { STRIPE_CONFIG: bindings.secret() } : {}),
       B2_BUCKET: bindings.secret(),
     },

@@ -90,7 +90,17 @@ export function guestPath() {
   const q = new URLSearchParams(location.search),
     id = q.get("album");
   if (!id || !/^[a-f0-9-]{36}$/.test(id)) return "";
-  return "g/" + id + "/" + (q.get("mode") === "view" ? "view" : "upload") + "/";
+  return (
+    "g/" +
+    id +
+    "/" +
+    (q.get("mode") === "preview"
+      ? "preview"
+      : q.get("mode") === "view"
+        ? "view"
+        : "upload") +
+    "/"
+  );
 }
 let openLink = "";
 export function resetGuest() {

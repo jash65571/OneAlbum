@@ -48,6 +48,13 @@ assert.equal(
   cfg.env.BILLING_MODE.value,
   process.env.ALBUMDAYS_BILLING || "off",
 );
+assert.equal(
+  cfg.env.STAFF_MODE.value,
+  process.env.ALBUMDAYS_STAFF_APPROVED === origin ? "enabled" : "locked",
+  "Confirm the staff lock",
+);
+if (cfg.env.BILLING_MODE.value === "off")
+  assert(!cfg.env.STRIPE_CONFIG, "Stripe must be unbound while locked");
 if (cfg.env.BILLING_MODE.value === "live")
   assert.equal(process.env.ALBUMDAYS_SALES_APPROVED, origin);
 if (cfg.env.BILLING_MODE.value !== "off") {
@@ -100,6 +107,15 @@ for (const base of new Set([origin, cfg.env.PREVIOUS_ORIGIN.value])) {
       assert(
         icon.ok && icon.headers.get("content-type")?.includes("image/png"),
       );
+      if (
+        cfg.env.BILLING_MODE.value === "off" &&
+        cfg.env.STAFF_MODE.value === "locked"
+      ) {
+        const res = await get("/api/health/pilot");
+        assert.equal(res.status, 200, "Check the pilot locks");
+        assert.deepEqual(await res.json(), { ok: true });
+        console.log("Verified the payment and staff locks.");
+      }
       console.log("Verified homepage, icon and private API at " + base);
       break;
     } catch (e) {

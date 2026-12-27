@@ -105,8 +105,83 @@ test("Isolated passkey accounts, album permissions and guest invitations", async
   );
   const recovery = await call("recovery", {});
   assert.equal(recovery.status, 200);
+  assert.equal(
+    (await request(other, "me/access")).body.recent.some(
+      (e) => e.action === "Recovery code created",
+    ),
+    false,
+  );
+  await t.test(
+    "A failed passkey insert preserves the code, previous passkeys and active sessions",
+    async () => {
+      await db
+        .prepare(
+          "CREATE TRIGGER test_lost_insert BEFORE INSERT ON passkey BEGIN SELECT RAISE(ABORT,'test_failure'); END",
+        )
+        .run();
+      try {
+        const firstTry = (await device(browser)).page;
+        assert.notEqual(await enroll(firstTry, recovery.body.code), 200);
+        assert.equal((await call("library")).body.profile.recovery, 1);
+        assert.equal((await call("access")).body.keys.length, 2);
+        assert.equal((await request(spare.page, "me/library")).status, 200);
+      } finally {
+        await db.prepare("DROP TRIGGER test_lost_insert").run();
+      }
+    },
+  );
   const transfer = (await device(browser)).page;
   assert.equal(await enroll(transfer, recovery.body.code), 200);
+  await t.test(
+    "A delayed second claim cannot add another credential once recovery commits",
+    async () => {
+      const claim = await db
+        .prepare(
+          "SELECT credential,owner FROM key_intents WHERE owner=? AND digest IS NOT NULL",
+        )
+        .bind(first.body.profile.id)
+        .first();
+      assert(claim);
+      await assert.rejects(
+        db
+          .prepare(
+            "INSERT INTO passkey(id,userId,credentialID,publicKey,counter,deviceType,backedUp,createdAt) VALUES(?,?,?,'test',0,'multiDevice',1,123)",
+          )
+          .bind(randomUUID(), claim.owner, claim.credential)
+          .run(),
+        /expired_key_change/,
+      );
+      // Expiration and cleanup must never turn a delayed change into an initial enrollment.
+      await db
+        .prepare("DELETE FROM key_intents WHERE credential=?")
+        .bind(claim.credential)
+        .run();
+      await assert.rejects(
+        db
+          .prepare(
+            "INSERT INTO passkey(id,userId,credentialID,publicKey,counter,deviceType,backedUp,createdAt) VALUES(?,?,?,'test',0,'multiDevice',1,123)",
+          )
+          .bind(randomUUID(), claim.owner, claim.credential)
+          .run(),
+        /expired_key_change/,
+      );
+      assert.equal((await request(spare.page, "me/library")).status, 401);
+      const verified = await request(transfer, "me/access");
+      assert.equal(verified.body.keys.length, 1);
+      assert.equal(verified.body.sessions.length, 1);
+      for (const action of [
+        "Account recovered",
+        "Signed in",
+        "Passkey added",
+        "Recovery code created",
+      ])
+        assert(verified.body.recent.some((e) => e.action === action));
+      for (const e of verified.body.recent) {
+        assert.deepEqual(Object.keys(e).sort(), ["action", "at"]);
+        assert(Number.isSafeInteger(e.at) && e.at > 0);
+      }
+    },
+  );
   assert.equal((await request(transfer, "me/library")).body.albums[0].id, id);
   assert.equal((await call("library")).status, 401);
   assert.equal(

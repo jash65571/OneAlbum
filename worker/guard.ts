@@ -24,6 +24,7 @@ export const incident = (env: Env, kind: string) =>
     Math.floor(Date.now() / 3600000) * 3600000,
   ).run();
 export async function operator(c: Ctx, roles: Role[] = []) {
+  check(c.env.STAFF_MODE === "enabled", "Staff access is locked.", 403);
   const row = await sql(
     c.env,
     "SELECT role,since FROM staff WHERE owner=? AND NOT EXISTS(SELECT 1 FROM user WHERE id=staff.owner AND restricted=1)",
@@ -46,6 +47,11 @@ export async function maintenance(env: Env) {
   const day = 86400000,
     now = Date.now();
   await env.DB.batch([
+    sql(
+      env,
+      "DELETE FROM key_intents WHERE credential IN (SELECT credential FROM key_intents WHERE expires<? LIMIT 250)",
+      now,
+    ),
     sql(
       env,
       "DELETE FROM tickets WHERE id IN (SELECT id FROM tickets WHERE (status='closed' AND updated<?) OR updated<? LIMIT 50)",

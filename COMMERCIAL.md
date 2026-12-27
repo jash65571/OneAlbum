@@ -2,9 +2,17 @@
 
 ## Release boundary
 
-This release keeps billing off. Account, export, support and safety functions run independently. Nothing in the public repository grants access to staff or production credentials. Admin HTML is a public static shell with no embedded records. Every staff API needs an authorized passkey session. The API and static pages must be served from the same trusted origin. Keep migrations 0005 through 0007 together, preserve all existing binding identities and check the 10-minute heartbeat after deployment. Never roll back to an older Worker that ignores restrictions or holds. For a regression disable affected features with the emergency controls, keep the current access checks and roll forward.
+This release keeps payments and staff access locked independently. No payment or staff action is enabled by enrolling an account. Account, export, support and safety functions run independently. Nothing in the public repository grants access to staff or production credentials. Admin HTML is a public static shell with no embedded records. Every staff API needs an authorized passkey session. The API and static pages must be served from the same trusted origin. Keep migrations 0005 through 0008 together, preserve all existing binding identities and check the 10-minute heartbeat after deployment. Never roll back to an older Worker that ignores restrictions or holds. For a regression disable affected features with the emergency controls, keep the current access checks and roll forward.
+
+## Free pilot guardrails
+
+Leave `ALBUMDAYS_STAFF_APPROVED` unset and `ALBUMDAYS_BILLING` off. The Worker enforces the staff lock before consulting the roles table, even for existing operators. No Stripe secret is bound in a locked build. The pilot health probe checks the effective flags at runtime. GitHub checks both the probe and unstaffed support status. If either fails, review the deployment first. Only change those expectations during an explicitly authorized transition. Never relax the guard to silence an alert.
+
+Support requests are retained in an unmonitored queue. Guests should contact the host directly for urgent issues. Access codes are confidential. Signed-in users can review recent sign-ins and account security changes under Passkeys and signed-in devices. The history requires a recent sign-in and shows up to 20 action names and local times. It omits IP addresses, support text, internal references and session secrets. Recovery codes are consumed in the same database transaction that persists a verified replacement key.
 
 ## Operator enrollment
+
+This procedure is for a future, explicitly approved release. A separate release must bind `ALBUMDAYS_STAFF_APPROVED` to the exact HTTPS origin after authorization and update the availability check for that release. A role alone cannot open the dashboard.
 
 Use a dedicated account with a verified, independently recorded account reference. In Settings, add a second passkey on another device first. Check sign-in from both. Copy the account reference shown in Settings. Do not use a display name, a guest name, an email, a recovery code or the first database row as proof of identity. A separate authorized database operator must verify the reference with the account holder outside the support channel. The web dashboard has no grant or impersonation function.
 

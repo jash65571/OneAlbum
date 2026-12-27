@@ -567,7 +567,7 @@ export function Viewer({
       )}
       <div className="viewerBar row between">
         <div key={m.id}>
-          {m.remote ? (
+          {m.remote && !m.previewOnly ? (
             <button
               className="openDetails"
               aria-label="File details"
@@ -582,20 +582,22 @@ export function Viewer({
           ) : (
             <b>{m.alt || m.name}</b>
           )}
-          <span>
-            <button
-              className="viewerCredit"
-              title={"Show files by " + m.by}
-              onClick={() => {
-                close();
-                byPerson(m.by);
-              }}
-            >
-              {m.by}
-              <Search />
-            </button>
-            {!!m.size && " · " + bytes(m.size)}
-          </span>
+          {!m.previewOnly && (
+            <span>
+              <button
+                className="viewerCredit"
+                title={"Show files by " + m.by}
+                onClick={() => {
+                  close();
+                  byPerson(m.by);
+                }}
+              >
+                {m.by}
+                <Search />
+              </button>
+              {!!m.size && " · " + bytes(m.size)}
+            </span>
+          )}
         </div>
         <div className="row">
           {items.length > 1 && (
@@ -639,20 +641,22 @@ export function Viewer({
               <span className="toolCaption">Cover</span>
             </button>
           )}
-          <button
-            className="icon"
-            aria-label="Download original"
-            onClick={async () => {
-              try {
-                await saveOriginal(m);
-              } catch {
-                msg("Could not download the original");
-              }
-            }}
-          >
-            <Download />
-            <span className="toolCaption">Save</span>
-          </button>
+          {!m.previewOnly && (
+            <button
+              className="icon"
+              aria-label="Download original"
+              onClick={async () => {
+                try {
+                  await saveOriginal(m);
+                } catch {
+                  msg("Could not download the original");
+                }
+              }}
+            >
+              <Download />
+              <span className="toolCaption">Save</span>
+            </button>
+          )}
           {canEdit && !m.url && (
             <button
               className="icon"

@@ -78,6 +78,7 @@ export function PriceSheet() {
   );
 }
 type Access = {
+  recent: { at: number; action: string }[];
   keys: {
     id: string;
     createdAt: number;
@@ -531,6 +532,34 @@ export function Membership() {
               )}
             </div>
           ))}
+          <details className="personalHistory">
+            <summary>Recent security activity</summary>
+            <p>
+              Up to 20 recent changes, newest first. Times are local to this
+              device.
+            </p>
+            {access.recent?.length ? (
+              <ol>
+                {access.recent.map(({ action, at }, i) => (
+                  <li key={i}>
+                    <span>{action}</span>
+                    <time dateTime={new Date(at).toISOString()}>
+                      {new Date(at).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <small>No recent activity recorded.</small>
+            )}
+            <p>
+              If something looks unfamiliar, sign out other sessions and remove
+              any passkeys you don’t recognize. Save a new recovery code.
+            </p>
+          </details>
         </div>
       )}
       <button

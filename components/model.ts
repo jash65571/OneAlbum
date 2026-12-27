@@ -32,6 +32,7 @@ export type MediaInfo = {
   fingerprint?: string;
 };
 export type Media = {
+  previewOnly?: boolean;
   held?: boolean;
   quarantined?: boolean;
   info?: MediaInfo;
