@@ -27,6 +27,7 @@ import { notify, useStore, like, restore } from "./store";
 import { Book, Roll, tint, coverItem } from "./print";
 import { Empty, Thumb, Viewer } from "./media";
 import { detail } from "./data";
+import { similar } from "./similar";
 import { usePicking } from "./picking";
 import { Tiles, windowThreshold } from "./tiles";
 import {
@@ -88,13 +89,21 @@ export function Gallery({
     const candidates = items.filter(
       (m) => !namesInUse.length || namesInUse.includes(m.by),
     );
-    const matches = select(candidates, filter, q, album ? undefined : books);
+    const matches = select(
+      candidates,
+      filter === "Similar" ? "All" : filter,
+      q,
+      album ? undefined : books,
+    );
     const groups = new Map<string, Media[]>();
-    for (const m of matches) {
-      const key = trash ? m.album : group ? dateLabel(m.date) : "all";
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(m);
-    }
+    if (filter === "Similar") {
+      similar(matches).forEach((items, i) => groups.set(String(i + 1), items));
+    } else
+      for (const m of matches) {
+        const key = trash ? m.album : group ? dateLabel(m.date) : "all";
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(m);
+      }
     return { names, list: Array.from(groups.values()).flat(), groups };
   }, [items, people, q, filter, album, books, group, trash]);
   function requestDelete(files: Media[]) {
@@ -214,7 +223,9 @@ export function Gallery({
                       aria-label="Search files"
                       placeholder={
                         album
-                          ? "Filename or contributor"
+                          ? items.some((m) => m.remote)
+                            ? "File, contributor, camera or note"
+                            : "Filename or contributor"
                           : "Album, file or contributor"
                       }
                       onChange={(e) => query(e.target.value)}
@@ -303,6 +314,11 @@ export function Gallery({
                     "Photo",
                     "Video",
                     ...(readOnly ? [] : ["Favorites"]),
+                    ...(!readOnly &&
+                    !trash &&
+                    items.some((m) => m.info?.fingerprint || m.digest)
+                      ? ["Similar"]
+                      : []),
                   ].map((k) => (
                     <button
                       aria-pressed={filter === k}
@@ -322,8 +338,8 @@ export function Gallery({
                       )}
                       {k === "All"
                         ? "All media"
-                        : k === "Favorites"
-                          ? "Favorites"
+                        : k === "Favorites" || k === "Similar"
+                          ? k
                           : k + "s"}
                     </button>
                   ))}
@@ -355,7 +371,11 @@ export function Gallery({
                 onClick={() => selection.group(entries)}
               >
                 <CheckCheck />
-                {marked ? "Deselect" : trash ? "Select group" : "Select day"}
+                {marked
+                  ? "Deselect"
+                  : trash || filter === "Similar"
+                    ? "Select group"
+                    : "Select day"}
               </button>
             );
             return (
@@ -403,6 +423,16 @@ export function Gallery({
                         Restore {filtered ? "results" : "group"}
                       </button>
                     </div>
+                  </header>
+                ) : filter === "Similar" ? (
+                  <header className="dateGroup">
+                    <h2>
+                      {entries.every((m) => m.digest === entries[0].digest)
+                        ? "Exact copies"
+                        : "Similar shots"}{" "}
+                      · {key}
+                    </h2>
+                    {groupButton}
                   </header>
                 ) : group ? (
                   <header className="dateGroup">
@@ -507,7 +537,11 @@ export function Gallery({
           {!list.length && (
             <Empty
               title="No matches"
-              desc="Try another name or change the filter."
+              desc={
+                filter === "Similar"
+                  ? "No similar shots found in these results. Clear filters to see everything."
+                  : "Try another name or change the filter."
+              }
               icon={<Search />}
             >
               <button className="pill outline" onClick={reset}>

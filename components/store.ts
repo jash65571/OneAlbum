@@ -9,6 +9,10 @@ import {
   resetGuest,
   CloudError,
   type Profile,
+  type TransferControl,
+  retry,
+  hash,
+  chunk,
 } from "./cloud";
 import { create } from "zustand";
 import { openDB } from "idb";
@@ -119,7 +123,11 @@ async function cloudRefresh(broadcast = false, passive = false): Promise<void> {
       change({ ...cleared, ready: true, error: "" });
       return;
     }
-    const result = await snapshot((passive && current.revision) || "");
+    const result = await snapshot(
+      ((passive || (!onGuestPage() && current.profile)) && current.revision) ||
+        "",
+      current,
+    );
     if (req !== requestId) return;
     if (href !== location.href && guestPath()) {
       resetGuest();
@@ -602,6 +610,7 @@ export async function addFile(
   draft?: Album,
   guest = false,
   progress?: (percent: number) => void,
+  ctrl?: TransferControl,
 ) {
   const params = new URLSearchParams(location.search);
   if (
@@ -610,7 +619,7 @@ export async function addFile(
       (draft || params.get("mode") === "view" || params.get("album") !== album))
   )
     throw Error("Uploads are unavailable here.");
-  if (cloud) return upload(file, album, by, draft, guest, progress);
+  if (cloud) return upload(file, album, by, draft, guest, progress, ctrl);
   const task = async () => {
     const d = await legacyDb();
     try {
@@ -745,17 +754,94 @@ export async function saveCircle(
   }
   await refresh(true);
 }
-export async function original(m: Media): Promise<Blob> {
-  if (m.remote) {
+// Resume only the bytes that haven't reached the sink. Check each 8 MiB
+// boundary and the ordered digest before publishing the file or closing a ZIP.
+export async function streamOriginal(
+  m: Media,
+  push: (data: Uint8Array<ArrayBuffer>) => Promise<void>,
+) {
+  if (!m.remote) {
+    const blob = await original(m);
+    for (let i = 0; i < blob.size; i += 1048576)
+      await push(new Uint8Array(await readBytes(blob.slice(i, i + 1048576))));
+    return;
+  }
+  let count = 0,
+    used = 0;
+  const parts: string[] = [],
+    buffer = new Uint8Array(Math.min(m.size, chunk));
+  let sinkError = false,
+    expected = m.digest;
+  await retry(async () => {
+    if (count === m.size) return;
+    if (sinkError) throw new CloudError("Could not write the download.", 400);
     const r = await fetch(m.remote + "/original", {
       cache: "no-store",
       redirect: "error",
+      headers: count ? { Range: "bytes=" + count + "-" } : {},
+      signal: AbortSignal.timeout(180000),
     });
-    if (!r.ok) throw Error("Original unavailable. Try again.");
-    const blob = await r.blob();
-    if (blob.size !== m.size)
-      throw Error("Incomplete original. Download again.");
-    return blob;
+    if (!r.ok || !r.body)
+      throw new CloudError(
+        "Original unavailable.",
+        r.status,
+        Number(r.headers.get("Retry-After")) || 0,
+      );
+    if (
+      (count &&
+        (r.status !== 206 ||
+          r.headers.get("Content-Range") !==
+            "bytes " + count + "-" + (m.size - 1) + "/" + m.size)) ||
+      Number(r.headers.get("Content-Length")) !== m.size - count
+    )
+      throw new CloudError("Unexpected original size.", 400);
+    const digest = r.headers.get("X-AlbumDays-Digest");
+    if (digest && expected && expected !== digest)
+      throw new CloudError("Original changed.", 409);
+    expected ||= digest || undefined;
+    const reader = r.body.getReader();
+    try {
+      while (count < m.size) {
+        const { done, value } = await reader.read();
+        if (done) throw Error("Incomplete original.");
+        if (count + value.length > m.size)
+          throw new CloudError("Unexpected original size.", 400);
+        for (let i = 0; i < value.length;) {
+          const n = Math.min(buffer.length - used, value.length - i);
+          buffer.set(value.subarray(i, i + n), used);
+          i += n;
+          used += n;
+          if (used === buffer.length || count + i === m.size) {
+            parts.push(await hash(buffer.buffer.slice(0, used)));
+            used = 0;
+          }
+        }
+        try {
+          await push(value as Uint8Array<ArrayBuffer>);
+        } catch (e) {
+          sinkError = true;
+          throw e;
+        }
+        count += value.length;
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  });
+  if (count !== m.size || !parts.length) throw Error("Incomplete original.");
+  if (
+    expected &&
+    expected !== (await hash(new TextEncoder().encode(parts.join("")).buffer))
+  )
+    throw Error("Original verification failed.");
+}
+export async function original(m: Media): Promise<Blob> {
+  if (m.remote) {
+    const parts: Blob[] = [];
+    await streamOriginal(m, async (b) => {
+      parts.push(new Blob([b]));
+    });
+    return new Blob(parts, { type: m.type });
   }
   if (m.url) {
     const r = await fetch(m.url);
@@ -786,57 +872,86 @@ export async function archive(
   name: string,
   progress: (n: number) => void,
 ) {
-  const { Zip, ZipPassThrough } = await import("fflate");
-  // Keep small chunks off the JS heap as the archive grows. Large remote
-  // originals stream straight into ZIP without another full in-memory copy.
+  const target = await outputFile(
+    safe(name) + ".zip",
+    items.reduce((n, m) => n + m.size, 0),
+    "application/zip",
+  );
+  try {
+    const { Zip, ZipPassThrough } = await import("fflate");
+    const zip = new Zip((err, data) => {
+      if (err) throw err;
+      target.add(data as Uint8Array<ArrayBuffer>);
+    });
+    for (const [i, m] of items.entries()) {
+      const file = new ZipPassThrough(
+        String(i + 1).padStart(3, "0") + "-" + safe(m.name),
+      );
+      zip.add(file);
+      await streamOriginal(m, async (data) => {
+        file.push(data);
+        await target.drain();
+      });
+      file.push(new Uint8Array(), true);
+      progress(i + 1);
+    }
+    zip.end();
+    await target.finish();
+  } catch (error) {
+    await target.abort();
+    throw error;
+  }
+}
+async function outputFile(name: string, size: number, type: string) {
+  type Picker = (opts: {
+    suggestedName: string;
+  }) => Promise<FileSystemFileHandle>;
+  const picker = (window as Window & { showSaveFilePicker?: Picker })
+    .showSaveFilePicker;
+  // Stream directly to disk on large exports with a user-selected destination.
+  const disk =
+    picker && size > 128000000
+      ? await (
+          await picker.call(window, { suggestedName: name })
+        ).createWritable()
+      : undefined;
   const chunks: Blob[] = [],
     batch: BlobPart[] = [];
-  let buffered = 0;
-  function flush() {
-    if (batch.length) chunks.push(new Blob(batch));
+  let n = 0;
+  const drain = async (force = false) => {
+    if (!n || (!force && n < 4194304)) return;
+    const slice = new Blob(batch);
     batch.length = 0;
-    buffered = 0;
+    n = 0;
+    if (disk) await disk.write(slice);
+    else chunks.push(slice);
+  };
+  return {
+    add(data: Uint8Array<ArrayBuffer>) {
+      batch.push(data);
+      n += data.byteLength;
+    },
+    drain,
+    async finish() {
+      await drain(true);
+      if (disk) await disk.close();
+      else download(new Blob(chunks, { type }), name);
+    },
+    async abort() {
+      await disk?.abort().catch(() => {});
+    },
+  };
+}
+export async function saveOriginal(m: Media) {
+  const target = await outputFile(safe(m.name), m.size, m.type);
+  try {
+    await streamOriginal(m, async (data) => {
+      target.add(data);
+      await target.drain();
+    });
+    await target.finish();
+  } catch (error) {
+    await target.abort();
+    throw error;
   }
-  const zip = new Zip((err, chunk) => {
-    if (err) throw err;
-    batch.push(chunk as Uint8Array<ArrayBuffer>);
-    buffered += chunk.byteLength;
-    if (buffered >= 4194304) flush();
-  });
-  for (const [i, m] of items.entries()) {
-    const file = new ZipPassThrough(
-      String(i + 1).padStart(3, "0") + "-" + safe(m.name),
-    );
-    zip.add(file);
-    if (m.remote) {
-      const r = await fetch(m.remote + "/original", {
-        cache: "no-store",
-        redirect: "error",
-      });
-      if (!r.ok || !r.body) throw Error("Original unavailable. Try again.");
-      const reader = r.body.getReader();
-      let count = 0;
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          count += value.byteLength;
-          if (count > m.size) throw Error("Unexpected file size.");
-          file.push(value);
-        }
-        if (count !== m.size) throw Error("Incomplete original. Try again.");
-      } finally {
-        await reader.cancel().catch(() => {});
-      }
-    } else {
-      const blob = await original(m);
-      for (let j = 0; j < blob.size; j += 1048576)
-        file.push(new Uint8Array(await readBytes(blob.slice(j, j + 1048576))));
-    }
-    file.push(new Uint8Array(), true);
-    progress(i + 1);
-  }
-  zip.end();
-  flush();
-  download(new Blob(chunks, { type: "application/zip" }), safe(name) + ".zip");
 }

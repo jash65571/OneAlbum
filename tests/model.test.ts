@@ -120,3 +120,141 @@ test("hex, HSV and old cloth ids round trip without drifting", () => {
     expect(fromHSV(toHSV(hex))).toBe(hex);
   }
 });
+import { fingerprint, similar } from "../components/similar";
+test("a camera extension with missing MIME keeps original bytes and timestamp", async () => {
+  for (const suffix of [
+    "DNG",
+    "HEIC",
+    "HEIF",
+    "ARW",
+    "NEF",
+    "CR3",
+    "RAF",
+    "MKV",
+    "M4V",
+    "BMP",
+  ]) {
+    const source = new File(["sample"], "capture." + suffix, {
+      lastModified: 277,
+    });
+    const file = typedFile(source);
+    validate(file, 0);
+    expect(await same(file, source)).toBe(true);
+    expect(file.lastModified).toBe(277);
+  }
+});
+test("similar shots include small edits, reject color changes and blank frames, and preserve exact file groups", () => {
+  const gray = new Uint8ClampedArray(9 * 8 * 4).fill(90);
+  expect(fingerprint(gray)).toBeUndefined();
+  for (let i = 0; i < 72; i++) gray[4 * i + 1] = (i % 9) * 30;
+  expect(fingerprint(gray)).toHaveLength(22);
+  const sample = examples[0];
+  const frames = [
+    "0123456789abcdef507090",
+    "0123456789abcde0507090",
+    "0123456789abcdefffffffff".slice(0, 22),
+    "0123456789abcde0ffffff",
+  ].map((v, i) => ({ ...sample, id: String(i), info: { fingerprint: v } }));
+  const list = similar([
+    ...frames,
+    { ...sample, id: "u", digest: "one" },
+    { ...sample, id: "v", digest: "one" },
+  ]);
+  expect(list.map((g) => g.map((m) => m.id))).toEqual([
+    ["0", "1"],
+    ["2", "3"],
+    ["u", "v"],
+  ]);
+});
+test("search includes host notes, dates and camera model", () => {
+  const items = [
+    {
+      ...examples[0],
+      info: { camera: "Test 55", captured: "2024-08-15" },
+      note: "Very high tide",
+    },
+  ];
+  for (const term of ["test 55", "high tide", "2024-08", "image/webp"])
+    expect(select(items, "Photo", term)).toHaveLength(1);
+});
+
+import { chunk, hash } from "../components/cloud";
+import { streamOriginal } from "../components/store";
+
+test("a stream cut inside a checksum block resumes from its exact byte offset", async () => {
+  const bytes = new Uint8Array(chunk + 17).fill(19);
+  bytes[chunk - 1] = 111;
+  bytes[chunk] = 211;
+  const offset = chunk - 7;
+  const parts =
+    (await hash(bytes.slice(0, chunk).buffer)) +
+    (await hash(bytes.slice(chunk).buffer));
+  const digest = await hash(new TextEncoder().encode(parts).buffer);
+  const media = {
+    ...examples[0],
+    size: bytes.length,
+    remote: "/api/me/files/test",
+    digest,
+  };
+  const calls = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(bytes.slice(0, offset), {
+        headers: { "Content-Length": String(bytes.length) },
+      }),
+    )
+    .mockResolvedValueOnce(
+      new Response(bytes.slice(offset), {
+        status: 206,
+        headers: {
+          "Content-Length": String(bytes.length - offset),
+          "Content-Range":
+            "bytes " + offset + "-" + (bytes.length - 1) + "/" + bytes.length,
+        },
+      }),
+    );
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("navigator", { onLine: true });
+  vi.stubGlobal("fetch", calls);
+  try {
+    const output = new Uint8Array(bytes.length);
+    let count = 0;
+    await streamOriginal(media, async (b) => {
+      output.set(b, count);
+      count += b.length;
+    });
+    expect(count).toBe(bytes.length);
+    expect(await hash(output.buffer)).toBe(await hash(bytes.buffer));
+    expect(calls).toHaveBeenCalledTimes(2);
+    expect(calls.mock.calls[1][1].headers.Range).toBe("bytes=" + offset + "-");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a same-length corrupted guest download fails verification before delivery", async () => {
+  const part = await hash(new TextEncoder().encode("one").buffer);
+  const digest = await hash(new TextEncoder().encode(part).buffer);
+  const media = {
+    ...examples[0],
+    size: 3,
+    remote: "/api/g/test/view/files/test",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        new Response("two", {
+          headers: { "Content-Length": "3", "X-AlbumDays-Digest": digest },
+        }),
+      ),
+  );
+  try {
+    await expect(streamOriginal(media, async () => {})).rejects.toThrow(
+      "Original verification failed.",
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,6 +1,6 @@
 "use client";
 import { cloud } from "./data";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -13,6 +13,9 @@ import {
   UserRound,
   Upload,
   Monitor,
+  Pause,
+  Play,
+  FileImage,
 } from "lucide-react";
 import {
   type Album,
@@ -27,7 +30,10 @@ import { Dialog } from "./ui";
 import { Book, coverItem, Roll, tint, useSource } from "./print";
 
 export const formats =
-  "image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime";
+  "image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime" +
+  (cloud
+    ? ",.heic,.heif,.hif,.arw,.dng,.cr2,.cr3,.nef,.nrw,.orf,.rw2,.raf,.pef,.srw,.mkv,.m4v,image/bmp,.jfif"
+    : "");
 
 function Preview({ file }: { file: File }) {
   const image =
@@ -36,7 +42,13 @@ function Preview({ file }: { file: File }) {
   const src = useSource(image ? (retry ?? file) : undefined);
   const [bad, fail] = useState(false);
   if (!image || bad)
-    return file.type.startsWith("video/") ? <FileVideo /> : <CircleAlert />;
+    return file.type.startsWith("video/") ? (
+      <FileVideo />
+    ) : file.type.startsWith("image/") ? (
+      <FileImage />
+    ) : (
+      <CircleAlert />
+    );
   return src ? (
     <img
       alt=""
@@ -90,9 +102,16 @@ export function UploadForm({
     initial.map((file, id) => ({ file: typedFile(file), id })),
   );
   const serial = useRef(initial.length);
-  const [percent, progress] = useState(0);
+  const [updates, update] = useState<
+    Record<number, { percent: number; step: string }>
+  >({});
+  const [limitRows, showRows] = useState(50);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
   const [results, mark] = useState<string[]>([]);
-  const [phase, stage] = useState<"choose" | "adding" | "done">("choose");
+  const [phase, stage] = useState<"choose" | "adding" | "done" | "paused">(
+    "choose",
+  );
   const input = useRef<HTMLInputElement>(null);
   const { used, items } = useMemo(() => {
     const items = media.filter((m) => m.album === album.id);
@@ -110,7 +129,17 @@ export function UploadForm({
     done = phase === "done";
   const count = queue.length,
     total = queue.reduce((n, e) => n + e.file.size, 0);
-  const succeeded = results.filter((r) => r === "Added").length;
+  const saved = (r: string) => r === "Added" || r?.startsWith("Original saved");
+  const succeeded = results.filter(saved).length,
+    finished = results.filter(Boolean).length;
+  const completed = queue.reduce(
+    (n, e, i) =>
+      n +
+      (results[i] ? 1 : (updates[i]?.percent || 0) / 100) *
+        Math.max(1, e.file.size),
+    0,
+  );
+  const paused = phase === "paused";
   const choose = () => input.current?.click();
   function append(files: File[]) {
     const entries = files.map((file) => ({
@@ -120,40 +149,92 @@ export function UploadForm({
     set((current) => [...current, ...entries]);
   }
   async function submit() {
-    if (phase !== "choose" || !count) return;
+    if ((!paused && phase !== "choose") || !count || controller.current) return;
+    const active = new AbortController();
+    controller.current = active;
     stage("adding");
-    const out: string[] = [];
-    for (const { file } of queue) {
-      try {
-        progress(0);
-        await addFile(
-          file,
-          album.id,
-          by.trim() || (guest ? "Guest" : "Me"),
-          undefined,
-          guest,
-          progress,
-        );
-        out.push("Added");
-      } catch (e) {
-        out.push(
-          e instanceof DOMException
-            ? "Storage unavailable or full"
-            : e instanceof Error
-              ? e.message
-              : "Could not save file",
-        );
+    const out = queue.map((_, i) => results[i] || "");
+    const claimed = new Set<string>();
+    const connection = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
       }
-      mark([...out]);
-      progress(0);
-    }
+    ).connection;
+    const concurrency =
+      !cloud ||
+      connection?.saveData ||
+      /2g/.test(connection?.effectiveType || "")
+        ? 1
+        : Math.min(navigator.hardwareConcurrency >= 6 ? 3 : 2, count);
+    const light: number[] = [],
+      large: number[] = [];
+    queue.forEach(({ file }, i) => {
+      if (!out[i])
+        (cloud &&
+        (file.size > 32000000 || /video|raw|heic|heif/.test(file.type))
+          ? large
+          : light
+        ).push(i);
+    });
+    let next = 0;
+    // A single decoder lane for camera files and video leaves room for
+    // ordinary images. Retry order and progress always refer to the input list.
+    const task = async (camera = false) => {
+      let n = 0;
+      while (!active.signal.aborted) {
+        const i = camera && n < large.length ? large[n++] : light[next++];
+        if (i === undefined) return;
+        const { file } = queue[i];
+        let percent = 0,
+          step = "Preparing";
+        const emit = () => update((s) => ({ ...s, [i]: { percent, step } }));
+        emit();
+        try {
+          const outcome = await addFile(
+            file,
+            album.id,
+            by.trim() || (guest ? "Guest" : "Me"),
+            undefined,
+            guest,
+            (v) => {
+              percent = v;
+              emit();
+            },
+            {
+              signal: active.signal,
+              claimed,
+              status: (s) => {
+                step = s;
+                emit();
+              },
+            },
+          );
+          out[i] = outcome || "Added";
+        } catch (e) {
+          if (active.signal.aborted) return;
+          out[i] =
+            e instanceof DOMException
+              ? cloud
+                ? "Connection lost. Retry this file."
+                : "Storage unavailable or full"
+              : e instanceof Error
+                ? e.message
+                : "Could not save file";
+        }
+        mark([...out]);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: concurrency }, (_, index) => task(index === 0)),
+    );
+    controller.current = null;
+    stage(active.signal.aborted && out.some((s) => !s) ? "paused" : "done");
     await refresh(true);
-    stage("done");
   }
   const title = done
     ? "Added " + succeeded + " of " + count
     : "Add photos & videos";
-  const canChoose = !busy && !done;
+  const canChoose = phase === "choose";
   const remaining = Math.max(0, limit - (album.reserved ?? used));
   return (
     <Dialog
@@ -256,12 +337,14 @@ export function UploadForm({
           <div className="queueLabel">
             <span aria-live="polite">
               {busy
-                ? "Adding " + results.length + " of " + count
+                ? "Adding " + finished + " of " + count
                 : done
                   ? succeeded === count
                     ? "All files added"
                     : count - succeeded + " skipped"
-                  : count + " selected"}{" "}
+                  : paused
+                    ? "Paused · " + finished + " of " + count
+                    : count + " selected"}{" "}
               <small>· {bytes(total)}</small>
             </span>
             {canChoose && (
@@ -272,9 +355,9 @@ export function UploadForm({
             )}
           </div>
           <div className="queueTray">
-            {queue.map(({ id, file }, i) => {
+            {queue.slice(0, limitRows).map(({ id, file }, i) => {
               const result = results[i],
-                failed = result && result !== "Added";
+                failed = result && !saved(result);
               return (
                 <div
                   key={id}
@@ -287,10 +370,11 @@ export function UploadForm({
                     <b title={file.name}>{file.name}</b>
                     <small>
                       {result ||
-                        (cloud && busy && i === results.length
-                          ? percent
-                            ? percent + "%"
-                            : "Preparing…"
+                        (cloud && (busy || paused) && updates[i]
+                          ? (paused ? "Paused" : updates[i].step) +
+                            (updates[i].percent
+                              ? " · " + updates[i].percent + "%"
+                              : "")
                           : bytes(file.size))}
                     </small>
                   </span>
@@ -314,19 +398,29 @@ export function UploadForm({
                 </div>
               );
             })}
+            {limitRows < count && (
+              <button
+                className="underline"
+                onClick={() => showRows((n) => n + 50)}
+              >
+                Show {Math.min(50, count - limitRows)} more
+              </button>
+            )}
           </div>
-          {busy && (
+          {(busy || paused) && (
             <progress
               aria-label="Files processed"
-              max={count}
-              value={results.length + percent / 100}
+              max={Math.max(total, 1)}
+              value={Math.min(completed, Math.max(total, 1))}
             />
           )}
           {cloud && done && succeeded !== count && (
             <button
               className="underline"
               onClick={() => {
-                set(queue.filter((_, i) => results[i] !== "Added"));
+                set(queue.filter((_, i) => !saved(results[i])));
+                update({});
+                showRows(50);
                 mark([]);
                 stage("choose");
               }}
@@ -340,13 +434,35 @@ export function UploadForm({
               be skipped.
             </p>
           )}
+          {paused && (
+            <p className="transferNote">
+              You can close this window. Choose the same files here within 24
+              hours to continue.
+            </p>
+          )}
           <button
             className="sheetAction"
-            disabled={busy}
+            disabled={busy && !cloud}
             data-dismiss-sheet={done ? "" : undefined}
-            onClick={done ? undefined : submit}
+            onClick={
+              done
+                ? undefined
+                : busy
+                  ? () => controller.current?.abort()
+                  : submit
+            }
           >
-            {busy ? (
+            {paused ? (
+              <>
+                <Play />
+                Resume upload
+              </>
+            ) : busy && cloud ? (
+              <>
+                <Pause />
+                Pause upload
+              </>
+            ) : busy ? (
               "Adding files…"
             ) : done ? (
               <>
@@ -363,7 +479,13 @@ export function UploadForm({
         </>
       )}
       <footer className="importInfo">
-        {!count && <small>JPG, PNG, WebP, AVIF, GIF, MP4, MOV, WebM</small>}
+        {!count && (
+          <small>
+            {cloud
+              ? "Photos, HEIC, RAW, MP4, MOV, WebM & MKV"
+              : "JPG, PNG, WebP, AVIF, GIF, MP4, MOV, WebM"}
+          </small>
+        )}
         <span title="Files in Trash count toward the 1 GB album limit">
           <Monitor />
           {cloud && guest ? (

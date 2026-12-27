@@ -21,3 +21,4 @@ secrets.json
 *.tfstate*
 *.pfx
 *.p12
+/public/codecs/

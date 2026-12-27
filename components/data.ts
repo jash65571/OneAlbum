@@ -132,6 +132,18 @@ export const questions = [
         ],
       ]
     : []),
+  ...(cloud
+    ? ([
+        [
+          "How do I find similar photos?",
+          "Open Search in the gallery and choose Similar. Review the groups before moving anything to Trash. The visual comparison uses previews and can miss matches. Identical originals in the same album are skipped. Search also finds camera models, capture dates and your private notes.",
+        ],
+        [
+          "How do I pause a transfer?",
+          "Choose Pause upload to stop the queue. Resume it in the same window or select the original files again on this device within 24 hours. A large download may ask where to save the file. Keep the tab open until it finishes.",
+        ],
+      ] as [string, string][])
+    : []),
   [
     "How do I collect photos from guests?",
     cloud
@@ -145,7 +157,7 @@ export const questions = [
   [
     "Where are my photos saved?",
     cloud
-      ? "Private Backblaze B2 storage holds your originals. Cloudflare stores smaller previews and album details. Sign in with your passkey on another device. Keep your own backup of important files."
+      ? "Backblaze B2 holds your originals. Cloudflare stores a second private copy, previews and album details. Check backup status in Settings. Sign in with your passkey on another device. Keep your own backup of important files."
       : "AlbumDays stores originals in your browser on this device. Clearing site data, leaving private browsing, or running out of browser storage can remove them. Keep your own backup and use Download all to export a ZIP.",
   ],
   [
@@ -161,7 +173,7 @@ export const questions = [
   [
     "Which files can I add?",
     cloud
-      ? "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV. Playback depends on the browser and codec. Up to 1 GB per album and 2 GB per account, including Trash and pending transfers. If interrupted, reselect the same file on this device within 24 hours to resume."
+      ? "Choose JPEG, PNG, WebP, GIF, AVIF, BMP, HEIC, HEIF, camera RAW, MP4, WebM, MKV or MOV. Preview and playback depend on the device and codec. Originals are kept even when a preview fails. Open File details on another device to rebuild a missing preview. Up to 1 GB per album and 2 GB per account, including Trash and pending transfers. If interrupted, reselect the same file on this device within 24 hours to resume."
       : "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV files. Playback depends on your browser and the video codec. AlbumDays allows up to 1 GB per album, subject to available device space.",
   ],
   [

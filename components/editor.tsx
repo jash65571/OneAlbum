@@ -171,12 +171,13 @@ export function AlbumForm({
     [err, fail] = useState(""),
     [panel, open] = useState(""),
     [file, choose] = useState<File>(),
+    [proof, setProof] = useState<Blob>(),
     [decoding, decode] = useState(false),
     [over, drag] = useState(false);
   const input = useRef<HTMLInputElement>(null),
     title = useRef<HTMLTextAreaElement>(null),
     object = useRef<HTMLDivElement>(null);
-  const src = useSource(file);
+  const src = useSource(file ? proof || file : undefined);
   const items = media.filter((m) => m.album === a.id);
   const selected = coverItem(a, items);
   const update = (patch: Partial<Album>) => {
@@ -229,9 +230,20 @@ export function AlbumForm({
       };
       try {
         await decodeCover(f);
+        setProof(undefined);
       } catch {
-        f = await copyPhoto(f);
-        await decodeCover(f);
+        if (
+          cloud &&
+          ["image/x-raw", "image/heic", "image/heif"].includes(f.type)
+        ) {
+          const p = await (await import("./previews")).previews(f);
+          if (p.failed) throw Error("Cannot preview cover.");
+          setProof(p.bytes.slice(p.length, undefined, "image/jpeg"));
+        } else {
+          f = await copyPhoto(f);
+          await decodeCover(f);
+          setProof(undefined);
+        }
       }
       choose(f);
       update({ cover: undefined, print: undefined });
@@ -387,7 +399,12 @@ export function AlbumForm({
             ref={input}
             type="file"
             hidden
-            accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+            accept={
+              "image/jpeg,image/png,image/webp,image/avif,image/gif" +
+              (cloud
+                ? ",image/bmp,.heic,.heif,.hif,.dng,.arw,.cr2,.cr3,.nef,.nrw,.orf,.rw2,.raf,.pef,.srw"
+                : "")
+            }
             onChange={(e) => pick(e.target.files?.[0])}
           />
           <button

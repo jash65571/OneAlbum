@@ -26,13 +26,14 @@ Use Node 24 and `npm ci`. Use `npm run dev` at `http://localhost:3000/OneAlbum/`
 
 The cloud build uses `npm run cloud:check`, `npm run cloud:test`, `npm run cloud:build` and `npm run cloud:dry`. Install Chromium with `npx playwright install chromium` on Linux. The tests use real WebAuthn ceremonies with isolated virtual authenticators, local workerd and disposable D1 databases. No storage keys are needed. The cloud build targets localhost unless you supply the deployment origin. The build script packages the Next.js export and Hono Worker together. The static server alone cannot run the API.
 
-[Operations and domain migration](CLOUD.md) covers the production build, secrets, rollback and access.
+[Operations and domain migration](CLOUD.md) covers the production build, secrets, rollback and access. See [media operations](MEDIA.md) for limits, recovery, diagnostics, decoder support and reproducible benchmarks.
 
 ## Using AlbumDays
 
 - Create an account with a passkey. Save a single-use recovery code under Settings. Anyone holding it can take over your library. Recovery replaces previous passkeys, ends other sessions and consumes that code.
 - Customize album covers with a photograph, solid colors or gradients. Group albums into private circles. The timeline groups files by date. Press Ctrl K or Command K for search and shortcuts.
 - Share a collection link for uploads or a view link for downloads. Display names identify contributions but do not authenticate guests. Use Manage uploads to pause contributions. Reset guest links to revoke all links for an album. Download any of eight QR styles as PNG or SVG or print on A4 or Letter.
+- Upload a queue, pause, and resume from this device. For interrupted uploads reselect the same files within 24 hours. On the cloud site, open File details to save private searchable notes or rebuild a missing preview. Similar groups are suggestions. Review them before moving a selection to Trash.
 - Drag, hold and slide, Shift-click or select a day to manage batches. Filter by contributor, filename, favorites or media type. The library uses compact layouts for large groups. ZIP archives use indexed filenames and keep original file contents.
 - Restore an album without restoring earlier individual deletions. Trash, unfinished files and queued permanent deletions count toward storage until cleanup succeeds.
 - To bring across an earlier library, open the export link above in its original browser profile. Save the private `.albumdays` backup. Sign in to the cloud app, open Settings, select Choose backup and review the import. Keep the source until you verify the originals and Trash. Issue new cloud QR invitations. Old GitHub links retain their original behavior.

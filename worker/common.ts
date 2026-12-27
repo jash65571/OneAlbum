@@ -75,6 +75,7 @@ export async function rate(
   count: number,
   seconds = 60,
   scope?: string,
+  units = 1,
 ) {
   const now = Date.now(),
     ends = (Math.floor(now / (seconds * 1000)) + 1) * seconds * 1000;
@@ -82,11 +83,13 @@ export async function rate(
   const key = await hash([c.env.BETTER_AUTH_SECRET, group, ip, ends].join(":"));
   const hit = await sql(
     c.env,
-    "INSERT INTO limits(id,requests,ends) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET requests=requests+1 WHERE requests<? RETURNING requests",
+    "INSERT INTO limits(id,requests,ends) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET requests=requests+excluded.requests WHERE requests+excluded.requests<=? RETURNING requests",
     key,
+    units,
     ends,
     count,
   ).first();
+  if (!hit) c.header("Retry-After", String(Math.ceil((ends - now) / 1000)));
   check(hit, "Please wait a moment before trying again.", 429);
 }
 export function changed(r: D1Result) {

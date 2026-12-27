@@ -10,13 +10,30 @@ import {
   random,
   uid,
   label,
-  stale,
   type Bindings,
   type Ctx,
   Fault,
 } from "./common";
 import { b2, erase, finishParts, head, startParts, storageOk } from "./b2";
-const chunk = 8 * 1024 * 1024;
+import {
+  chunk,
+  savePart,
+  finishMirror,
+  removeCopies,
+  deliver,
+  type Part,
+} from "./mirror";
+const infoSchema = z.object({
+  width: z.int().positive().max(200000).optional(),
+  height: z.int().positive().max(200000).optional(),
+  seconds: z.number().nonnegative().max(604800).optional(),
+  captured: z.iso.date().optional(),
+  camera: label(90).optional(),
+  fingerprint: z
+    .string()
+    .regex(/^[a-f0-9]{22}$/)
+    .optional(),
+});
 const hex = z.string().regex(/^[0-9a-f]{64}$/);
 const mime = z.enum([
   "image/jpeg",
@@ -24,6 +41,11 @@ const mime = z.enum([
   "image/gif",
   "image/webp",
   "image/avif",
+  "image/heic",
+  "image/heif",
+  "image/x-raw",
+  "image/bmp",
+  "video/x-matroska",
   "video/quicktime",
   "video/mp4",
   "video/webm",
@@ -36,6 +58,9 @@ const draft = z.object({
   by: label(80),
   digest: hex,
   secret: uid,
+  info: infoSchema.optional(),
+  failed: z.boolean().default(false),
+  playback: z.int().min(0).max(chunk).default(0),
   previewSize: z.int().positive().max(2500000),
   legacy: z
     .object({
@@ -49,6 +74,11 @@ const draft = z.object({
     .optional(),
 });
 type FileRow = {
+  mirror: string | null;
+  mirrored: number;
+  playback: number;
+  playable: number;
+  failed: number;
   id: string;
   by: string;
   owner: string;
@@ -70,7 +100,7 @@ type FileRow = {
   trashedAt: number | null;
   imported: string | null;
 };
-type Part = { hash: string; etag: string };
+
 const now = () => Date.now();
 const expiry = () => now() + 86400000;
 const invalid = "This upload has expired or was canceled.";
@@ -102,6 +132,21 @@ function matches(type: string, bytes: ArrayBuffer) {
       return /^GIF8[79]a/.test(s);
     case "image/webp":
       return s.startsWith("RIFF") && s.slice(8, 12) === "WEBP";
+    case "image/heic":
+    case "image/heif":
+      return (
+        s.slice(4, 8) === "ftyp" &&
+        /heic|heix|hevc|hevx|heim|heis|mif1|msf1/.test(s)
+      );
+    case "image/x-raw":
+      return (
+        /^(?:II\x2a\x00|MM\x00\x2a|IIRO|IIRS|IIU\x00|FUJIFILMCCD-RAW)/.test(
+          s,
+        ) || s.slice(4, 12) === "ftypcrx "
+      );
+    case "image/bmp":
+      return s.startsWith("BM") && h.length >= 26;
+    case "video/x-matroska":
     case "video/webm":
       return s.startsWith("\x1a\x45\xdf\xa3");
     case "image/avif":
@@ -136,6 +181,18 @@ transfers.post("/uploads", async (c) => {
     env = c.env;
   uploading(c, a.album);
   check(!g || !a.legacy, "Import requires an owner.", 403);
+  check(
+    (!a.failed || a.previewSize === 1) &&
+      (!a.playback || a.type.startsWith("video/")),
+    "Invalid media details.",
+  );
+  check(
+    !/[\\/\u202a-\u202e\u2066-\u2069]/.test(a.name) &&
+      !/\.(?:bat|cmd|exe|com|scr|htm[l]?|hta|js|jse|svg|vbs|ps1|msi|lnk|url|app|sh|jar|php|dll|pif|reg|desktop|scf|cpl|iso|dmg|apk|wsf|xhtml)[. ]*$/i.test(
+        a.name,
+      ),
+    "Rename this file before uploading.",
+  );
   await rate(c, "files", 120, 60);
   const parent = await sql(
     env,
@@ -169,10 +226,15 @@ transfers.post("/uploads", async (c) => {
       same &&
       prior.expiry > now() &&
       prior.size === a.size &&
-      prior.type === a.type &&
-      prior.previewSize === a.previewSize
-    )
-      return c.json({ id: prior.id, next: JSON.parse(prior.parts).length });
+      prior.type === a.type
+    ) {
+      return c.json({
+        id: prior.id,
+        next: JSON.parse(prior.parts).length,
+        playable: !!prior.playable,
+        playback: prior.playback,
+      });
+    }
     if (!g && prior.state === "pending")
       throw new Fault(
         409,
@@ -190,8 +252,8 @@ transfers.post("/uploads", async (c) => {
     m = a.legacy;
   await sql(
     env,
-    `INSERT INTO media (id,owner,album,name,type,size,previewSize,by,source,date,favorite,trashedAt,digest,epoch,secret,expiry,imported)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO media (id,owner,album,name,type,size,previewSize,by,source,date,favorite,trashedAt,digest,epoch,secret,expiry,imported,info,failed,playback)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     id,
     owner,
     a.album,
@@ -209,6 +271,9 @@ transfers.post("/uploads", async (c) => {
     secret,
     expiry(),
     m?.id ?? null,
+    JSON.stringify(a.info || {}),
+    +a.failed,
+    a.playback,
   ).run();
   return c.json({ id, next: 0 });
 });
@@ -236,6 +301,8 @@ async function lock(c: Ctx, action: (f: FileRow) => Promise<Response>) {
     now(),
     now(),
   ).first<FileRow>();
+  if (!locked && f.state === "pending" && f.lease > now())
+    c.header("Retry-After", "2");
   check(locked, "This upload is busy, expired or paused. Retry shortly.", 409);
   try {
     return await action(locked);
@@ -279,11 +346,12 @@ transfers.put("/uploads/:id/part/:part", async (c) =>
     const bytes = await data(c, Math.min(f.size - index * chunk, chunk));
     check((await hash(bytes)) === digest, "File changed. Select it again.");
     check(
-      index > 0 || matches(f.type, bytes),
+      index > 0 || (bytes.byteLength >= 14 && matches(f.type, bytes)),
       "File type does not match its contents.",
       415,
     );
     const multi = f.size > chunk;
+    const copy = await savePart(c, f, index, bytes, digest);
     if (multi && !f.upload) {
       f.upload = await startParts(env, f, f.type);
       await sql(
@@ -308,15 +376,45 @@ transfers.put("/uploads/:id/part/:part", async (c) =>
       "Missing storage receipt.",
       503,
     );
-    parts.push({ etag, hash: digest });
-    await sql(
-      env,
-      "UPDATE media SET parts=?,expiry=? WHERE id=?",
-      JSON.stringify(parts),
-      expiry(),
-      f.id,
-    ).run();
+    parts.push({ etag, hash: digest, copy });
+    changed(
+      await sql(
+        env,
+        "UPDATE media SET parts=?,expiry=? WHERE id=? AND lease=? AND state='pending'",
+        JSON.stringify(parts),
+        expiry(),
+        f.id,
+        f.lease,
+      ).run(),
+    );
     return c.json({ next: parts.length });
+  }),
+);
+transfers.put("/uploads/:id/playback", async (c) =>
+  lock(c, async (f) => {
+    check(
+      f.playback > 0 &&
+        f.type.startsWith("video/") &&
+        JSON.parse(f.parts).length === Math.ceil(f.size / chunk),
+      "Playback unavailable.",
+    );
+    if (!f.playable) {
+      const bytes = await data(c, f.playback);
+      check(matches("video/mp4", bytes), "Invalid video copy.", 415);
+      await rate(c, "playback-writes", 1000, 86400, "project");
+      await c.env.PREVIEWS.put(f.id + "/playback", bytes, {
+        httpMetadata: { contentType: "video/mp4" },
+      });
+      changed(
+        await sql(
+          c.env,
+          "UPDATE media SET playable=1 WHERE id=? AND lease=? AND state='pending'",
+          f.id,
+          f.lease,
+        ).run(),
+      );
+    }
+    return c.json({ ok: true });
   }),
 );
 transfers.put("/uploads/:id/finish", async (c) =>
@@ -328,45 +426,90 @@ transfers.put("/uploads/:id/finish", async (c) =>
         (await hash(parts.map((p) => p.hash).join(""))) === f.digest,
       "Some parts are missing. Select the original and retry.",
     );
-    const bytes = await data(c, f.previewSize),
+    const size = Number(c.req.header("Content-Length"));
+    check(size > 0 && size <= 2500000, "Invalid preview.");
+    const failed = size === 1;
+    check(
+      !failed || f.failed,
+      "Select the original on a device that can preview it.",
+    );
+    const bytes = await data(c, size),
       cut = Number(c.req.header("X-Thumb-Length"));
-    check(
-      Number.isInteger(cut) &&
-        cut > 0 &&
-        cut < bytes.byteLength &&
-        cut <= 500000,
-      "Invalid preview.",
-    );
-    const thumb = bytes.slice(0, cut),
-      preview = bytes.slice(cut);
-    check(
-      [thumb, preview].every((b) => matches("image/jpeg", b)),
-      "Invalid preview.",
-      415,
-    );
+    if (!failed) {
+      check(
+        Number.isInteger(cut) &&
+          cut > 0 &&
+          cut < bytes.byteLength &&
+          cut <= 500000,
+        "Invalid preview.",
+      );
+      check(
+        [bytes.slice(0, cut), bytes.slice(cut)].every(
+          (b) =>
+            matches("image/jpeg", b) &&
+            new Uint8Array(b).at(-2) === 255 &&
+            new Uint8Array(b).at(-1) === 217,
+        ),
+        "Invalid preview.",
+        415,
+      );
+    }
+    if (size !== f.previewSize)
+      changed(
+        await sql(
+          env,
+          "UPDATE media SET previewSize=?,failed=? WHERE id=? AND lease=? AND state='pending'",
+          size,
+          +failed,
+          f.id,
+          f.lease,
+        ).run(),
+      );
+    const mirrored = await finishMirror(env, f, parts);
     let stored = await head(env, f);
     if (f.upload && !stored) {
-      await finishParts(
-        env,
-        f,
-        parts.map((p) => p.etag),
-      );
-      stored = await head(env, f);
+      // B2 may commit a completed multipart upload before the response reaches
+      // the edge. Check for the durable receipt before asking for a retry.
+      try {
+        await finishParts(
+          env,
+          f,
+          parts.map((p) => p.etag),
+        );
+      } catch (e) {
+        stored = await head(env, f);
+        if (!stored) throw e;
+      }
+      stored ||= await head(env, f);
+      if (!stored) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        stored = await head(env, f);
+      }
     }
     check(
       stored && stored.size === f.size,
       "Could not verify the original. Retry shortly.",
       503,
     );
-    await rate(c, "preview-writes", 5000, 86400, "project");
-    const opts = { httpMetadata: { contentType: "image/jpeg" } };
-    await Promise.all([
-      env.PREVIEWS.put(f.id + "/thumb", thumb, opts),
-      env.PREVIEWS.put(f.id + "/preview", preview, opts),
-    ]);
+    if (!failed) {
+      const thumb = bytes.slice(0, cut),
+        preview = bytes.slice(cut);
+      await rate(c, "preview-writes", 5000, 86400, "project");
+      const opts = { httpMetadata: { contentType: "image/jpeg" } };
+      const puts = await Promise.allSettled([
+        env.PREVIEWS.put(f.id + "/thumb", thumb, opts),
+        env.PREVIEWS.put(f.id + "/preview", preview, opts),
+      ]);
+      check(
+        puts.every((p) => p.status === "fulfilled"),
+        "Preview storage unavailable.",
+        503,
+      );
+    } else console.warn({ event: "original_without_preview" });
     const r = await sql(
       env,
-      "UPDATE media SET state='ready',versionId=?,upload=NULL,parts='[]',expiry=0 WHERE id=? AND lease=? AND state='pending'",
+      "UPDATE media SET state='ready',mirrored=?,mirror=NULL,versionId=?,upload=NULL,parts='[]',expiry=0 WHERE id=? AND lease=? AND state='pending'",
+      mirrored,
       stored.version,
       f.id,
       f.lease,
@@ -375,9 +518,91 @@ transfers.put("/uploads/:id/finish", async (c) =>
     return c.json({ done: true, id: f.id });
   }),
 );
+// A host with a compatible decoder can regenerate a failed derivative.
+transfers.put("/files/:id/repair", async (c) => {
+  check(!c.var.guest, "Only the host can repair previews.", 403);
+  const id = uid.parse(c.req.param("id")),
+    size = Number(c.req.header("Content-Length")),
+    cut = Number(c.req.header("X-Thumb-Length"));
+  check(
+    size > 0 &&
+      size <= 2500000 &&
+      Number.isInteger(cut) &&
+      cut > 0 &&
+      cut < size &&
+      cut <= 500000,
+    "Invalid preview.",
+  );
+  const bytes = await data(c, size),
+    thumb = bytes.slice(0, cut),
+    preview = bytes.slice(cut);
+  check(
+    [thumb, preview].every(
+      (b) =>
+        matches("image/jpeg", b) &&
+        new Uint8Array(b).at(-2) === 255 &&
+        new Uint8Array(b).at(-1) === 217,
+    ),
+    "Invalid preview.",
+    415,
+  );
+  let info;
+  try {
+    info = infoSchema.parse(
+      JSON.parse(decodeURIComponent(c.req.header("X-Media-Info") || "{}")),
+    );
+  } catch {
+    throw new Fault(400, "Invalid preview details.");
+  }
+  await rate(c, "preview-writes", 5000, 86400, "project");
+  const lease = now() + 300000;
+  changed(
+    await sql(
+      c.env,
+      "UPDATE media SET lease=?,previewSize=? WHERE id=? AND owner=? AND state='ready' AND lease<? AND failed=1",
+      lease,
+      size,
+      id,
+      c.var.owner,
+      now(),
+    ).run(),
+  );
+  try {
+    const opts = { httpMetadata: { contentType: "image/jpeg" } };
+    const puts = await Promise.allSettled([
+      c.env.PREVIEWS.put(id + "/thumb", thumb, opts),
+      c.env.PREVIEWS.put(id + "/preview", preview, opts),
+    ]);
+    check(
+      puts.every((p) => p.status === "fulfilled"),
+      "Preview storage unavailable.",
+      503,
+    );
+    changed(
+      await sql(
+        c.env,
+        "UPDATE media SET info=?,failed=0,edits=edits+1 WHERE id=? AND owner=? AND state='ready' AND lease=?",
+        JSON.stringify(info),
+        id,
+        c.var.owner,
+        lease,
+      ).run(),
+    );
+    return c.json({ ok: true });
+  } finally {
+    await sql(
+      c.env,
+      "UPDATE media SET lease=0 WHERE id=? AND lease=?",
+      id,
+      lease,
+    ).run();
+  }
+});
 transfers.get("/files/:id/:size", async (c) => {
   const id = uid.parse(c.req.param("id")),
-    size = z.enum(["original", "thumb", "preview"]).parse(c.req.param("size"));
+    size = z
+      .enum(["original", "thumb", "preview", "playback"])
+      .parse(c.req.param("size"));
   const f = await existing(c, id),
     g = c.var.guest;
   check(f && f.state === "ready", "File unavailable.", 404);
@@ -395,46 +620,15 @@ transfers.get("/files/:id/:size", async (c) => {
     "Content-Security-Policy": "default-src 'none'; sandbox",
     "Cross-Origin-Resource-Policy": "same-origin",
   });
-  if (size !== "original") {
+  if (size === "thumb" || size === "preview") {
+    check(!f.failed, "Preview unavailable.", 404);
     await rate(c, "preview-reads", 60000, 86400, "project");
     const item = await c.env.PREVIEWS.get(id + "/" + size);
     check(item, "Preview unavailable.", 404);
     headers.set("Content-Type", "image/jpeg");
     return new Response(item.body, { headers });
   }
-  await rate(c, "originals", 240);
-  const range = c.req.header("Range");
-  if (range) check(/^bytes=\d{1,12}-\d{0,12}$/.test(range), "Invalid range.");
-  const r = await b2(
-    c.env,
-    f,
-    "GET",
-    { versionId: f.versionId! },
-    undefined,
-    range ? { Range: range } : {},
-  );
-  if (r.status === 416)
-    return new Response(null, {
-      status: 416,
-      headers: { "Content-Range": "bytes */" + f.size },
-    });
-  storageOk(r);
-  headers.set("Accept-Ranges", "bytes");
-  headers.set("Content-Type", f.type);
-  headers.set(
-    "Content-Disposition",
-    "attachment; filename*=UTF-8''" +
-      encodeURIComponent(f.name).replace(/'/g, "%27"),
-  );
-  for (const h of ["Content-Length", "Content-Range"])
-    if (r.headers.has(h)) headers.set(h, r.headers.get(h)!);
-  if (!range)
-    check(
-      Number(r.headers.get("Content-Length")) === f.size,
-      "Incomplete original.",
-      503,
-    );
-  return new Response(r.body, { headers, status: r.status });
+  return deliver(c, f, headers, size === "playback");
 });
 export async function collect(env: Env, owner?: string) {
   const time = now();
@@ -480,11 +674,12 @@ export async function collect(env: Env, owner?: string) {
     if (!f) continue;
     try {
       await erase(env, f);
-      await env.PREVIEWS.delete([id + "/thumb", id + "/preview"]);
+      await removeCopies(env, f);
       await sql(
         env,
-        "DELETE FROM media WHERE id=? AND state='purge'",
+        "DELETE FROM media WHERE id=? AND state='purge' AND lease=?",
         id,
+        f.lease,
       ).run();
     } catch {
       await sql(

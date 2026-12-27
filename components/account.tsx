@@ -142,6 +142,11 @@ export function SignIn({
   );
 }
 export function AccountSettings() {
+  const media = useStore((s) => s.media),
+    trash = useStore((s) => s.trash);
+  const files = [...media, ...trash].filter((m) => m.remote);
+  const copies = files.filter((m) => m.mirrored).length;
+  const issues = files.filter((m) => m.failed).length;
   const profile = useStore((s) => s.profile);
   const [busy, run] = useState(false),
     [message, tell] = useState(""),
@@ -271,6 +276,26 @@ export function AccountSettings() {
             {bytes(profile.reserved)} of 2 GB reserved, including Trash and
             unfinished transfers. Each album holds 1 GB.
           </p>
+          {files.length > 0 && (
+            <details className="incomplete">
+              <summary>
+                Original backups · {copies} of {files.length}
+              </summary>
+              <p>
+                {copies === files.length
+                  ? "All published originals have a second private copy."
+                  : "The next storage checks will retry missing copies."}{" "}
+                Permanent deletion removes both copies. Keep your own downloads
+                too.
+              </p>
+              {issues > 0 && (
+                <p>
+                  {issues} without a preview. Open the file on another device to
+                  try creating one.
+                </p>
+              )}
+            </details>
+          )}
           {profile.pending.length > 0 && (
             <details className="incomplete">
               <summary>Unfinished uploads</summary>

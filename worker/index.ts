@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { accounts, identify } from "./auth";
 import { library, guestAccess } from "./library";
+import { repair, auditCopies } from "./mirror";
 import { collect, transfers } from "./files";
 import { check, Fault, rate, type Bindings } from "./common";
 const app = new Hono<Bindings>();
@@ -67,7 +68,11 @@ app.route("/api/me", transfers);
 app.route("/api/g/:album/:mode", transfers);
 app.notFound((c) => c.json({ error: "Page unavailable." }, 404));
 app.onError((e, c) => {
-  if (e instanceof Fault) return c.json({ error: e.message }, e.status);
+  if (e instanceof Fault) {
+    if (e.status === 503 || e.status === 429)
+      console.warn({ event: "media_unavailable", status: e.status });
+    return c.json({ error: e.message }, e.status);
+  }
   if (e instanceof z.ZodError)
     return c.json({ error: "Check the details and try again." }, 400);
   if (/_limit|library_full/.test(e.message))
@@ -92,5 +97,9 @@ app.onError((e, c) => {
 });
 export default {
   fetch: app.fetch,
-  scheduled: async (_event: ScheduledController, env: Env) => collect(env),
+  scheduled: async (_event: ScheduledController, env: Env) => {
+    await collect(env);
+    await repair(env);
+    await auditCopies(env);
+  },
 } satisfies ExportedHandler<Env>;

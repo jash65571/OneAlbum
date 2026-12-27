@@ -20,7 +20,22 @@ export type Album = {
   place?: string;
   sample?: boolean;
 };
+export type MediaInfo = {
+  width?: number;
+  height?: number;
+  seconds?: number;
+  captured?: string;
+  camera?: string;
+  fingerprint?: string;
+};
 export type Media = {
+  info?: MediaInfo;
+  digest?: string;
+  failed?: boolean;
+  playable?: boolean;
+  mirrored?: boolean;
+  note?: string;
+  edits?: number;
   trashedAt?: number;
   source?: "guest" | "library";
   id: string;
@@ -133,9 +148,17 @@ export function select(
     (m) =>
       (filter === "All" ||
         (filter === "Favorites" ? m.favorite : kind(m) === filter)) &&
-      [m.name, m.alt, m.by, albums?.get(m.album)?.name].some((t) =>
-        t?.toLowerCase().includes(term),
-      ),
+      [
+        m.name,
+        m.alt,
+        m.by,
+        m.type,
+        m.info?.camera,
+        m.info?.captured,
+        m.note,
+        albums?.get(m.album)?.name,
+        albums?.get(m.album)?.place,
+      ].some((t) => t?.toLowerCase().includes(term)),
   );
 }
 export function safe(name: string) {
@@ -193,18 +216,47 @@ const fileTypes = new Map([
   ["mp4", "video/mp4"],
   ["webm", "video/webm"],
   ["mov", "video/quicktime"],
+  ["m4v", "video/mp4"],
+  ["mkv", "video/x-matroska"],
+  ["bmp", "image/bmp"],
+  ["heic", "image/heic"],
+  ["heif", "image/heif"],
+  ["hif", "image/heif"],
+  ["jfif", "image/jpeg"],
+  ...[
+    "dng",
+    "arw",
+    "cr2",
+    "cr3",
+    "nef",
+    "nrw",
+    "orf",
+    "rw2",
+    "raf",
+    "pef",
+    "srw",
+  ].map((x) => [x, "image/x-raw"] as const),
 ]);
 export function typedFile(file: File) {
-  if (file.type && file.type !== "application/octet-stream") return file;
   const suffix = file.name.match(/\.([a-z0-9]+)$/i)?.[1];
   const type = suffix && fileTypes.get(suffix.toLowerCase());
+  if (
+    file.type &&
+    file.type !== "application/octet-stream" &&
+    !(
+      (type === "image/x-raw" && file.type.startsWith("image/")) ||
+      (type === "video/mp4" && file.type === "video/x-m4v") ||
+      (type === "image/jpeg" && file.type === "image/pjpeg")
+    )
+  )
+    return file;
   return type
     ? new File([file], file.name, { type, lastModified: file.lastModified })
     : file;
 }
 export function validate(f: File, total: number) {
   if (
-    !/^(image\/(jpeg|png|webp|gif|avif)|video\/(mp4|quicktime|webm))$/.test(
+    !/^(image\/(jpeg|png|webp|gif|avif|heic|heif|x-raw|bmp)|video\/(mp4|quicktime|webm|x-matroska))$/.test(
       f.type,
     )
   )

@@ -31,7 +31,7 @@ const details = [
   [
     "Where are files stored?",
     cloud
-      ? "We keep originals in private Backblaze B2 storage and previews in Cloudflare R2. Download originals at any time while available. Keep your own backups."
+      ? "We keep originals in private Backblaze B2 storage and a second copy with previews in Cloudflare R2. Download originals at any time while available. Keep your own backups."
       : "Albums stay in this browser on this device. There is no cloud backup or automatic sync. Download the originals before you clear site data or switch devices.",
   ],
 ];

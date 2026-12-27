@@ -61,7 +61,7 @@ const profile = z.object({
 const role = z.enum(["view", "upload"]);
 const accessSchema = z.object({ id: uid, role });
 const statusFields =
-  "id,name,type,album,by,size,source,date,trashedAt,favorite";
+  "id,name,type,album,by,size,source,date,trashedAt,favorite,info,mirrored,playable,failed,edits,note,digest";
 const withoutNull = <T extends object>(row: T) =>
   Object.fromEntries(Object.entries(row).filter(([, x]) => x !== null));
 const verify = (c: Ctx, q: string, ...args: (string | number | null)[]) =>
@@ -198,21 +198,43 @@ library.post("/me/import-finish", async (c) => {
   );
   return c.json({ ok: true });
 });
-async function mediaPage(c: Ctx, guest?: Guest) {
+async function mediaPage(
+  c: Ctx,
+  guest?: Guest,
+  since?: number,
+): Promise<{
+  media: Record<string, unknown>[];
+  next: unknown;
+  delta?: boolean;
+}> {
   const after = c.req.query("after") || "";
   if (after) uid.parse(after);
-  const rows = await sql(
-    c.env,
-    "SELECT " +
-      statusFields +
-      " FROM media WHERE " +
-      (guest ? "album=? AND trashedAt IS NULL" : "owner=?") +
-      " AND state='ready' AND id>? ORDER BY id LIMIT ?",
-    guest?.id || c.var.owner,
-    after,
-    pageSize,
-  ).all();
+  const rows =
+    since !== undefined && !guest
+      ? await sql(
+          c.env,
+          "SELECT " +
+            statusFields +
+            " FROM media WHERE owner=? AND state='ready' AND touched>? LIMIT ?",
+          c.var.owner,
+          since,
+          pageSize,
+        ).all()
+      : await sql(
+          c.env,
+          "SELECT " +
+            statusFields +
+            " FROM media WHERE " +
+            (guest ? "album=? AND trashedAt IS NULL" : "owner=?") +
+            " AND state='ready' AND id>? ORDER BY id LIMIT ?",
+          guest?.id || c.var.owner,
+          after,
+          pageSize,
+        ).all();
+  if (since !== undefined && rows.results.length >= pageSize)
+    return mediaPage(c);
   return {
+    delta: since !== undefined || undefined,
     media: rows.results.map((r) =>
       guest
         ? {
@@ -223,8 +245,17 @@ async function mediaPage(c: Ctx, guest?: Guest) {
             date: r.date,
             by: r.by,
             name: r.name,
+            playable: !!r.playable,
+            failed: !!r.failed,
           }
-        : { ...withoutNull(r), favorite: Boolean(r.favorite) },
+        : {
+            ...withoutNull(r),
+            info: r.info ? JSON.parse(String(r.info)) : undefined,
+            favorite: Boolean(r.favorite),
+            mirrored: r.mirrored === 1,
+            playable: !!r.playable,
+            failed: !!r.failed,
+          },
     ),
     next: rows.results.length === pageSize ? rows.results.at(-1)!.id : null,
   };
@@ -239,6 +270,7 @@ library.get("/me/library", async (c) => {
       grid: user.grid,
       theme: user.theme,
       revision: user.revision,
+      lastRemoval: expression<number>`lastRemoval`,
       reserved: user.reserved,
       recovery: expression<number>`recovery IS NOT NULL`,
       likes: user.sampleLikes,
@@ -250,10 +282,20 @@ library.get("/me/library", async (c) => {
   if (c.req.query("since") === id + "." + p.revision)
     return c.json({ unchanged: true });
   if (c.req.query("after")) return c.json(await mediaPage(c));
+  const stamp = c.req.query("since");
+  const rev = Number(stamp?.slice(id.length + 1));
+  const since =
+    c.req.query("delta") === "1" &&
+    stamp === id + "." + rev &&
+    Number.isSafeInteger(rev) &&
+    rev >= p.lastRemoval &&
+    rev < p.revision
+      ? rev
+      : undefined;
   const [books, groups, files, pending] = await Promise.all([
     db.select().from(albums).where(eq(albums.owner, id)),
     db.select().from(circles).where(eq(circles.owner, id)),
-    mediaPage(c),
+    mediaPage(c, undefined, since),
     sql(
       c.env,
       "SELECT m.id,m.name,m.size,a.name AS album FROM media m JOIN albums a ON a.id=m.album WHERE m.owner=? AND m.state='pending' ORDER BY m.id LIMIT 20",
@@ -412,6 +454,31 @@ library.post("/me/remove-circle", async (c) => {
     verify(c, "changes()=1"),
     end(c),
   ]);
+  return c.json({ ok: true });
+});
+library.post("/me/details", async (c) => {
+  const { id, note, edits } = await body(
+    c,
+    z.object({
+      id: uid,
+      note: z
+        .string()
+        .trim()
+        .max(400)
+        .regex(/^[^\u0000-\u001f\u007f]*$/),
+      edits: z.int().nonnegative(),
+    }),
+  );
+  changed(
+    await sql(
+      c.env,
+      "UPDATE media SET note=?,edits=edits+1 WHERE id=? AND owner=? AND edits=? AND state='ready' AND trashedAt IS NULL AND EXISTS (SELECT 1 FROM albums WHERE id=media.album AND trashedAt IS NULL)",
+      note,
+      id,
+      c.var.owner,
+      edits,
+    ).run(),
+  );
   return c.json({ ok: true });
 });
 library.post("/me/favorites", async (c) => {
@@ -666,7 +733,7 @@ library.get("/g/:album/:mode/library", async (c) => {
   const guest = c.var.guest!;
   const a = await sql(
     c.env,
-    "SELECT id,name,date,type,cloth,print,host,uploadsPaused,(SELECT id FROM media WHERE id=albums.cover AND album=albums.id AND state='ready' AND trashedAt IS NULL) AS cover FROM albums WHERE id=? AND epoch=? AND trashedAt IS NULL",
+    "SELECT id,name,date,type,cloth,print,host,uploadsPaused,(SELECT id FROM media WHERE failed=0 AND id=albums.cover AND album=albums.id AND state='ready' AND trashedAt IS NULL) AS cover FROM albums WHERE id=? AND epoch=? AND trashedAt IS NULL",
     guest.id,
     guest.epoch,
   ).first();

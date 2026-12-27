@@ -28,11 +28,13 @@ type Snapshot = {
   media: Media[];
   next?: string;
   unchanged?: boolean;
+  delta?: boolean;
 };
 export class CloudError extends Error {
   constructor(
     message: string,
     public status: number,
+    public wait = 0,
   ) {
     super(message);
   }
@@ -41,9 +43,11 @@ export async function api<T = unknown>(
   route: string,
   payload?: unknown,
   headers: Record<string, string> = {},
+  signal?: AbortSignal,
 ): Promise<T> {
   if (!cloud) throw Error("Cloud service unavailable.");
   const binary = payload instanceof Blob;
+  const timeout = AbortSignal.timeout(binary ? 300000 : 45000);
   const r = await fetch("/api/" + route, {
     method: binary ? "PUT" : payload === undefined ? "GET" : "POST",
     cache: "no-store",
@@ -55,7 +59,11 @@ export async function api<T = unknown>(
       ...headers,
     },
     body: binary ? payload : JSON.stringify(payload),
-    signal: AbortSignal.timeout(binary ? 180000 : 45000),
+    signal: signal
+      ? typeof AbortSignal.any === "function"
+        ? AbortSignal.any([signal, timeout])
+        : signal
+      : timeout,
     keepalive: route === "me/signature",
   });
   const data = await r.json().catch(() => null);
@@ -63,6 +71,7 @@ export async function api<T = unknown>(
     throw new CloudError(
       data?.error || "Unable to reach AlbumDays. Check your connection.",
       r.status,
+      Number(r.headers.get("Retry-After")) || 0,
     );
   return data as T;
 }
@@ -79,7 +88,10 @@ let openLink = "";
 export function resetGuest() {
   openLink = "";
 }
-export async function snapshot(since: string) {
+export async function snapshot(
+  since: string,
+  previous?: { media: Media[]; trash: Media[] },
+) {
   const guest = guestPath(),
     prefix = guest || "me/";
   if (guest && location.href !== openLink) {
@@ -90,7 +102,13 @@ export async function snapshot(since: string) {
     openLink = location.href;
   }
   const data = await api<Snapshot>(
-    prefix + "library" + (since ? "?since=" + encodeURIComponent(since) : ""),
+    prefix +
+      "library" +
+      (since
+        ? "?since=" +
+          encodeURIComponent(since) +
+          (!guest && previous ? "&delta=1" : "")
+        : ""),
   );
   if (data.unchanged) return;
   while (data.next) {
@@ -105,16 +123,22 @@ export async function snapshot(since: string) {
   );
   data.albums = data.albums.filter((a) => !a.sampleRef);
   const stars = new Set(data.profile?.likes);
-  const items = data.media.map((m) => {
+  const items: Media[] = data.media.map((m) => {
     const remote = "/api/" + prefix + "files/" + m.id;
     return {
       ...m,
       album: sampleAlbums.get(m.album) || m.album,
       remote,
-      thumb: remote + "/thumb",
+      thumb: m.failed ? undefined : remote + "/thumb",
     };
   });
   if (!guest) {
+    if (data.delta && previous) {
+      const updated = new Set(items.map((m) => m.id));
+      for (const m of [...previous.media, ...previous.trash])
+        if (m.remote?.startsWith("/api/me/") && !updated.has(m.id))
+          items.push(m);
+    }
     const active = new Set(items.filter((m) => !m.trashedAt).map((m) => m.id));
     for (const book of data.albums)
       if (book.cover && !active.has(book.cover)) delete book.cover;
@@ -202,79 +226,74 @@ export async function passkey(
     );
   }
 }
-const chunk = 8388608;
-async function hash(bytes: ArrayBuffer) {
+export const chunk = 8388608;
+export async function hash(bytes: ArrayBuffer) {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), (v) =>
     v.toString(16).padStart(2, "0"),
   ).join("");
 }
-async function retry<T>(action: () => Promise<T>) {
-  for (let i = 0; ; i++)
+export type TransferControl = {
+  claimed?: Set<string>;
+  signal?: AbortSignal;
+  status?: (text: string) => void;
+};
+export function waitFor(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal?.throwIfAborted();
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", done);
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    };
+    const abort = () => {
+      reject(signal?.reason);
+      done();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener("abort", abort, { once: true });
+    if (!navigator.onLine)
+      window.addEventListener("online", done, { once: true });
+  });
+}
+export async function retry<T>(
+  action: () => Promise<T>,
+  ctrl: TransferControl = {},
+) {
+  for (let i = 0; ; i++) {
+    ctrl.signal?.throwIfAborted();
     try {
       return await action();
     } catch (e) {
-      if (i >= 2 || (e instanceof CloudError && e.status < 500)) throw e;
-      await new Promise((r) => setTimeout(r, 700 * 2 ** i));
-    }
-}
-async function previews(file: File) {
-  const el = file.type.startsWith("video/")
-    ? document.createElement("video")
-    : new Image();
-  const url = URL.createObjectURL(file);
-  try {
-    await new Promise<void>((ok, no) => {
-      const timer = setTimeout(() => no(Error("Preview timed out.")), 30000);
-      const ready = () => {
-        clearTimeout(timer);
-        ok();
-      };
-      el.onerror = () => {
-        clearTimeout(timer);
-        no(Error("Cannot open this file. Check the format."));
-      };
-      if (el instanceof HTMLVideoElement) {
-        el.muted = true;
-        el.playsInline = true;
-        el.preload = "auto";
-        el.onloadeddata = ready;
-      } else el.onload = ready;
-      el.src = url;
-    });
-    const [w, h] =
-      el instanceof HTMLVideoElement
-        ? [el.videoWidth, el.videoHeight]
-        : [el.naturalWidth, el.naturalHeight];
-    if (!w || !h) throw Error("Unable to read this file.");
-    async function render(size: number, max: number): Promise<Blob> {
-      const canvas = document.createElement("canvas"),
-        scale = Math.min(1, size / Math.max(w, h));
-      canvas.width = Math.max(1, Math.round(w * scale));
-      canvas.height = Math.max(1, Math.round(h * scale));
-      canvas.getContext("2d")!.drawImage(el, 0, 0, canvas.width, canvas.height);
-      const b = await new Promise<Blob>((ok, no) =>
-        canvas.toBlob(
-          (v) => (v ? ok(v) : no(Error("Preview failed."))),
-          "image/jpeg",
-          0.9,
-        ),
+      ctrl.signal?.throwIfAborted();
+      const http = e instanceof CloudError ? e : undefined;
+      if (
+        i >= 4 ||
+        (http &&
+          (http.wait > 65 ||
+            (http.status < 500 &&
+              http.status !== 408 &&
+              http.status !== 429 &&
+              !(http.status === 409 && http.wait))))
+      )
+        throw e;
+      const delay = http?.wait
+        ? http.wait * 1000
+        : Math.round(700 * 2 ** i + Math.random() * 350);
+      ctrl.status?.(
+        navigator.onLine
+          ? "Retrying in " + Math.ceil(delay / 1000) + "s"
+          : "Waiting for connection",
       );
-      if (b.size > max) return render(size * 0.75, max);
-      return b;
-    }
-    const thumb = await render(640, 500000),
-      preview = await render(1920, 2000000);
-    return { length: thumb.size, bytes: new Blob([thumb, preview]) };
-  } finally {
-    URL.revokeObjectURL(url);
-    if (el instanceof HTMLVideoElement) {
-      el.removeAttribute("src");
-      el.load();
+      await waitFor(navigator.onLine ? delay : 60000, ctrl.signal);
     }
   }
 }
 type Receipt = {
+  playback?: number;
+  playable?: boolean;
+  failed?: boolean;
   id: string;
   next: number;
   done?: boolean;
@@ -288,16 +307,39 @@ export async function transfer(
   guest = false,
   legacy?: Media,
   progress?: (value: number) => void,
+  ctrl: TransferControl = {},
 ) {
   validate(file, 0);
   const prefix = guest ? guestPath() : "me/";
   if (!prefix || (guest && !prefix.endsWith("/upload/")))
     throw Error("Uploads are unavailable here.");
+  const signal = ctrl.signal;
   const parts: string[] = [];
-  for (let offset = 0; offset < file.size; offset += chunk)
+  const status = (label: string) => ctrl.status?.(label);
+  status("Checking original");
+  for (let offset = 0; offset < file.size; offset += chunk) {
+    signal?.throwIfAborted();
     parts.push(await hash(await readBytes(file.slice(offset, offset + chunk))));
+    progress?.(Math.round((5 * parts.length) / Math.ceil(file.size / chunk)));
+  }
   const digest = await hash(new TextEncoder().encode(parts.join("")).buffer);
-  const p = await previews(file);
+  if (ctrl.claimed?.has(digest)) throw Error("Duplicate skipped");
+  ctrl.claimed?.add(digest);
+  status("Preparing preview");
+  signal?.throwIfAborted();
+  const p = await (await import("./previews")).previews(file);
+  signal?.throwIfAborted();
+  let copy: Blob | undefined;
+  if (
+    file.type.startsWith("video/") &&
+    p.info.seconds &&
+    p.info.seconds <= 65
+  ) {
+    status("Optimizing playback");
+    copy = await import("./convert")
+      .then((m) => m.playbackCopy(file, p.info.seconds!, signal))
+      .catch(() => undefined);
+  }
   const storageKey = "ad-resume:" + album + ":" + digest;
   let secret: string = crypto.randomUUID();
   try {
@@ -305,44 +347,84 @@ export async function transfer(
     localStorage.setItem(storageKey, secret);
   } catch {}
   const headers = { "X-Upload-Key": secret };
-  const receipt = await retry(() =>
-    api<Receipt>(prefix + "uploads", {
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      album,
-      by,
-      digest,
-      previewSize: p.bytes.size,
-      secret,
-      legacy: legacy
-        ? {
-            id: legacy.id,
-            by: legacy.by,
-            source: legacy.source || "library",
-            date: legacy.date,
-            favorite: !!legacy.favorite,
-            trashedAt: legacy.trashedAt,
-          }
-        : undefined,
-    }),
+  const receipt = await retry(
+    () =>
+      api<Receipt>(
+        prefix + "uploads",
+        {
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          album,
+          by,
+          digest,
+          previewSize: p.bytes.size,
+          info: p.info,
+          failed: p.failed,
+          playback: copy?.size || 0,
+          secret,
+          legacy: legacy
+            ? {
+                id: legacy.id,
+                by: legacy.by,
+                source: legacy.source || "library",
+                date: legacy.date,
+                favorite: !!legacy.favorite,
+                trashedAt: legacy.trashedAt,
+              }
+            : undefined,
+        },
+        {},
+        signal,
+      ),
+    ctrl,
   );
   const base = prefix + "uploads/" + receipt.id + "/";
   if (!receipt.done && !receipt.duplicate) {
     for (let i = receipt.next; i < parts.length; i++) {
-      await retry(() =>
-        api(base + "part/" + i, file.slice(i * chunk, (i + 1) * chunk), {
-          ...headers,
-          "X-Part-Hash": parts[i],
-        }),
+      status("Uploading");
+      await retry(
+        () =>
+          api(
+            base + "part/" + i,
+            file.slice(i * chunk, (i + 1) * chunk),
+            {
+              ...headers,
+              "X-Part-Hash": parts[i],
+            },
+            signal,
+          ),
+        ctrl,
       );
-      progress?.(Math.round((95 * (i + 1)) / parts.length));
+      progress?.(
+        5 + Math.round((85 * Math.min(file.size, (i + 1) * chunk)) / file.size),
+      );
     }
-    await retry(() =>
-      api(base + "finish", p.bytes, {
-        ...headers,
-        "X-Thumb-Length": String(p.length),
-      }),
+    if (
+      copy &&
+      !receipt.playable &&
+      (!receipt.playback || copy.size === receipt.playback)
+    ) {
+      status("Sending video preview");
+      try {
+        await retry(() => api(base + "playback", copy, headers, signal), ctrl);
+      } catch {
+        signal?.throwIfAborted();
+      } // Derivatives are optional. Never drop the source.
+    }
+    status("Verifying");
+    await retry(
+      () =>
+        api(
+          base + "finish",
+          p.bytes,
+          {
+            ...headers,
+            "X-Thumb-Length": String(p.length),
+          },
+          signal,
+        ),
+      ctrl,
     );
   }
   try {
@@ -350,7 +432,7 @@ export async function transfer(
   } catch {}
   if (receipt.trashed) throw Error("Already in Trash. Restore it there.");
   progress?.(100);
-  return receipt;
+  return { ...receipt, failed: p.failed };
 }
 export async function upload(
   file: File,
@@ -359,6 +441,7 @@ export async function upload(
   draft?: Album,
   guest = false,
   progress?: (value: number) => void,
+  ctrl: TransferControl = {},
 ) {
   const version = draft?.version;
   const sample = demos.find((x) => x.id === album);
@@ -367,7 +450,16 @@ export async function upload(
     album = (await ownerApi<{ id: string }>("sample", { sample: sample.id }))
       .id;
   }
-  const result = await transfer(file, album, by, guest, undefined, progress);
+  const result = await transfer(
+    file,
+    album,
+    by,
+    guest,
+    undefined,
+    progress,
+    ctrl,
+  );
   if (draft) await ownerApi("album", { ...draft, version, cover: result.id });
   else if (result.duplicate) throw Error("Duplicate skipped");
+  return result.failed ? "Original saved · No preview" : "Added";
 }

@@ -25,13 +25,15 @@ import {
 import { type Media, type Album, kind, bytes } from "./model";
 import {
   original,
-  download,
+  saveOriginal,
+  refresh,
   archive,
   like,
   deleteFiles,
   notify,
   save,
 } from "./store";
+import { api, ownerApi } from "./cloud";
 import { Dialog } from "./ui";
 import { tint, Roll, useSource } from "./print";
 import type { Finish } from "./colors";
@@ -39,6 +41,12 @@ export const Thumb = memo(function Thumb({ m }: { m: Media }) {
   const url = useSource(m.thumb);
   return (
     <>
+      {m.failed && (
+        <span className="originalOnly">
+          <Picture />
+          {m.name.split(".").at(-1)?.toUpperCase().slice(0, 8)} · Original
+        </span>
+      )}
       {(m.url || url) && (
         <img
           draggable={false}
@@ -69,18 +77,41 @@ function Full({
 }) {
   // The parent keys each frame by immutable ID. Liking it shouldn't reload a video.
   const m = useRef(file).current;
+  const network = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  const lighter = network?.saveData || /2g/.test(network?.effectiveType || "");
   const [url, set] = useState(
       m.url ||
         (m.remote &&
           m.remote +
-            (kind(m) === "Video" || m.type === "image/gif"
-              ? "/original"
-              : "/preview")),
+            (kind(m) === "Video"
+              ? m.playable
+                ? "/playback"
+                : "/original"
+              : m.type === "image/gif" && !lighter
+                ? "/original"
+                : lighter
+                  ? "/thumb"
+                  : "/preview")),
     ),
     [ready, reveal] = useState(false),
     [error, setError] = useState(false);
   const thumb = useSource(!ready ? m.thumb : undefined);
   const clip = useRef<HTMLVideoElement>(null);
+  const resume = useRef<{ time: number; playing: boolean } | null>(null);
+  const failedSource = useRef(new Set<string>());
+  const copy = url?.endsWith("/playback");
+  function switchSource(to: string) {
+    if (!m.remote) return;
+    const video = clip.current;
+    if (video && !video.error)
+      resume.current = { time: video.currentTime, playing: !video.paused };
+    reveal(false);
+    set(m.remote + to);
+  }
   useEffect(() => {
     const el = clip.current;
     if (!el || !play) return;
@@ -116,8 +147,13 @@ function Full({
       if (src) URL.revokeObjectURL(src);
     };
   }, [m, stop]);
-  if (error)
-    return <p>Can’t display this file. Download it to open on your device.</p>;
+  if (error || (m.failed && kind(m) !== "Video"))
+    return (
+      <p className="noProof">
+        This device can’t show the preview. Save the original to open it in
+        another app.
+      </p>
+    );
   return (
     <div className="mediaFrame">
       {thumb && <img className="frameProof" src={thumb} alt="" />}
@@ -126,6 +162,7 @@ function Full({
           <video
             ref={clip}
             controls
+            preload="metadata"
             playsInline
             poster={m.poster || thumb}
             aria-label={m.alt || m.name}
@@ -133,8 +170,25 @@ function Full({
             onEnded={() => {
               if (play) advance();
             }}
+            onLoadedMetadata={(e) => {
+              const saved = resume.current;
+              if (!saved) return;
+              resume.current = null;
+              e.currentTarget.currentTime = saved.time;
+              if (saved.playing) void e.currentTarget.play().catch(() => {});
+            }}
             onLoadedData={() => reveal(true)}
             onError={() => {
+              failedSource.current.add(url);
+              const other = copy ? "/original" : "/playback";
+              if (
+                m.remote &&
+                m.playable &&
+                !failedSource.current.has(m.remote + other)
+              ) {
+                switchSource(other);
+                return;
+              }
               setError(true);
               stop();
             }}
@@ -145,9 +199,36 @@ function Full({
             decoding="async"
             alt={m.alt || m.name}
             onLoad={() => reveal(true)}
-            onError={() => setError(true)}
+            onError={() => {
+              if (m.remote && url.endsWith("/preview"))
+                set(m.remote + "/thumb");
+              else setError(true);
+            }}
           />
         ))}
+      {m.remote &&
+        m.playable &&
+        kind(m) === "Video" &&
+        failedSource.current.size === 0 && (
+          <button
+            className="qualityChoice"
+            onClick={() => switchSource(copy ? "/original" : "/playback")}
+            onTouchStart={(e) => e.stopPropagation()}
+          >
+            {copy ? "Play original" : "Use smaller video"}
+          </button>
+        )}
+      {m.remote &&
+        lighter &&
+        kind(m) !== "Video" &&
+        url?.endsWith("/thumb") && (
+          <button
+            className="qualityChoice"
+            onClick={() => switchSource("/preview")}
+          >
+            Higher quality
+          </button>
+        )}
     </div>
   );
 }
@@ -215,6 +296,134 @@ export function Confirm({
     </Dialog>
   );
 }
+function Details({
+  m,
+  edit,
+  close,
+}: {
+  m: Media;
+  edit: boolean;
+  close: () => void;
+}) {
+  const [note, change] = useState(m.note || ""),
+    [status, tell] = useState(""),
+    [busy, run] = useState(false);
+  const [revision, setRevision] = useState(m.edits || 0);
+  const info = m.info;
+  async function task(repair: boolean) {
+    tell("");
+    run(true);
+    try {
+      if (repair) {
+        const source = new File([await original(m)], m.name, { type: m.type });
+        const p = await (await import("./previews")).previews(source);
+        if (p.failed) {
+          tell("This device couldn’t read that format. Try another browser.");
+          return;
+        }
+        await api("me/files/" + m.id + "/repair", p.bytes, {
+          "X-Thumb-Length": String(p.length),
+          "X-Media-Info": encodeURIComponent(JSON.stringify(p.info)),
+        });
+      } else
+        await ownerApi("details", {
+          id: m.id,
+          note: note.trim(),
+          edits: revision,
+        });
+      setRevision((v) => v + 1);
+      await refresh(true);
+      tell(repair ? "Preview restored" : "Saved");
+    } catch {
+      tell("Couldn’t save. Refresh and try again.");
+    } finally {
+      run(false);
+    }
+  }
+  return (
+    <Dialog type="mediaDetails" title="File details" close={close} busy={busy}>
+      <p>{m.name}</p>
+      <dl>
+        {[
+          [
+            "Original",
+            m.type.split("/")[1].toUpperCase() + " · " + bytes(m.size),
+          ],
+          [
+            "Dimensions",
+            info?.width && info.height
+              ? info.width + " × " + info.height
+              : undefined,
+          ],
+          [
+            "Duration",
+            info?.seconds
+              ? Math.round(info.seconds * 10) / 10 + " s"
+              : undefined,
+          ],
+          ["Captured", info?.captured],
+          ["Camera", info?.camera],
+          ["Added by", m.by],
+          ["Added", new Date(m.date).toLocaleDateString()],
+          [
+            "Backup",
+            m.mirrored === undefined
+              ? undefined
+              : m.mirrored
+                ? "Second copy saved"
+                : "Waiting for copy",
+          ],
+        ].map(([label, v]) =>
+          v ? (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{v}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      {edit && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void task(false);
+          }}
+        >
+          <label>
+            Private note
+            <input
+              type="text"
+              value={note}
+              placeholder="Add a searchable note"
+              maxLength={400}
+              onChange={(e) => {
+                change(e.target.value);
+                tell("");
+              }}
+            />
+          </label>
+          <button
+            className="pill solid"
+            disabled={busy || note.trim() === (m.note || "")}
+          >
+            Save note
+          </button>
+          {m.failed && (
+            <button
+              type="button"
+              className="pill outline"
+              disabled={busy}
+              onClick={() => task(true)}
+            >
+              Rebuild preview
+            </button>
+          )}
+        </form>
+      )}
+      <p role="status">{busy ? "Working…" : status}</p>
+    </Dialog>
+  );
+}
 export function Viewer({
   items,
   id,
@@ -239,6 +448,7 @@ export function Viewer({
     [play, playing] = useState(slideshow),
     [confirm, ask] = useState<Media | null>(null),
     [message, msg] = useState(""),
+    [details, showDetails] = useState(false),
     touch = useRef<{ x: number; y: number; time: number } | null>(null);
   const i = Math.max(
       0,
@@ -253,7 +463,7 @@ export function Viewer({
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (confirm || e.target instanceof HTMLVideoElement) return;
+      if (details || confirm || e.target instanceof HTMLVideoElement) return;
       if (e.key === "ArrowRight") move(1);
       if (e.key === "ArrowLeft") move(-1);
     }
@@ -266,7 +476,7 @@ export function Viewer({
       window.removeEventListener("keydown", key);
       clearTimeout(t);
     };
-  }, [play, confirm, current, items]);
+  }, [play, confirm, current, items, details]);
   if (!m) return null;
   return (
     <Dialog
@@ -330,8 +540,8 @@ export function Viewer({
       >
         <Full
           m={m}
-          key={m.id}
-          play={play && !confirm}
+          key={m.id + String(m.failed)}
+          play={play && !confirm && !details}
           stop={stopSlides}
           advance={() => move(1)}
         />
@@ -356,7 +566,21 @@ export function Viewer({
       )}
       <div className="viewerBar row between">
         <div key={m.id}>
-          <b>{m.alt || m.name}</b>
+          {m.remote ? (
+            <button
+              className="openDetails"
+              aria-label="File details"
+              onClick={() => {
+                playing(false);
+                showDetails(true);
+              }}
+            >
+              <b>{m.name}</b>
+              <span>Details</span>
+            </button>
+          ) : (
+            <b>{m.alt || m.name}</b>
+          )}
           <span>
             <button
               className="viewerCredit"
@@ -419,7 +643,7 @@ export function Viewer({
             aria-label="Download original"
             onClick={async () => {
               try {
-                download(await original(m), m.name);
+                await saveOriginal(m);
               } catch {
                 msg("Could not download the original");
               }
@@ -440,6 +664,9 @@ export function Viewer({
           )}
         </div>
       </div>
+      {details && (
+        <Details m={m} edit={canEdit} close={() => showDetails(false)} />
+      )}
       {message && (
         <span role="status" className="viewerMsg">
           {message}

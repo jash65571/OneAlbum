@@ -17,8 +17,7 @@ import { type Media, type Album, bytes } from "./model";
 import {
   notify,
   archive,
-  download,
-  original,
+  saveOriginal,
   favorites,
   restore,
   purge,
@@ -269,8 +268,7 @@ export function DownloadFiles({
       onClick={async () => {
         set(0);
         try {
-          if (selected && items.length === 1)
-            download(await original(items[0]), items[0].name);
+          if (selected && items.length === 1) await saveOriginal(items[0]);
           else await archive(items, name, set);
           notify("Download ready");
         } catch {

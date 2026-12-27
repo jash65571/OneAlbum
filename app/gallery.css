@@ -1412,3 +1412,113 @@ body:has(.picking) .toast {
     flex: 1;
   }
 }
+.transferNote,
+.noProof {
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: center;
+  max-width: 32ch;
+  margin-inline: auto;
+}
+.originalOnly {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  height: 100%;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.openDetails {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  text-align: left;
+}
+.openDetails b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.openDetails span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mediaDetails .dialogInside > p {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.mediaDetails dl {
+  margin: 18px 0;
+}
+.mediaDetails dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+}
+.mediaDetails dt {
+  color: var(--muted);
+  flex: none;
+}
+.mediaDetails dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 520;
+}
+.mediaDetails form label {
+  display: block;
+  font-size: 14px;
+}
+.mediaDetails form input {
+  display: block;
+  width: 100%;
+  margin: 6px 0 14px;
+  font-size: 16px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--muted);
+  padding: 8px 0;
+}
+.mediaDetails form button {
+  margin: 0 6px 8px 0;
+}
+@media (max-width: 420px) {
+  .typeRail:has(button:nth-child(5)) button {
+    font-size: 11px;
+    padding-inline: 2px;
+  }
+}
+.qualityChoice {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 2rem;
+  font-size: 13px;
+  border: 1px solid #ffffff45;
+  background: #101010b5;
+  color: white;
+  backdrop-filter: blur(12px);
+  transition:
+    background 0.24s var(--e),
+    transform 0.24s var(--e);
+}
+.qualityChoice:hover {
+  background: #101010e6;
+}
+.qualityChoice:active {
+  transform: scale(0.97);
+}

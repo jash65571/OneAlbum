@@ -19,7 +19,7 @@ export default function Page() {
           ? [
               [
                 "Your library",
-                "AlbumDays uses Cloudflare Workers, D1 and R2 for your account, album details, contributor names, favorites and previews. Original files are held in private Backblaze B2 storage in the United States. The service can process files to provide access and downloads. Keep your own backups.",
+                "AlbumDays uses Cloudflare Workers, D1 and R2 for your account, album details, contributor names, favorites, private notes, image similarity data, media details and previews. The browser may extract dimensions, duration, camera model and capture date. AlbumDays keeps originals in private Backblaze B2 storage in the United States and a second private copy in Cloudflare R2. The service can process files to provide access and downloads. Keep your own backups.",
               ],
               [
                 "Sign-in and preferences",
@@ -35,7 +35,7 @@ export default function Page() {
               ],
               [
                 "Removing data",
-                "Trash is kept until restored or permanently deleted. Permanent deletion immediately removes library access and queues storage cleanup. Incomplete uploads expire after 24 hours. Provider backups can retain data for their recovery window. You can delete your account in Settings after removing your files. Previously exported or shared copies are unaffected.",
+                "Trash is kept until restored or permanently deleted. Permanent deletion immediately removes library access and queues removal of both copies and their previews. Incomplete uploads expire after 24 hours. Provider backups can retain data for their recovery window. You can delete your account in Settings after removing your files. Previously exported or shared copies are unaffected.",
               ],
             ]
           : [

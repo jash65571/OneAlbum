@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { getWorkerAssetsDir } from "@cloudflare/build-output-utils";
 import { bundle } from "../../scripts/cloud-build.mjs";
 export async function runtime({
+  outboundService,
   bindings = {},
   port = 0,
   assets = false,
@@ -15,6 +16,7 @@ export async function runtime({
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       cf: false,
+      ...(outboundService ? { outboundService } : {}),
       modules: true,
       scriptPath,
       port,
@@ -36,7 +38,7 @@ export async function runtime({
             assets: {
               directory: getWorkerAssetsDir(process.cwd()),
               routerConfig: {
-                invoke_user_worker_ahead_of_assets: true,
+                has_user_worker: true,
                 static_routing: {
                   user_worker: ["/api/*", "/"],
                   asset_worker: [],
@@ -59,7 +61,9 @@ export async function runtime({
       const items = sql
         .replace(/^--.*$/gm, "")
         .trim()
-        .split(/;\s*(?=CREATE (?:TABLE|TRIGGER|INDEX)|INSERT INTO capacity|$)/g)
+        .split(
+          /;\s*(?=ALTER TABLE|CREATE (?:TABLE|TRIGGER|INDEX)|INSERT INTO capacity|$)/g,
+        )
         .map((x) => x.trim())
         .filter(Boolean);
       await db.batch(items.map((q) => db.prepare(q)));
