@@ -278,10 +278,11 @@ library.get("/me/library", async (c) => {
     .where(eq(user.id, id))
     .get();
   check(p, "Sign in to open your library.", 401);
-  if (c.req.query("since") === id + "." + p.revision)
+  // Older clients still send the revision as a query parameter.
+  const stamp = c.req.header("X-AlbumDays-Revision") ?? c.req.query("since");
+  if (stamp === id + "." + p.revision)
     return c.json({ unchanged: true });
   if (c.req.query("after")) return c.json(await mediaPage(c));
-  const stamp = c.req.query("since");
   const rev = Number(stamp?.slice(id.length + 1));
   const since =
     c.req.query("delta") === "1" &&

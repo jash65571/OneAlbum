@@ -41,8 +41,20 @@ test("sign never opens a destination and the exported code preserves the whole i
 test("guest sizes, prompts, referral and private URL isolation", async ({
   page,
   context,
+  browserName,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Exercise the actual clipboard where automation can grant permission,
+  // and the selectable fallback where it cannot.
+  if (browserName === "chromium")
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  else
+    await context.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+  const copied = async () =>
+    browserName === "chromium"
+      ? page.evaluate(() => navigator.clipboard.readText())
+      : page.getByLabel("Copy manually").inputValue({ timeout: 1500 });
   await page.goto("guides/event-photo-storage/");
   await expect(page.locator("output")).toContainText("640 MB");
   await expect(
@@ -64,16 +76,12 @@ test("guest sizes, prompts, referral and private URL isolation", async ({
   await expect(page.getByLabel("Occasion")).toBeEditable();
   await page.getByLabel("Occasion").fill("a family party");
   await page.getByRole("button", { name: "Copy text" }).click();
-  await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toContain("a family party");
+  await expect.poll(copied).toContain("a family party");
   await page.goto("guides/partners/?via=creator&secret=do-not-share#private");
   await expect(page.getByRole("combobox", { name: "Your role" })).toBeEnabled();
   await page.getByRole("combobox", { name: "Your role" }).selectOption("venue");
   await page.getByText("Copy public kit link").click();
-  await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toMatch(/\/guides\/event-printables\/\?via=venue$/);
+  await expect.poll(copied).toMatch(/\/guides\/event-printables\/\?via=venue$/);
 });
 test("public field notes, keyboard navigation, access and fit", async ({
   page,

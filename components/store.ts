@@ -8,6 +8,7 @@ import {
   snapshot,
   upload,
   resetGuest,
+  bindLibrary,
   CloudError,
   type Profile,
   type TransferControl,
@@ -99,7 +100,8 @@ async function asBytes(blob: Blob): Promise<StoredBytes> {
   return { bytes: await readBytes(blob), type: blob.type };
 }
 let requestId = 0,
-  loading = false;
+  loading = false,
+  retryOnConnect = false;
 const cleared = {
   profile: undefined,
   revision: undefined,
@@ -134,8 +136,10 @@ async function cloudRefresh(broadcast = false, passive = false): Promise<void> {
       resetGuest();
       return void cloudRefresh();
     }
+    retryOnConnect = false;
     if (result) {
       const p = result.profile;
+      bindLibrary(p?.id);
       if (p?.theme && p.theme !== current.profile?.theme) {
         document.documentElement.dataset.theme = p.theme;
         change({ dark: p.theme === "dark" });
@@ -153,6 +157,8 @@ async function cloudRefresh(broadcast = false, passive = false): Promise<void> {
       resetGuest();
       return void cloudRefresh();
     }
+    retryOnConnect = !(e instanceof CloudError) || e.status >= 500 || e.status === 408;
+    if (denied) bindLibrary();
     const reason =
       e instanceof CloudError
         ? e.message
@@ -186,11 +192,18 @@ export async function preference(
   await ownerApi("preferences", patch);
   await refresh(true);
 }
-export async function signOut() {
-  await api("auth/sign-out", {});
+export function leaveLibrary() {
+  ++requestId;
+  loading = retryOnConnect = false;
+  bindLibrary();
+  resetGuest();
   change({ ...cleared, modal: "", error: "" });
   channel?.postMessage("logout");
-  location.assign("/OneAlbum/");
+  location.replace("/OneAlbum/");
+}
+export async function signOut() {
+  await api("auth/sign-out", {});
+  leaveLibrary();
 }
 export async function refresh(broadcast = false) {
   if (cloud) return cloudRefresh(broadcast);
@@ -247,6 +260,8 @@ export async function refresh(broadcast = false) {
 export function start() {
   if (cloud) {
     const reset = () => {
+      retryOnConnect = false;
+      bindLibrary();
       resetGuest();
       change({ ...cleared, ready: false, error: "" });
       void cloudRefresh();
@@ -256,7 +271,10 @@ export function start() {
         channel = new BroadcastChannel("albumdays-cloud");
         channel.onmessage = (e) => {
           if (!onGuestPage()) {
-            if (e.data === "logout") reset();
+            if (e.data === "logout") {
+              modal();
+              reset();
+            }
             else void cloudRefresh(false, true);
           }
         };
@@ -269,7 +287,8 @@ export function start() {
         !document.hidden &&
         (onGuestPage() || location.pathname.includes("/library/") || location.pathname.includes("/support/")) &&
         (useStore.getState().revision ||
-          (!onGuestPage() && useStore.getState().error))
+          (!onGuestPage() && useStore.getState().error) ||
+          retryOnConnect)
       )
         void cloudRefresh(false, true);
     };
@@ -283,7 +302,8 @@ export function start() {
     window.addEventListener("hashchange", onHash);
     return () => {
       ++requestId;
-      loading = false;
+      loading = retryOnConnect = false;
+      bindLibrary();
       // Never keep guest media in memory on a public, inactive route.
       change({...cleared,ready:false,error:""});
       channel?.close();

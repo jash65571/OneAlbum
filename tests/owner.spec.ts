@@ -1,3 +1,4 @@
+import { gestures } from "./gestures";
 import { test, expect, type Page } from "@playwright/test";
 
 const button = (p: Page, name: string) =>
@@ -134,16 +135,7 @@ test.describe("motion on phones", () => {
     await button(p, "Close").tap();
     await p.locator(".mediaBtn").first().tap();
     await expect(p.locator(".viewer h2")).toHaveText("1 / 2");
-    const session = await p.context().newCDPSession(p);
-    const gesture = (
-      type: "touchStart" | "touchMove" | "touchEnd",
-      x: number,
-      y: number,
-    ) =>
-      session.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-      });
+    const { dispatch: gesture } = await gestures(p);
     await gesture("touchStart", 305, 332);
     await gesture("touchMove", 215, 337);
     await expect(p.locator(".full")).toHaveClass(/tracking/);

@@ -89,6 +89,11 @@ app.use("/api/*", async (c, next) => {
 app.use("/api/me/*", async (c, next) => {
   await identify(c);
   check(c.var.owner, "Sign in to open your albums.", 401);
+  // This header is a precondition, never an identity source. A tab can be
+  // mid-upload or paginating when the browser signs into another account.
+  const expected = c.req.header("X-AlbumDays-Library");
+  check(expected === undefined || expected === c.var.owner,
+    "This browser changed accounts. Reopen your library.", 401);
   if (
     c.var.restricted &&
     c.req.method !== "GET" &&

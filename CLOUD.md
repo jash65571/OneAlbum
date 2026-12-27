@@ -42,6 +42,16 @@ Keep the [Backblaze data caps](https://www.backblaze.com/docs/cloud-storage-data
 
 See [commercial operations](COMMERCIAL.md) for migrations 0005 and 0006, staff enrollment, billing, storage reservations and incident recovery. Preserve PUBLIC_GUARD and keep BILLING_MODE off until approvals.
 
+
+## Pilot release checks
+
+A passing pilot build leaves sales and staff access locked. It does not authorize a public launch. Keep the provider origin until an owned domain, passkey migration and owner approvals are verified. Never use live customer media, signed invitations, support codes or provider credentials as test inputs.
+
+- Run `npm run build` followed by `npm run e2e:cross -- --workers=2 --timeout=120000` for all three browser projects. Install Playwright Firefox and WebKit first. The Chromium project uses Edge on Windows, Chrome with ALBUMDAYS_CHROME=1, or Playwright Chromium elsewhere. The two additional public CI jobs cover Firefox on Linux and WebKit on macOS. Only Chromium exposes native drag dispatch through CDP. Other projects use real taps, synthetic drag events and selectable copy fallback. Mobile browser emulation is distinct from testing Safari or Android phones.
+- Run `npm run cloud:check`, `npm run cloud:test`, `npm run cloud:build`, `npm run field:check` and `npm run cloud:journey` with one consistent origin. The journey decodes an actual guest QR export, routes it only to localhost, drops initial and later requests, uploads a metadata-free HEIC chart, verifies the decoded size and exact original, resets links and signs out across tabs. The 128 by 96 fixture is a generated SMPTE color bar frame encoded with x265, with no camera or participant data. The HEIF fallback uses a same-origin worker from the pinned codec. Each job releases its worker after decoding or timing out.
+- Also run the transfer, event, limit, restore, catalog, operations and discovery checks listed in MEDIA.md and GROWTH.md. Run `npm run cloud:dry` before a deployment. A release operator must confirm the database, quota headroom, release origin, rollback compatibility and owner direction first. A green local run does not verify live Stripe, a staffed response, physical hardware, account ownership or legal readiness.
+- Keep access checks server-side. The library header is only an additional consistency check against the authenticated session. Clients use a separate header for revision checks so the owner identifier stays out of request URLs. The old revision query still works. When testing account transitions, include a sign-out from another tab during a paginated read and revoke the guest link after verifying the original.
+
 ## Move to an owned domain
 
 1. Validate the hostname, zone access and DNS records with the owner. Keep the current Worker, D1 ID, buckets and secrets. Preserve `/OneAlbum/` for links. See [Cloudflare custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).

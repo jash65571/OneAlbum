@@ -24,6 +24,32 @@ test("Isolated passkey accounts, album permissions and guest invitations", async
   assert.equal((await call("album", album)).status, 200);
   const first = await call("library");
   assert.equal(first.body.albums.length, 1);
+  await t.test(
+    "Changing accounts cannot mix library pages or redirect a write",
+    async () => {
+      const pin = { "X-AlbumDays-Library": first.body.profile.id };
+      const since = first.body.profile.id + "." + first.body.profile.revision;
+      const result = await request(owner, "me/library?delta=1", undefined, {
+        ...pin,
+        "X-AlbumDays-Revision": since,
+      });
+      assert.deepEqual(result.body, { unchanged: true });
+      assert.equal(
+        (await request(other, "me/library?after=" + id, undefined, pin)).status,
+        401,
+      );
+      assert.equal(
+        (await request(other, "me/album", { ...album, id: randomUUID() }, pin))
+          .status,
+        401,
+      );
+      assert.equal((await request(other, "me/library")).body.albums.length, 0);
+      assert.equal(
+        (await request(owner, "me/library?after=" + id, undefined, pin)).status,
+        200,
+      );
+    },
+  );
   assert.equal(first.body.albums[0].epoch, undefined);
   assert.deepEqual((await request(other, "me/library")).body.albums, []);
   assert.equal(

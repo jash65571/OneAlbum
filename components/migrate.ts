@@ -141,7 +141,10 @@ export async function exportCloud(progress: Tell, password?: string) {
     }
     await sink.end();
     const latest = await ownerApi<{ unchanged?: boolean }>(
-      "library?since=" + encodeURIComponent(state.revision),
+      "library", undefined, {
+        "X-AlbumDays-Revision": state.revision,
+        "X-AlbumDays-Library": profile.id,
+      },
     );
     if (!latest.unchanged)
       throw Error(

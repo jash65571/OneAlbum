@@ -15,7 +15,7 @@ import { Roll, Book } from "./print";
 import { archiveSite, base, cloud, upgradeOrigin } from "./data";
 import { demos, examples, bytes } from "./model";
 import { CloudError, passkey, api, ownerApi } from "./cloud";
-import { modal, notify, useStore, refresh, signOut } from "./store";
+import { modal, notify, useStore, refresh, signOut, leaveLibrary } from "./store";
 const describe = (e: unknown) =>
   e instanceof CloudError
     ? e.message
@@ -236,7 +236,7 @@ export function AccountSettings() {
     "Delete my account": async () => {
       await api("me/delete", {}, { "X-Confirm": "DELETE" });
       await api("auth/sign-out", {}).catch(() => {});
-      location.assign(base + "/");
+      leaveLibrary();
     },
   };
   return (

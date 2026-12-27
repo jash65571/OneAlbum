@@ -72,6 +72,36 @@ function timeout<T>(result: Promise<T>, ms = 30000) {
     }),
   ]).finally(() => clearTimeout(timer));
 }
+async function heif(file: File): Promise<Frame> {
+  const buffer = await readBytes(file);
+  // One job per worker so a corrupt file or a timeout cannot poison the
+  // queue or leave a large WASM heap alive after an import.
+  const decoder = new Worker(base + "/codecs/heic-1.6.7/worker.js");
+  try {
+    const pixels = await timeout(
+      new Promise<ImageData>((resolve, reject) => {
+        const fail = () => reject(Error("Could not read this HEIF photo."));
+        decoder.onerror = decoder.onmessageerror = fail;
+        decoder.onmessage = ({ data }) => {
+          if (data?.imageData instanceof ImageData) resolve(data.imageData);
+          else fail();
+        };
+        decoder.postMessage({ id: 1, buffer }, [buffer]);
+      }),
+      45000,
+    );
+    bounds(pixels.width, pixels.height);
+    if (typeof createImageBitmap === "function") {
+      const el = await timeout(createImageBitmap(pixels));
+      return { el, w: el.width, h: el.height };
+    }
+    const ctx = surface(pixels.width, pixels.height);
+    ctx.putImageData(pixels, 0, 0);
+    return { el: ctx.canvas, w: pixels.width, h: pixels.height };
+  } finally {
+    decoder.terminate();
+  }
+}
 async function source(file: File, url: string): Promise<Frame> {
   if (file.type === "image/x-raw") return raw(file);
   if (file.type.startsWith("video/")) {
@@ -115,9 +145,7 @@ async function source(file: File, url: string): Promise<Frame> {
       (file.type === "image/heic" || file.type === "image/heif") &&
       file.size <= 80000000
     ) {
-      const { heicTo } = await import("heic-to/csp");
-      const el = await timeout(heicTo({ blob: file, type: "bitmap" }), 45000);
-      return { el, w: el.width, h: el.height };
+      return heif(file);
     }
     throw Error("Image could not be decoded.");
   }

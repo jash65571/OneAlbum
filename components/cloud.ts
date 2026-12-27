@@ -47,6 +47,10 @@ export class CloudError extends Error {
     super(message);
   }
 }
+let currentLibrary = "";
+export function bindLibrary(id = "") {
+  currentLibrary = id;
+}
 export async function api<T = unknown>(
   route: string,
   payload?: unknown,
@@ -63,6 +67,9 @@ export async function api<T = unknown>(
     credentials: "same-origin",
     headers: {
       "X-AlbumDays": "1",
+      ...(route.startsWith("me/") && currentLibrary
+        ? { "X-AlbumDays-Library": currentLibrary }
+        : {}),
       "Content-Type": binary ? "application/octet-stream" : "application/json",
       ...headers,
     },
@@ -83,8 +90,9 @@ export async function api<T = unknown>(
     );
   return data as T;
 }
-export const ownerApi = <T = unknown>(path: string, data?: unknown) =>
-  api<T>("me/" + path, data);
+export const ownerApi = <T = unknown>(
+  path: string, data?: unknown, headers: Record<string, string> = {},
+) => api<T>("me/" + path, data, headers);
 export function guestPath() {
   if (!location.pathname.includes("/guest/")) return "";
   const q = new URLSearchParams(location.search),
@@ -120,18 +128,16 @@ export async function snapshot(
     openLink = location.href;
   }
   const data = await api<Snapshot>(
-    prefix +
-      "library" +
-      (since
-        ? "?since=" +
-          encodeURIComponent(since) +
-          (!guest && previous ? "&delta=1" : "")
-        : ""),
+    prefix + "library" + (!since ? "" : guest ? "?since=" + encodeURIComponent(since) : previous ? "?delta=1" : ""),
+    undefined,
+    !guest && since ? { "X-AlbumDays-Revision": since } : {},
   );
   if (data.unchanged) return;
   while (data.next) {
     const more = await api<Snapshot>(
       prefix + "library?after=" + encodeURIComponent(data.next),
+      undefined,
+      !guest ? { "X-AlbumDays-Library": data.profile!.id } : {},
     );
     data.media.push(...more.media);
     data.next = more.next;

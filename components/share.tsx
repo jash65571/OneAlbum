@@ -8,7 +8,7 @@ import { Logo } from "./ui";
 import { Gallery } from "./gallery";
 import { Export, UploadForm, formats, Empty } from "./media";
 
-import { useStore } from "./store";
+import { useStore, refresh } from "./store";
 import { Share2, ImagePlus, X, ArrowRight, PauseCircle } from "lucide-react";
 import { Book, tint, coverItem } from "./print";
 import { readInvite } from "./invitation";
@@ -136,7 +136,7 @@ export function Guest() {
     id = params.get("album"),
     previewOnly = cloud && params.get("mode") === "preview",
     view = previewOnly || params.get("mode") === "view";
-  const { albums, media, ready, error } = useStore();
+  const { albums, media, ready, error, syncIssue } = useStore();
   const album = [...albums, ...demos].find((a) => a.id === id);
   const [hash, setHash] = useState<string | null>(null),
     [add, open] = useState(false);
@@ -170,6 +170,12 @@ export function Guest() {
       style={tint(book?.cloth)}
     >
       <Logo />
+      {cloud && syncIssue && (
+        <div role="alert" className="syncIssue">
+          {syncIssue}{" "}
+          <button className="underline" onClick={() => refresh()}>Retry</button>
+        </div>
+      )}
       {!ready || hash === null ? (
         <p>Opening…</p>
       ) : view && album && (cloud || album.sample) ? (
@@ -273,6 +279,11 @@ export function Guest() {
                 : "Check the link with your host or open this album in the browser that created it."
             }
           >
+            {cloud && error && (
+              <button className="pill outline" onClick={() => refresh()}>
+                Retry
+              </button>
+            )}
             <Link href="/" className="pill solid">
               Home
             </Link>

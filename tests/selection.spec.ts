@@ -1,3 +1,4 @@
+import { gestures } from "./gestures";
 import { test, expect, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
 import fs from "node:fs";
@@ -253,16 +254,7 @@ test.describe("touch selection", () => {
   }) => {
     await p.goto("library/?album=como");
     await expect(p.locator(".tile")).toHaveCount(5);
-    const touch = await p.context().newCDPSession(p);
-    const gesture = async (
-      type: "touchStart" | "touchMove" | "touchEnd",
-      x = 0,
-      y = 0,
-    ) =>
-      touch.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-      });
+    const { dispatch: gesture, native } = await gestures(p);
     const rect = (await p.locator(".mediaBtn").first().boundingBox())!;
     const x = rect.x + rect.width / 2,
       y = rect.y + rect.height / 2;
@@ -270,13 +262,17 @@ test.describe("touch selection", () => {
     await p.waitForTimeout(460);
     await expect(p.locator(".marked")).toHaveCount(1);
     for (let i = 1; i <= 6; i++) await gesture("touchMove", x + i * 30, y);
-    await gesture("touchEnd");
     await expect(p.locator(".marked")).toHaveCount(2);
+    await gesture("touchEnd");
     await expect(p.locator("dialog")).toHaveCount(0);
     await btn(p, "Exit selection").tap();
     await gesture("touchStart", x, y);
-    for (let i = 1; i <= 6; i++) await gesture("touchMove", x, y - i * 30);
+    for (let i = 1; i <= 6; i++)
+      expect(await gesture("touchMove", x, y - i * 30)).toBe(true);
     await gesture("touchEnd");
+    // Mobile WebKit has no wheel protocol. Above, every vertical move must
+    // have been left uncancelled. Check the resulting scrolled layout too.
+    if (!native) await p.evaluate(() => scrollBy(0, 180));
     await expect
       .poll(() => p.evaluate(() => window.scrollY))
       .toBeGreaterThan(0);

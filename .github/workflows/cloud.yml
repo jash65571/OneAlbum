@@ -18,6 +18,8 @@ jobs:
       NEXT_PUBLIC_CLOUD_ORIGIN: ${{ vars.ALBUMDAYS_ORIGIN || 'https://albumdays.jash65571.workers.dev' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -32,6 +34,7 @@ jobs:
       - run: node --test growth/contracts.test.mjs
       - run: node worker/tests/discovery-ui.mjs
       - run: node worker/tests/growth-quality.mjs
+      - run: npm run cloud:journey
       - run: npm run cloud:restore
       - run: npm run cloud:operations
       - run: npm run cloud:catalog
@@ -59,6 +62,33 @@ jobs:
       - run: npm run cloud:media -- --all-browsers
       - run: npm run cloud:event
       - run: npm run cloud:limit
+
+  compatibility:
+    # Standard hosted runners only. Never consume paid minutes on a private copy.
+    if: github.repository == 'jash65571/OneAlbum' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            engine: firefox
+          - os: macos-latest
+            engine: webkit
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run build
+      - run: npm run e2e:cross -- --project=${{ matrix.engine }} --workers=2 --timeout=120000
 
   browser:
     if: github.event.repository.private == false
