@@ -60,9 +60,8 @@ for (const file of files) {
   ))
     asset(url);
   const route = file.replace(/index\.html$/, "");
-  const hidden = /^(guest\/|library\/|404\/|404\.html|_not-found\/)$/.test(
-    route,
-  );
+  const hidden =
+    /^(guest\/|admin\/|library\/|404\/|404\.html|_not-found\/)$/.test(route);
   assert.equal(head.includes("noindex"), hidden, file);
   if (!hidden) {
     assert(head.includes('rel="canonical" href="' + home + route + '"'), file);

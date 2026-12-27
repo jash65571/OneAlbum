@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Header, Footer } from "./ui";
 export { meta } from "./seo";
 export function Reading({
@@ -31,6 +32,21 @@ export function Reading({
               </section>
             ))}
           </div>
+        </div>
+        <div className="serviceLinks">
+          <small>Updated 27 December 2026</small>
+          <Link className="underline" href="/support/">
+            Contact support
+          </Link>
+          <Link className="underline" href="/privacy/">
+            Privacy
+          </Link>
+          <Link className="underline" href="/refunds/">
+            Refunds
+          </Link>
+          <Link className="underline" href="/acceptable-use/">
+            Acceptable use
+          </Link>
         </div>
       </main>
       <Footer />

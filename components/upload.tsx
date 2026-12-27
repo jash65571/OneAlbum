@@ -235,7 +235,12 @@ export function UploadForm({
     ? "Added " + succeeded + " of " + count
     : "Add photos & videos";
   const canChoose = phase === "choose";
-  const remaining = Math.max(0, limit - (album.reserved ?? used));
+  const plan = useStore((s) => s.profile?.plan);
+  const capacity =
+    plan && (!plan.album || plan.album === album.id) && plan.until > Date.now()
+      ? plan.book
+      : limit;
+  const remaining = Math.max(0, capacity - (album.reserved ?? used));
   return (
     <Dialog
       title={title}
@@ -487,7 +492,7 @@ export function UploadForm({
               : "JPG, PNG, WebP, AVIF, GIF, MP4, MOV, WebM"}
           </small>
         )}
-        <span title="Files in Trash count toward the 1 GB album limit">
+        <span title="Files in Trash count toward the album limit">
           <Monitor />
           {cloud && guest ? (
             "Sends originals to the host"

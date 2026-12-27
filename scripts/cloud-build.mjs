@@ -36,6 +36,7 @@ if (process.argv[1] === resolve("scripts/cloud-build.mjs")) {
   )
     throw Error("Set the exact HTTPS origin without a trailing slash");
   process.env.NEXT_PUBLIC_CLOUD_ORIGIN = origin;
+  process.env.NEXT_PUBLIC_SELLING = process.env.ALBUMDAYS_BILLING || "off";
   const context = { mode: "production", isPreview: false };
   const { config } = await loadAndParseConfig(
     resolve("cloudflare.config.ts"),
@@ -61,7 +62,7 @@ if (process.argv[1] === resolve("scripts/cloud-build.mjs")) {
   await cp("out/404.html", join(assets, "404.html"));
   await writeFile(
     join(assets, "robots.txt"),
-    "User-Agent: *\nDisallow: /api/\nDisallow: /OneAlbum/guest/\nDisallow: /OneAlbum/library/\nSitemap: " +
+    "User-Agent: *\nDisallow: /api/\nDisallow: /OneAlbum/guest/\nDisallow: /OneAlbum/library/\nDisallow: /OneAlbum/admin/\nSitemap: " +
       origin +
       "/OneAlbum/sitemap.xml\n",
   );

@@ -10,6 +10,8 @@
     "cloud:build": "node scripts/cloud-build.mjs",
     "cloud:test": "node --test --test-concurrency=1 worker/tests/*.test.mjs",
     "cloud:restore": "node worker/tests/restore.mjs",
+    "cloud:operations":"node worker/tests/operations-ui.mjs",
+    "stripe:check":"node scripts/stripe-check.mjs",
     "cloud:event": "node worker/tests/event.mjs",
     "cloud:limit": "node worker/tests/limit.mjs",
     "cloud:health": "node scripts/health.mjs",
@@ -24,7 +26,7 @@
     "build": "next build --webpack",
     "test": "vitest run tests/model.test.ts",
     "e2e": "playwright test",
-    "postbuild": "node scripts/pages.mjs && node scripts/verify-brand.mjs"
+    "postbuild": "node scripts/pages.mjs && node scripts/csp.mjs && node scripts/verify-brand.mjs"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.32",
@@ -49,6 +51,7 @@
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "stripe": "23.4.0",
     "zod": "4.6.7",
     "zustand": "^5.1.1"
   },

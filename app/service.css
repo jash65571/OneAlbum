@@ -1,0 +1,319 @@
+.servicePage h2,
+.planSheet h2 {
+  font-size: clamp(25px, 3vw, 40px);
+  letter-spacing: -0.045em;
+}
+.serviceSplit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(34px, 7vw, 96px);
+  margin-top: clamp(40px, 6vw, 90px);
+}
+.serviceSplit > section {
+  border-top: 1px solid var(--line);
+  padding-top: 28px;
+  min-width: 0;
+}
+.serviceSplit h2 {
+  margin-bottom: 22px;
+}
+.serviceForm,
+.memberBlock,
+.opsBoard,
+.planSheet {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.serviceForm,
+.opsBoard,
+.planSheet {
+  margin-top: 22px;
+}
+.serviceForm,
+.memberBlock,
+.opsBoard {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.serviceForm label,
+.opsHealth label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 500;
+}
+.serviceForm :is(input:not([type="checkbox"], [hidden]), select, textarea),
+.opsLookup input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 16px;
+  background: var(--surface);
+  font-weight: 400;
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+  border-radius: 13px;
+  transition:
+    border-color 0.28s,
+    box-shadow 0.28s;
+}
+.serviceForm textarea {
+  resize: vertical;
+}
+.serviceForm :is(input, select, textarea):focus,
+.opsLookup input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.serviceForm label.policyCheck {
+  display: block;
+  font-weight: 400;
+}
+.policyCheck input {
+  margin: 0 8px 0 0;
+  accent-color: var(--ink);
+  width: 17px;
+  height: 17px;
+  vertical-align: text-bottom;
+}
+.serviceForm button.pill,
+.opsBoard button.pill {
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  white-space: normal;
+}
+.serviceForm small,
+.serviceSplit p,
+.opsBoard p,
+.planSheet p,
+.memberBlock small,
+.opsFields dt,
+.opsMetrics dt {
+  color: var(--muted);
+  line-height: 1.55;
+  font-weight: 400;
+}
+.serviceForm small,
+.memberBlock small {
+  font-size: 14px;
+}
+.serviceForm [role="alert"],
+.memberBlock [role="alert"],
+.operations [role="alert"],
+.serviceSplit [role="alert"] {
+  color: var(--alert);
+}
+.caseCode,
+.caseLetter {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  background: var(--tint);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: pre-wrap;
+  margin-block: 6px;
+}
+.caseLetter small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.serviceLinks,
+.reportLink,
+.opsTabs,
+.opsLookup,
+.serviceLine,
+.planRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  min-width: 0;
+}
+.reportLink {
+  margin-top: auto;
+  justify-content: center;
+  font-size: 14px;
+  padding-block: 12px;
+}
+.reportLink > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+}
+.serviceLinks a,
+.reportLink a,
+.serviceLinks .underline {
+  padding-block: 10px;
+  text-underline-offset: 4px;
+}
+.serviceLine {
+  width: 100%;
+  min-height: 46px;
+  justify-content: space-between;
+  text-align: left;
+  gap: 8px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 450;
+}
+.serviceLine > svg:last-child {
+  margin-left: auto;
+  transition: transform 0.4s var(--e);
+}
+button.serviceLine:hover svg:last-child {
+  transform: translate(2px, -2px);
+}
+.serviceLine:hover,
+.serviceLinks a:hover,
+.opsBoard summary:hover,
+.reportLink > button:hover {
+  color: var(--muted);
+}
+.memberBlock meter,
+.opsBoard meter {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  background: var(--tint);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.memberBlock meter::-webkit-meter-bar,
+.opsBoard meter::-webkit-meter-bar {
+  background: var(--tint);
+  border: 0;
+}
+.memberBlock meter::-webkit-meter-optimum-value,
+.opsBoard meter::-webkit-meter-optimum-value {
+  background: var(--ink);
+  border-radius: 12px;
+}
+.memberBlock meter::-moz-meter-bar,
+.opsBoard meter::-moz-meter-bar {
+  background: var(--ink);
+}
+.memberBlock,
+.planSheet {
+  scroll-margin-top: 98px;
+}
+.memberBlock summary,
+.opsBoard summary {
+  padding-block: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.opsBoard details {
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+  padding-bottom: 8px;
+}
+.opsBoard .serviceLinks,
+.planSheet > .serviceLinks {
+  justify-content: space-between;
+}
+.opsMetrics,
+.opsFields,
+.opsHealth {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 12px 0;
+}
+.opsMetrics {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.opsMetrics > div {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.opsMetrics dt,
+.opsTabs button {
+  text-transform: capitalize;
+}
+.opsMetrics dd {
+  font-size: clamp(27px, 4vw, 49px);
+  letter-spacing: -0.065em;
+  font-variant-numeric: tabular-nums;
+}
+.opsFields dd {
+  user-select: all;
+}
+.opsTabs {
+  gap: 4px 16px;
+}
+.opsTabs button {
+  min-height: 44px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.opsTabs button[aria-pressed="true"],
+.opsTabs button:hover {
+  color: var(--ink);
+  border-color: currentColor;
+}
+.opsLookup input {
+  flex: 1 1 150px;
+}
+.planSheet {
+  max-width: 1050px;
+  margin: 40px auto 7vw;
+  padding: 0 var(--g);
+}
+.planRow {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 2.8fr auto;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 14px;
+}
+.planRow b {
+  font-weight: 530;
+  font-size: clamp(17px, 1.6vw, 21px);
+  letter-spacing: -0.035em;
+}
+.planRow span {
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .serviceSplit,
+  .opsHealth,
+  .opsFields {
+    grid-template-columns: 1fr;
+  }
+  .opsMetrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .planRow {
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+  .planRow span {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .reading.operations h1 {
+    font-size: clamp(34px, 10vw, 44px);
+  }
+  .reportLink {
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .opsBoard,
+  .caseLetter,
+  .serviceForm {
+    animation: appear 0.38s var(--e) backwards;
+  }
+}

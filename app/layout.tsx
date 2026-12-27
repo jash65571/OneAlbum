@@ -16,6 +16,7 @@ import "./owner.css";
 import "./product.css";
 import "./invitation.css";
 import "./cloud.css";
+import "./service.css";
 import { Controller } from "@/components/ui";
 import { name, icons, description, themes } from "@/components/seo";
 import { Artwork } from "./artwork";

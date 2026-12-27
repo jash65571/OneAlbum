@@ -5,7 +5,7 @@ export default function robots() {
     rules: {
       userAgent: "*",
       allow: base + "/",
-      disallow: [base + "/guest/", base + "/library/"],
+      disallow: [base + "/guest/", base + "/library/", base + "/admin/"],
     },
     sitemap: site + "/sitemap.xml",
   };

@@ -170,6 +170,9 @@ export function Footer() {
         <Link href="/brand-kit/">Brand kit</Link>
         <Link href="/privacy/">Privacy</Link>
         <Link href="/terms/">Terms</Link>
+        <Link href="/acceptable-use/">Acceptable use</Link>
+        <Link href="/refunds/">Refunds</Link>
+        <Link href="/support/">Support</Link>
       </div>
       <small>© 2026 AlbumDays</small>
     </footer>

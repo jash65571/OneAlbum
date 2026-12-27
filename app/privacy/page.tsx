@@ -34,6 +34,22 @@ export default function Page() {
                 "Cloudflare processes connection information and sampled operational diagnostics. Short-lived traffic counters help prevent abuse. We do not sell your photos or use advertising trackers. Information may be processed outside your country.",
               ],
               [
+                "Support and moderation",
+                "When you contact us, we store your message, time, request category and any related account, album or file reference. Authorized staff can reply and apply safety restrictions. A guest report uses a private code. Anyone with the code can read and reply. We remove closed requests after 90 days and other inactive requests after a year. Signed-in requests are removed on account deletion.",
+              ],
+              [
+                "Billing",
+                "Where paid plans are available, Stripe handles checkout, contact and payment details. AlbumDays stores a customer reference, plan and payment status, charge references, amounts and subscription dates. We do not store card numbers. We retain closed orders with payment records for up to seven years for accounting and disputes. Deleting an account removes the local customer link. Stripe maintains separate records.",
+              ],
+              [
+                "Security records",
+                "We use request limits, access records and service counters to protect libraries and investigate abuse. We keep operational counters for 30 days, webhook delivery references for 35 days and audit entries for 180 days. Hosting providers may have separate retention periods. Cleanup runs on a schedule and may take longer after an outage.",
+              ],
+              [
+                "Your choices",
+                "We process account and media information to provide the service you request, protect it from abuse and meet legal obligations. In Settings you can correct your name, download your account data, export originals, remove files and end sessions. Open Support for access, correction, objection, restriction, deletion or portability requests, including if you are a guest. We may need to verify your authority. You may contact your local privacy regulator.",
+              ],
+              [
                 "Removing data",
                 "Trash is kept until restored or permanently deleted. Permanent deletion immediately removes library access and queues removal of both copies and their previews. Incomplete uploads expire after 24 hours. Provider backups can retain data for their recovery window. You can delete your account in Settings after removing your files. Previously exported or shared copies are unaffected.",
               ],

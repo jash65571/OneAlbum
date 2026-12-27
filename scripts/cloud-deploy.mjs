@@ -44,6 +44,18 @@ const cf = (...args) => {
   );
   if (r.status !== 0) throw Error("Cloudflare step failed: " + args[0]);
 };
+assert.equal(
+  cfg.env.BILLING_MODE.value,
+  process.env.ALBUMDAYS_BILLING || "off",
+);
+if (cfg.env.BILLING_MODE.value === "live")
+  assert.equal(process.env.ALBUMDAYS_SALES_APPROVED, origin);
+if (cfg.env.BILLING_MODE.value !== "off") {
+  const r = spawnSync(process.execPath, ["scripts/stripe-check.mjs"], {
+    stdio: "inherit",
+  });
+  if (r.status !== 0) throw Error("Stripe preflight failed. Release stopped.");
+}
 let args = [];
 if (secrets) {
   const entries = JSON.parse(readFileSync(secrets, "utf8"));
@@ -53,6 +65,7 @@ if (secrets) {
     "B2_KEY_ID",
     "B2_REGION",
     "BETTER_AUTH_SECRET",
+    ...(cfg.env.BILLING_MODE.value === "off" ? [] : ["STRIPE_CONFIG"]),
   ]);
   assert(
     Object.values(entries).every(

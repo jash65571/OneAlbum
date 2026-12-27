@@ -35,9 +35,11 @@ If a deployment fails, inspect the failing step. For an application regression, 
 
 ## Capacity and costs
 
-The database reserves up to 1 GB per album, 2 GB and 10,000 files per account, 1,000 albums and 500 circles. Shared limits are 8 GB of originals, 4 GB of derivatives and 9 GB in R2 including backup copies. The first limit reached stops reservations. Preview access is capped at 60,000 reads and 5,000 pairs of writes daily for the project. Authentication, file creation, owner writes and original downloads have additional rate limits. Providers can stop requests earlier. A failed transfer may temporarily count toward quota.
+Free accounts allow up to 1 GB per album, 2 GB and 10,000 files per account, 1,000 albums and 500 circles. Shared limits are 8 GB of originals, 4 GB of derivatives and 9 GB in R2 including backup copies. The first limit reached stops reservations. Preview access is capped at 60,000 reads and 5,000 pairs of writes daily for the project. Authentication, file creation, owner writes and original downloads have additional rate limits. Providers can stop requests earlier. A failed transfer may temporarily count toward quota.
 
 Keep the [Backblaze data caps](https://www.backblaze.com/docs/cloud-storage-data-caps-and-alerts) at zero dollars. Monitor [Workers](https://developers.cloudflare.com/workers/platform/limits/), [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [R2](https://developers.cloudflare.com/r2/pricing/) usage across the entire account. The application cannot reserve an account-wide free allowance. Check remaining storage, operations and egress before onboarding a large event. Never enable billing or raise a limit without authorization.
+
+See [commercial operations](COMMERCIAL.md) for migrations 0005 and 0006, staff enrollment, billing, storage reservations and incident recovery. Preserve PUBLIC_GUARD and keep BILLING_MODE off until approvals.
 
 ## Move to an owned domain
 

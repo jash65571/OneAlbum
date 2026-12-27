@@ -187,6 +187,36 @@ test("Verified media, backup, ranged reads, failure recovery and purge", async (
       assert.equal(shown.media[0].id, id);
       assert.equal(shown.albums[0].cover, id);
       assert.equal((await get("", g, view)).status(), 200);
+      const report = await request(g, view + "report", {
+        category: "Report abuse",
+        text: "Review this original.",
+        media: id,
+      });
+      assert.equal(report.status, 200);
+      const reviewPage = (await device(browser)).page;
+      assert.equal(await enroll(reviewPage), 200);
+      const actor = (await request(reviewPage, "me/library")).body.profile.id;
+      await db
+        .prepare("INSERT INTO staff VALUES(?,'safety',0)")
+        .bind(actor)
+        .run();
+      const action = (action) =>
+        request(reviewPage, "me/admin/change", {
+          action,
+          id,
+          reason: "Reported content review",
+        });
+      assert.equal((await action("quarantine")).status, 200);
+      assert.equal((await get("", g, view)).status(), 404);
+      assert.equal((await get()).status(), 200);
+      assert.equal((await request(g, view + "library")).body.media.length, 0);
+      assert.equal(
+        (await request(g, prefix + "library")).body.albums[0].cover,
+        undefined,
+      );
+      assert.equal((await action("clear-hold")).status, 200);
+      assert.equal((await get("", g, view)).status(), 200);
+      shown.revision = (await request(g, view + "library")).body.revision;
       assert.equal(
         (await call("preferences", { name: "Only the owner sees this" }))
           .status,

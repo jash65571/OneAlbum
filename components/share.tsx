@@ -1,4 +1,5 @@
 "use client";
+import { Report } from "./cases";
 import { cloud } from "./data";
 import { useState, useRef, useEffect } from "react";
 
@@ -269,6 +270,7 @@ export function Guest() {
           </Empty>
         </section>
       )}
+      {cloud && album && !sample && ready && <Report />}
     </main>
   );
 }

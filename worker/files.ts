@@ -89,6 +89,7 @@ type FileRow = {
   movieUpload: string | null;
   movieParts: string;
   playable: number;
+  quarantined: number;
   held: number;
   failed: number;
   id: string;
@@ -203,6 +204,7 @@ transfers.post("/uploads", async (c) => {
     "Check the file extension and name before uploading.",
   );
   await rate(c, "files", 120, 60);
+  if (g) await rate(c, "guest-reservations", 600, 3600, g.id);
   const parent = await sql(
     env,
     "SELECT imported,sampleRef FROM albums WHERE owner=? AND id=? AND trashedAt IS NULL",
@@ -310,7 +312,7 @@ async function lock(c: Ctx, action: (f: FileRow) => Promise<Response>) {
   const locked = await sql(
     env,
     `UPDATE media SET lease=? WHERE id=? AND owner=? AND state='pending' AND expiry>? AND lease<? AND EXISTS
- (SELECT 1 FROM albums WHERE id=media.album AND owner=media.owner AND trashedAt IS NULL AND (media.epoch IS NULL OR (uploadsPaused=0 AND epoch=media.epoch))) RETURNING *`,
+ (SELECT 1 FROM albums WHERE id=media.album AND owner=media.owner AND trashedAt IS NULL AND restricted=0 AND (SELECT uploads FROM controls)=1 AND (media.epoch IS NULL OR (uploadsPaused=0 AND epoch=media.epoch))) RETURNING *`,
     lease,
     id,
     c.var.owner,
@@ -786,6 +788,7 @@ transfers.get("/files/:id/:size", async (c) => {
     check(
       g.id === f.album &&
         !f.held &&
+        !f.quarantined &&
         !f.trashedAt &&
         (g.role === "view" || (g.cover === id && size === "thumb")),
       "File unavailable.",

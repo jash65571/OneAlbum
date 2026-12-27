@@ -22,8 +22,20 @@ export default function Page() {
         [
           "Storage and exports",
           cloud
-            ? "Accounts are limited to 2 GB, with up to 1 GB per album including Trash. Storage and transfer availability are subject to shared service limits. Maintain separate copies of important files and protect your passkeys and recovery code."
+            ? "Free accounts are limited to 2 GB, with up to 1 GB per album including Trash. Storage and transfer availability are subject to shared service limits. Maintain separate copies of important files and protect your passkeys and recovery code."
             : "AlbumDays stores up to 1 GB of added originals per album, subject to browser limits. It provides no cloud backup or recovery service. Keep a separate copy of anything you want to preserve. Export your files before changing browsers or clearing data.",
+        ],
+        [
+          "Hosting and guests",
+          "Only create an account if you can agree to these terms where you live. Hosts decide who receives invitations. Guests give the host access to submitted originals. You permit AlbumDays to store, copy, process and deliver files as needed to run the features you choose. Removing a file cannot recall copies other people saved.",
+        ],
+        [
+          "Purchases and cancellation",
+          "When offered, paid plans are subject to the allowance, amount and interval you select before payment. Recurring plans renew until canceled. Event passes end after 30 days. Use Settings to manage a subscription or Support for payment and withdrawal requests. Mandatory local consumer rights apply.",
+        ],
+        [
+          "Service rules",
+          "Follow our Acceptable use policy. We may pause uploads or revoke access to prevent abuse, limit costs or respond to a legal obligation. Use Support to request review. You may leave by canceling renewal, removing your files and deleting your account.",
         ],
         [
           "Availability",

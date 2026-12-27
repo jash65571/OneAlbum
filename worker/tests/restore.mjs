@@ -22,7 +22,7 @@ const axe = await readFile(
 
 async function accessibility(p, surface) {
   const initial = p.viewportSize();
-  await p.addScriptTag({ content: axe });
+  await p.evaluate(axe);
   for (const width of [320, 390, 768, 1366]) {
     await p.setViewportSize({ width, height: 850 });
     const outcome = await p.evaluate(async () => {

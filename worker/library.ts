@@ -61,7 +61,7 @@ const profile = z.object({
 const role = z.enum(["view", "upload"]);
 const accessSchema = z.object({ id: uid, role });
 const statusFields =
-  "id,name,type,album,by,size,source,date,trashedAt,favorite,info,mirrored,playable,failed,edits,note,digest,held";
+  "id,name,type,album,by,size,source,date,trashedAt,favorite,info,mirrored,playable,failed,edits,note,digest,held,quarantined";
 const withoutNull = <T extends object>(row: T) =>
   Object.fromEntries(Object.entries(row).filter(([, x]) => x !== null));
 const verify = (c: Ctx, q: string, ...args: (string | number | null)[]) =>
@@ -238,7 +238,9 @@ async function mediaPage(
           "SELECT " +
             statusFields +
             " FROM media WHERE " +
-            (guest ? "album=? AND held=0 AND trashedAt IS NULL" : "owner=?") +
+            (guest
+              ? "album=? AND held=0 AND quarantined=0 AND trashedAt IS NULL"
+              : "owner=?") +
             " AND state='ready' AND id>? ORDER BY id LIMIT ?",
           guest?.id || c.var.owner,
           after,
@@ -266,6 +268,7 @@ async function mediaPage(
             info: r.info ? JSON.parse(String(r.info)) : undefined,
             favorite: Boolean(r.favorite),
             held: !!r.held,
+            quarantined: !!r.quarantined,
             mirrored: r.mirrored === 1,
             playable: !!r.playable,
             failed: !!r.failed,
@@ -306,7 +309,7 @@ library.get("/me/library", async (c) => {
     rev < p.revision
       ? rev
       : undefined;
-  const [books, groups, files, pending] = await Promise.all([
+  const [books, groups, files, pending, plan] = await Promise.all([
     db.select().from(albums).where(eq(albums.owner, id)),
     db.select().from(circles).where(eq(circles.owner, id)),
     mediaPage(c, undefined, since),
@@ -315,9 +318,20 @@ library.get("/me/library", async (c) => {
       "SELECT m.id,m.name,m.size,a.name AS album FROM media m JOIN albums a ON a.id=m.album WHERE m.owner=? AND m.state='pending' ORDER BY m.id LIMIT 20",
       id,
     ).all(),
+    sql(
+      c.env,
+      "SELECT sku,total,book,album,until FROM current_plans WHERE owner=?",
+      id,
+    ).first(),
   ]);
   return c.json({
-    profile: { ...p, pending: pending.results, likes: JSON.parse(p.likes) },
+    profile: {
+      ...p,
+      plan,
+      restricted: c.var.restricted,
+      pending: pending.results,
+      likes: JSON.parse(p.likes),
+    },
     albums: books.map(({ epoch, owner, ...a }) => withoutNull(a)),
     circles: groups.map(({ owner, ...g }) => withoutNull(g)),
     ...files,
@@ -707,7 +721,7 @@ library.post("/me/invite", async (c) => {
     );
   const a = await sql(
     c.env,
-    "SELECT epoch,host,shape FROM albums WHERE id=? AND owner=? AND trashedAt IS NULL",
+    "SELECT epoch,host,shape FROM albums WHERE id=? AND owner=? AND trashedAt IS NULL AND restricted=0 AND EXISTS(SELECT 1 FROM controls WHERE sharing=1)",
     id,
     c.var.owner,
   ).first<{ epoch: string; host: string; shape: string }>();
@@ -749,6 +763,7 @@ export async function guestAccess(c: Ctx) {
   });
   const path = "/api/g/" + id + "/" + role;
   const isEntry = c.req.path === path + "/enter";
+  if (isEntry) await rate(c, "invitations", 120);
   const name = "ad_" + role;
   const key = isEntry
     ? (await body(c, z.object({ token: z.string().max(100) }))).token
@@ -758,7 +773,7 @@ export async function guestAccess(c: Ctx) {
   check(pair && +pair[1] > Date.now(), denied, 403);
   const a = await sql(
     c.env,
-    "SELECT id,owner,epoch,uploadsPaused,cover,feed FROM albums WHERE id=? AND trashedAt IS NULL",
+    "SELECT id,owner,epoch,uploadsPaused,cover,feed FROM albums WHERE id=? AND trashedAt IS NULL AND restricted=0 AND EXISTS(SELECT 1 FROM user WHERE id=albums.owner AND restricted=0) AND EXISTS(SELECT 1 FROM controls WHERE sharing=1)",
     id,
   ).first<Guest>();
   check(
@@ -785,7 +800,7 @@ library.get("/g/:album/:mode/library", async (c) => {
   if (c.req.query("since") === revision) return c.json({ unchanged: true });
   const a = await sql(
     c.env,
-    "SELECT id,name,date,type,cloth,print,host,uploadsPaused,(SELECT id FROM media WHERE failed=0 AND held=0 AND id=albums.cover AND album=albums.id AND state='ready' AND trashedAt IS NULL) AS cover FROM albums WHERE id=? AND epoch=? AND trashedAt IS NULL",
+    "SELECT id,name,date,type,cloth,print,host,uploadsPaused,(SELECT id FROM media WHERE failed=0 AND held=0 AND quarantined=0 AND id=albums.cover AND album=albums.id AND state='ready' AND trashedAt IS NULL) AS cover FROM albums WHERE id=? AND epoch=? AND trashedAt IS NULL",
     guest.id,
     guest.epoch,
   ).first();

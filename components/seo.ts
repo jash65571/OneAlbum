@@ -49,7 +49,7 @@ export function meta(
   description: string,
   path: string,
 ): Metadata {
-  const privatePage = path === "guest" || path === "library";
+  const privatePage = ["guest", "library", "admin"].includes(path);
   const url = site + "/" + (path ? path + "/" : "");
   const headline = path ? title + " · " + name : title;
   // Cards for invitations never include a host, event title or private photograph.

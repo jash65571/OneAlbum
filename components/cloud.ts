@@ -10,6 +10,14 @@ import {
 } from "./model";
 import { cloud } from "./data";
 export type Profile = {
+  plan?: {
+    sku: import("./plans").Sku;
+    total: number;
+    book: number;
+    album: string | null;
+    until: number;
+  } | null;
+  restricted?: boolean;
   id: string;
   name: string;
   theme?: string;

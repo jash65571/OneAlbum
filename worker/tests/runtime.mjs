@@ -28,6 +28,12 @@ export async function runtime({
         BETTER_AUTH_SECRET: randomBytes(42).toString("hex"),
         ...bindings,
       },
+      ratelimits: {
+        PUBLIC_GUARD: {
+          namespace_id: "491805",
+          simple: { limit: 180, period: 60 },
+        },
+      },
       d1Databases: ["DB"],
       r2Buckets: ["PREVIEWS"],
       ...(storage
@@ -62,7 +68,7 @@ export async function runtime({
         .replace(/^--.*$/gm, "")
         .trim()
         .split(
-          /;\s*(?=ALTER TABLE|CREATE (?:TABLE|TRIGGER|INDEX)|INSERT INTO capacity|$)/g,
+          /;\s*(?=ALTER TABLE|CREATE (?:TABLE|TRIGGER|(?:UNIQUE )?INDEX|VIEW)|DROP TRIGGER|INSERT INTO (?:capacity|controls|maintenance)|$)/g,
         )
         .map((x) => x.trim())
         .filter(Boolean);

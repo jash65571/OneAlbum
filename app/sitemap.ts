@@ -11,6 +11,9 @@ export default function sitemap() {
     "help/",
     "privacy/",
     "terms/",
+    "acceptable-use/",
+    "refunds/",
+    "support/",
   ].map((path) => ({
     url: site + "/" + path,
     images:

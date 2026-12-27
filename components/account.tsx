@@ -8,6 +8,7 @@ import {
   Download,
   LogOut,
 } from "lucide-react";
+import { Membership } from "./billing";
 import { Dialog } from "./ui";
 import { Roll, Book } from "./print";
 import { archiveSite, base, cloud, upgradeOrigin } from "./data";
@@ -92,6 +93,21 @@ function Keys({ close }: { close?: () => void }) {
           </button>
         </>
       )}
+      <small>
+        By creating an account you agree to our{" "}
+        <a className="underline" href={base + "/terms/"}>
+          terms
+        </a>{" "}
+        and{" "}
+        <a className="underline" href={base + "/acceptable-use/"}>
+          sharing rules
+        </a>
+        . See{" "}
+        <a className="underline" href={base + "/privacy/"}>
+          privacy
+        </a>
+        .
+      </small>
       <button
         className="accountText"
         disabled={busy}
@@ -280,10 +296,7 @@ export function AccountSettings() {
               </button>
             </div>
           )}
-          <p>
-            {bytes(profile.reserved)} of 2 GB reserved, including Trash and
-            unfinished transfers. Each album holds 1 GB.
-          </p>
+          <Membership />
           {files.length > 0 && (
             <details className="incomplete">
               <summary>

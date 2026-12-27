@@ -173,7 +173,7 @@ export const questions = [
   [
     "Which files can I add?",
     cloud
-      ? "Choose JPEG, PNG, WebP, GIF, AVIF, BMP, HEIC, HEIF, camera RAW, MP4, WebM, MKV or MOV. Preview and playback depend on the device and codec. Originals are kept even when a preview fails. Open File details on another device to rebuild a missing preview. Up to 1 GB per album and 2 GB per account, including Trash and pending transfers. If interrupted, reselect the same file on this device within 24 hours to resume."
+      ? "Choose JPEG, PNG, WebP, GIF, AVIF, BMP, HEIC, HEIF, camera RAW, MP4, WebM, MKV or MOV. Preview and playback depend on the device and codec. Originals are kept even when a preview fails. Open File details on another device to rebuild a missing preview. Free libraries get up to 1 GB per album and 2 GB per account, including Trash and pending transfers. If interrupted, reselect the same file on this device within 24 hours to resume."
       : "Choose JPEG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV files. Playback depends on your browser and the video codec. AlbumDays allows up to 1 GB per album, subject to available device space.",
   ],
   [

@@ -1,6 +1,12 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./worker/index.ts" with { type: "cf-worker" };
 const primary = process.env.NEXT_PUBLIC_CLOUD_ORIGIN || "http://localhost:8787";
+const mode = process.env.ALBUMDAYS_BILLING || "off";
+if (
+  !["off", "test", "live"].includes(mode) ||
+  (mode === "live" && process.env.ALBUMDAYS_SALES_APPROVED !== primary)
+)
+  throw Error("Payments locked. Check release approvals.");
 const host = process.env.ALBUMDAYS_CUSTOM_HOST;
 const previous = process.env.ALBUMDAYS_PREVIOUS_ORIGIN;
 if (
@@ -30,6 +36,10 @@ export default defineConfig({
       runWorkerFirst: ["/api/*", "/"],
     },
     env: {
+      PUBLIC_GUARD: bindings.rateLimit({
+        namespace: "491805",
+        simple: { limit: 180, period: 60 },
+      }),
       DB: bindings.d1({
         name: "albumdays",
         id: process.env.ALBUMDAYS_D1_ID || undefined,
@@ -43,6 +53,8 @@ export default defineConfig({
       B2_KEY_ID: bindings.secret(),
       B2_APPLICATION_KEY: bindings.secret(),
       B2_REGION: bindings.secret(),
+      BILLING_MODE: bindings.text(mode),
+      ...(mode !== "off" ? { STRIPE_CONFIG: bindings.secret() } : {}),
       B2_BUCKET: bindings.secret(),
     },
     triggers: [triggers.scheduled({ schedule: "*/10 * * * *" })],

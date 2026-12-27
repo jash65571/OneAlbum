@@ -5,6 +5,9 @@ export type Bindings = {
   Variables: {
     owner: string;
     fresh: boolean;
+    signed: number;
+    sessionId: string;
+    restricted: boolean;
     guest?: Guest;
     recovered?: { user: string; credential: string };
   };
@@ -67,7 +70,11 @@ export async function body<T>(c: Ctx, schema: z.ZodType<T>) {
   } catch {
     throw new Fault(400, "Invalid JSON.");
   }
-  return schema.parse(value);
+  const result = schema.safeParse(value);
+  if (!result.success && result.error.issues[0]?.code === "custom")
+    throw new Fault(400, result.error.issues[0].message);
+  if (!result.success) throw result.error;
+  return result.data;
 }
 export const stale = "The selection changed. Refresh and try again.";
 export async function rate(
@@ -80,6 +87,11 @@ export async function rate(
 ) {
   const now = Date.now(),
     ends = (Math.floor(now / (seconds * 1000)) + 1) * seconds * 1000;
+  check(
+    Number.isSafeInteger(units) && units > 0 && units <= count,
+    "Request exceeds the current allowance.",
+    429,
+  );
   const ip = scope || c.req.header("cf-connecting-ip") || "local";
   const key = await hash([c.env.BETTER_AUTH_SECRET, group, ip, ends].join(":"));
   const hit = await sql(
@@ -90,6 +102,16 @@ export async function rate(
     ends,
     count,
   ).first();
+  if (!hit) {
+    c.executionCtx.waitUntil(
+      sql(
+        c.env,
+        "INSERT INTO incidents VALUES(?,?,1) ON CONFLICT(kind,window) DO UPDATE SET total=total+1",
+        "limited_" + group,
+        Math.floor(now / 3600000) * 3600000,
+      ).run(),
+    );
+  }
   if (!hit) c.header("Retry-After", String(Math.ceil((ends - now) / 1000)));
   check(hit, "Please wait a moment before trying again.", 429);
 }

@@ -142,21 +142,33 @@ export function ManageUploads({
           </div>
         }
       >
+        {(album.restricted || items.some((x) => x.quarantined)) && (
+          <p role="status">
+            {album.restricted
+              ? "Sharing is restricted for this album."
+              : "Files under safety review are hidden from guests."}{" "}
+            <Link className="underline" href="/support/">
+              Contact support
+            </Link>
+          </p>
+        )}
         <button
           className="allowGuests"
           role="switch"
           aria-label="Guest uploads"
-          aria-checked={!paused}
-          disabled={saving}
+          aria-checked={!paused && !album.restricted}
+          disabled={saving || album.restricted}
           onClick={changeGuestAccess}
         >
           <span>
             Guest uploads
             <small aria-live="polite">
               {cloud
-                ? paused
-                  ? "Paused for everyone"
-                  : "Open to guests with the link"
+                ? album.restricted
+                  ? "Restricted"
+                  : paused
+                    ? "Paused for everyone"
+                    : "Open to guests with the link"
                 : paused
                   ? "Paused in this browser"
                   : "Open in this browser"}

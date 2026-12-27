@@ -2,6 +2,7 @@ import {fileTypes} from "./media-name";
 import type { Finish } from "./colors";
 import { brand, photos, samples } from "./data";
 export type Album = {
+  restricted?: boolean;
   review?: boolean;
   version?: number;
   host?: string;
@@ -32,6 +33,7 @@ export type MediaInfo = {
 };
 export type Media = {
   held?: boolean;
+  quarantined?: boolean;
   info?: MediaInfo;
   digest?: string;
   failed?: boolean;

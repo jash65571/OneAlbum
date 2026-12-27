@@ -45,12 +45,16 @@ test("shared pages use branded previews and private routes stay out of search", 
     "pricing/",
     "help/",
     "terms/",
+    "refunds/",
+    "acceptable-use/",
+    "support/",
+    "admin/",
     "privacy/",
     "library/",
     "guest/",
   ]) {
     const html = await (await request.get("./" + route)).text();
-    const privatePage = ["guest/", "library/"].includes(route);
+    const privatePage = ["guest/", "library/", "admin/"].includes(route);
     expect(html).toMatch(/<title>[^<]*AlbumDays[^<]*<\/title>/);
     const image =
       site +
@@ -189,8 +193,10 @@ test("installed identity, linked assets and error recovery use the shared brand"
   for (const { src } of manifest.icons)
     expect((await request.get(src)).ok()).toBe(true);
   const map = await (await request.get("sitemap.xml")).text();
-  expect(map.match(/<loc>/g)).toHaveLength(8);
-  expect(map).not.toMatch(/\/(?:guest|library)\//);
+  expect(map.match(/<loc>/g)).toHaveLength(11);
+  for (const path of ["support/", "acceptable-use/", "refunds/"])
+    expect(map).toContain("/" + path + "</loc>");
+  expect(map).not.toMatch(/\/(?:guest|library|admin)\//);
   await page.goto("404.html");
   await expect(page).toHaveTitle("Page not found · AlbumDays");
   await expect(page.locator("meta[name=robots]")).toHaveAttribute(

@@ -1,3 +1,4 @@
+import { audit, incident } from "./guard";
 import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
@@ -139,6 +140,16 @@ export async function identify(c: Ctx) {
   const session = await auth(c).api.getSession({ headers: c.req.raw.headers });
   if (session) {
     c.set("owner", session.user.id);
+    c.set("signed", session.session.createdAt.getTime());
+    c.set("sessionId", session.session.id);
+    c.set(
+      "restricted",
+      !!(await sql(
+        c.env,
+        "SELECT restricted FROM user WHERE id=?",
+        session.user.id,
+      ).first<number>("restricted")),
+    );
     c.set("fresh", Date.now() - session.session.createdAt.getTime() < 900000);
   }
 }
@@ -169,11 +180,24 @@ accounts.on(["GET", "POST"], "/auth/*", async (c) => {
   if (path.includes("regist")) {
     await identify(c);
     if (c.var.owner) fresh(c);
-    if (path === "passkey/generate-register-options")
+    if (path === "passkey/generate-register-options") {
       await rate(c, "registration", 12, 3600);
+      if (!c.var.owner && !c.req.header("X-AlbumDays-Recovery")) {
+        check(
+          await sql(
+            c.env,
+            "SELECT 1 FROM controls WHERE registration=1",
+          ).first(),
+          "New signups are paused.",
+          503,
+        );
+        await rate(c, "new-accounts", 500, 86400, "project");
+      }
+    }
   }
   const r = await auth(c).handler(c.req.raw);
-  if (!r.ok)
+  if (!r.ok) {
+    await incident(c.env, "auth_failure");
     return c.json(
       {
         error:
@@ -181,6 +205,7 @@ accounts.on(["GET", "POST"], "/auth/*", async (c) => {
       },
       400,
     );
+  }
   if (path === "passkey/generate-register-options" && c.var.owner) {
     // Better Auth defaults to the database email when adding a second key.
     // Keep the same recognizable account label on every authenticator.
@@ -231,6 +256,7 @@ accounts.post("/me/recovery", async (c) => {
     await hash(code),
     c.var.owner,
   ).run();
+  await audit(c.env, c.var.owner, "recovery.rotate").run();
   return c.json({ code });
 });
 accounts.post("/me/revoke", async (c) => {
@@ -243,6 +269,7 @@ accounts.post("/me/revoke", async (c) => {
     c.var.owner,
     session.session.id,
   ).run();
+  await audit(c.env, c.var.owner, "sessions.revoke").run();
   return c.json({ ok: true });
 });
 accounts.post("/me/delete", async (c) => {
@@ -264,6 +291,14 @@ accounts.post("/me/delete", async (c) => {
       "INSERT INTO checks SELECT NOT EXISTS(SELECT 1 FROM media WHERE owner=?)",
       id,
     ),
+    sql(c.env, "UPDATE orders SET album=NULL WHERE owner=?", id),
+    sql(
+      c.env,
+      "DELETE FROM audit WHERE actor=? AND action NOT LIKE 'staff.%'",
+      id,
+    ),
+    sql(c.env, "UPDATE audit SET target=NULL WHERE target=?", id),
+    audit(c.env, null, "account.deleted"),
     sql(c.env, "DELETE FROM albums WHERE owner=?", id),
     sql(c.env, "DELETE FROM circles WHERE owner=?", id),
     sql(c.env, "DELETE FROM user WHERE id=?", id),

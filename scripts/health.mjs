@@ -30,6 +30,8 @@ for (let attempt = 0; ; attempt++) {
       check("/OneAlbum/", 200, "text/html"),
       check("/api/health", 200, "application/json"),
       check("/api/me/library", 401, "application/json"),
+      check("/api/me/admin", 401, "application/json"),
+      check("/api/me/billing", 401, "application/json"),
     ]);
     console.log(
       "AlbumDays site, signed-out access and scheduled maintenance checks passed.",

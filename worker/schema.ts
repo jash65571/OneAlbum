@@ -19,6 +19,7 @@ export const user = sqliteTable("user", {
   sampleLikes: text().notNull().default("[]"),
   reserved: integer().notNull().default(0),
   recovery: text(),
+  restricted: integer({ mode: "boolean" }).notNull().default(false),
   fileCount: integer().notNull().default(0),
 });
 export const session = sqliteTable("session", {
@@ -84,6 +85,7 @@ export const albums = sqliteTable("albums", {
   place: text(),
   shape: text(),
   host: text().notNull().default(""),
+  restricted: integer({ mode: "boolean" }).notNull().default(false),
   review: integer({ mode: "boolean" }).notNull().default(false),
   uploadsPaused: integer({ mode: "boolean" }).notNull().default(false),
   trashedAt: integer(),

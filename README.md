@@ -28,6 +28,8 @@ The cloud build uses `npm run cloud:check`, `npm run cloud:test`, `npm run cloud
 
 [Operations and domain migration](CLOUD.md) covers the production build, secrets, rollback and access. See [media operations](MEDIA.md) for limits, recovery, diagnostics, decoder support and reproducible benchmarks.
 
+[Commercial operations](COMMERCIAL.md) covers billing gates, the signed webhook, support, reviewer permissions, retention, incidents and extra checks. Free access is independent of Stripe. Sales default to off.
+
 ## Using AlbumDays
 
 - Create an account with a passkey. Save a single-use recovery code under Settings. Anyone holding it can take over your library. Recovery replaces previous passkeys, ends other sessions and consumes that code.

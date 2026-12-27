@@ -1,4 +1,5 @@
 import { cloud } from "@/components/data";
+import { PriceSheet } from "@/components/billing";
 import { Edition } from "@/components/edition";
 import { meta } from "@/components/reading";
 import Link from "next/link";
@@ -19,7 +20,7 @@ const details = [
   [
     "How much fits?",
     cloud
-      ? "Up to 1 GB per album and 2 GB per account. Trash and incomplete uploads count. New uploads can pause when shared capacity is reached."
+      ? "Free libraries get up to 1 GB per album and 2 GB per account. Trash and incomplete uploads count. New uploads can pause when shared capacity is reached."
       : "Each album holds up to 1 GB of your photos and videos, including files in Trash. Your device and browser may have less space available.",
   ],
   [
@@ -51,6 +52,7 @@ export default function Page() {
       }
       front={3}
     >
+      {cloud && <PriceSheet />}
       <div className="priceList">
         {details.map(([title, copy]) => (
           <section key={title}>
